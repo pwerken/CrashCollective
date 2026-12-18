@@ -2,4 +2,8 @@
 
 CrashCollective is a website and API for Elite Dangerous players to manage and share bookmarks from the EDRhinoSpotter EDMC plugin.
 
-The current requirements and project handoff are in [docs/refinement.md](docs/refinement.md). The work is in the refinement phase; prioritization, design, and implementation come afterward.
+The project is in the refinement phase. Design and coding will follow.
+
+- [Project overview and phases](docs/project-overview.md)
+- [Functional requirements](docs/requirements.md)
+- [RhinoSpotter integration and bookmark data](docs/plugin-integration.md)
