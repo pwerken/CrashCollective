@@ -2,7 +2,7 @@
 
 This index organizes the confirmed product requirements by topic. Each requirement keeps its unique ID when referenced from design documents. Open questions are not decisions.
 
-See [project-overview.md](project-overview.md) for the project goal and phases, and [plugin-integration.md](plugin-integration.md) for verified RhinoSpotter protocol details.
+See [project-overview.md](project-overview.md) for the project goal and phases, and [plugin-integration.md](design/plugin-integration.md) for verified RhinoSpotter protocol details.
 
 ## 1 Requirements
 
@@ -12,7 +12,7 @@ See [project-overview.md](project-overview.md) for the project goal and phases, 
 - [Bookmarks](requirements/bookmarks.md) (OR-001–BR-005)
 - [Location commodities](requirements/location-commodities.md) (LC-001–LC-011)
 
-Detailed design constraints are maintained in [server-api-design.md](server-api-design.md), [data-model.md](data-model.md), and [browsing-location-design.md](browsing-location-design.md).
+Detailed design constraints are maintained in [server-api-design.md](design/server-api-design.md), [data-model.md](design/data-model.md), and [browsing-location-design.md](design/browsing-location-design.md).
 
 ## 2 Glossary
 

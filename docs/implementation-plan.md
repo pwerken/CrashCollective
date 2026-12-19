@@ -2,7 +2,7 @@
 
 ## Status
 
-Draft sequence for phase 3, based on the design decisions recorded in the project documentation. Do not begin coding until phase 2 is explicitly complete.
+Draft sequence for implementation, based on the design decisions recorded in the project documentation. Develop and approve this plan in phase 3. Do not begin coding until phase 3 is explicitly complete.
 
 ## Milestones
 
