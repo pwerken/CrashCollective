@@ -1,8 +1,8 @@
 # Implementation plan
 
-## Status
+## Purpose
 
-Draft sequence for implementation, based on the design decisions recorded in the project documentation. Develop and approve this plan in phase 3. Do not begin coding until phase 3 is explicitly complete.
+This plan sequences implementation based on the design decisions recorded in the project documentation. See the [project overview](project-overview.md) for the current phase and phase gates.
 
 Publish the API contract as an OpenAPI document during implementation planning.
 

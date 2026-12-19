@@ -1,9 +1,5 @@
 # Crash creation and joining flows
 
-## Status
-
-Draft flow design based on the confirmed requirements.
-
 ## Create a crash
 
 1. Create the crash and its owner's membership together.

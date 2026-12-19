@@ -1,9 +1,5 @@
 # Bookmark browsing and location commodities
 
-## Status
-
-Initial design direction based on the confirmed requirements and confirmed map/commodity behavior.
-
 ## Bookmark browsing
 
 - Search the account's own bookmarks and crash bookmarks from current memberships only. Public discovery never grants non-members access to crash bookmarks.

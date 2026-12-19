@@ -1,7 +1,5 @@
 # RhinoSpotter /submit endpoint design
 
-## Status
-
 Design for CrashCollective's RhinoSpotter-compatible `/submit` endpoint, based on RhinoSpotter 8.5.0.
 RhinoSpotter 8.5.0 keeps the existing `access_key`, `deposits`, `rev`, `after`, `features`, and `deleted` behavior.
 

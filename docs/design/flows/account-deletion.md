@@ -1,9 +1,5 @@
 # Account deletion flow
 
-## Status
-
-Draft flow design based on the confirmed requirements.
-
 ## Delete an account
 
 1. Before account deletion, transfer each owned crash through crash role management or delete it through crash management.

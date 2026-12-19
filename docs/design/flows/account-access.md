@@ -1,9 +1,5 @@
 # Account access flows
 
-## Status
-
-Draft flow design based on the confirmed requirements. Frontier email linking and recovery rules are recorded below.
-
 ## Register and use the plugin
 
 1. A player creates an account using email and password.

@@ -1,8 +1,6 @@
 # REST API design
 
-## Status
-
-Design contract for the website API. It maps the confirmed requirements and data model to REST resources.
+Design contract for the website API.
 
 ## 1 Scope and protocol boundaries
 

@@ -1,8 +1,6 @@
 # System architecture
 
-## Status
-
-Initial architecture direction; detailed design is still in progress. This document records the current decisions and the boundaries they establish.
+This document records the architecture decisions and the boundaries they establish.
 
 ## Decisions
 

@@ -1,8 +1,6 @@
 # Data model
 
-## Status
-
-This is the logical database schema for design review: table and field names, relationships, and constraints are explicit, while SQL types, indexes, and database-specific DDL are deferred to implementation. Unless stated otherwise, `id` is an internal primary key, `?` marks a nullable field, and `*_id` fields reference the named table. Tables with a complete composite key do not need an additional `id`. RhinoSpotter's external `system_address` and `body_id` are values, not foreign keys.
+This is the logical database schema: table and field names, relationships, and constraints are explicit, while SQL types, indexes, and database-specific DDL are deferred to implementation. Unless stated otherwise, `id` is an internal primary key, `?` marks a nullable field, and `*_id` fields reference the named table. Tables with a complete composite key do not need an additional `id`. RhinoSpotter's external `system_address` and `body_id` are values, not foreign keys.
 
 ## Relationship overview
 

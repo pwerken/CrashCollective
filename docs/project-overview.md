@@ -11,9 +11,9 @@ CrashCollective is a website and API for Elite Dangerous players to manage and s
 
 ## Current status
 
-The project is in phase 2: design. The design documents are ready for final review. Complete design and delivery planning before starting coding.
+Phase 2, design, is complete. The project is in phase 3: delivery planning. Complete and approve the implementation plan before starting coding.
 
-Initial design documents are listed below. Current focus: final design review.
+The design documents and draft implementation plan are listed below. Current focus: delivery planning.
 
 ## Documentation
 

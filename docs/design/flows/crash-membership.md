@@ -1,9 +1,5 @@
 # Crash membership and ownership flows
 
-## Status
-
-Draft flow design based on the confirmed requirements.
-
 ## Manage membership and ownership
 
 - Owners and moderators can manage membership and join settings. Moderators cannot edit bookmark data.
