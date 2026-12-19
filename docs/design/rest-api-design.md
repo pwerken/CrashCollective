@@ -146,7 +146,7 @@ Manual body updates may change only the fields the player entered. Clients canno
 
 `PATCH /api/v1/bodies/{bodyId}` accepts only `planet_type` and `location_count`. Each field is optional. `planet_type` is a supported text value or `null`. `location_count` is an integer from 0 through 100000 or `null`.
 
-Manual planet type and count values are shared body data. The latest manual write wins when no successful Spansh value exists. A successful Spansh lookup sets `planet_type_source` and `location_count_source` to `Spansh`, replaces the manual count if present, and fills or replaces a missing planet type. Manual writes return `409 Conflict` after the body has a successful Spansh count or planet type. Clients cannot clear or change a Spansh value through `PATCH`.
+Manual planet type and count values are shared body data. The latest manual write wins for each field until Spansh provides that field. A successful count lookup provides both a count and a planet type. Record both as Spansh values, replacing manual values if present. Treat a response with a count but no valid planet type as incomplete; do not save either value from that response. If Spansh provides a valid planet type but no count, retain the type and allow manual count entry. A `PATCH` that attempts to clear or change a Spansh value returns `409 Conflict` without changing either field. A player can still update a field that Spansh has not provided.
 
 `GET /api/v1/systems` accepts a text `query`. `GET /api/v1/bodies` accepts `system_address` or `system_name`. Both return only entries associated with bookmarks or location records the current player can access. System results are grouped from body records; they do not grant access to deposits. A location list includes known numbered locations, available bookmark counts, and commodity-record presence. It may include `location_key=0` for unassigned bookmarks, but no commodity report is available for that key.
 
@@ -157,7 +157,7 @@ Manual planet type and count values are shared body data. The latest manual writ
 | `GET /api/v1/commodity-catalogue?planet_type={type}` | List allowed commodities for a planet type. |
 | `GET /api/v1/bodies/{bodyId}/locations/{locationKey}/commodities` | Read the current player's private commodity set. |
 | `PUT /api/v1/bodies/{bodyId}/locations/{locationKey}/commodities` | Replace the current player's complete private commodity set. |
-| `DELETE /api/v1/bodies/{bodyId}/locations/{locationKey}/commodity-report` | Remove the current player's private commodity set. |
+| `DELETE /api/v1/bodies/{bodyId}/locations/{locationKey}/commodities` | Remove the current player's private commodity set. |
 | `GET /api/v1/crashes/{crashId}/bodies/{bodyId}/locations/{locationKey}/commodities` | Read the crash-owned union, for current members only. |
 | `POST /api/v1/crashes/{crashId}/bodies/{bodyId}/locations/{locationKey}/commodities` | Add selected commodities to the crash-owned union and record the contributor. |
 | `DELETE /api/v1/crashes/{crashId}/bodies/{bodyId}/locations/{locationKey}/commodities/{commodityKey}` | Remove a commodity from the crash union. Moderators only. |

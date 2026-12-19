@@ -11,8 +11,10 @@
 1. The player authenticates with Frontier.
 2. If the Frontier subject is already linked, sign in to its linked account regardless of a changed email.
 3. For an unlinked subject, require a verified Frontier email. If no verified email is available, do not automatically link or create an account.
-4. Use the verified email only to find an existing account. Link to that account, preserving its non-authentication data, or create an account if none exists. Do not store the email. If the account is already linked to a different Frontier identity, block the link and direct the player to administrator-assisted recovery. Do not merge or replace identities automatically.
+4. Use the verified email only to find an existing local account. Link to that account, preserving its non-authentication data, or create an account if none exists. Do not store the email or merge accounts or replace linked identities automatically.
 5. After linking, use the stable Frontier subject for returning sign-ins. For an existing account, delete its stored email and password credential. Create a new Frontier account without an email address or password credential.
+
+The system does not detect whether another Frontier identity previously used the same email address. A different Frontier subject can therefore result in a separate account.
 
 Frontier OAuth is deferred until the required application key is available. Players cannot unlink the identity themselves in the initial version. Account deletion or administrator-assisted recovery handles exceptional cases.
 

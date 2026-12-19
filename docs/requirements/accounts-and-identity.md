@@ -17,7 +17,7 @@
 - **AP-008** The system shall let players sign in to a Frontier-linked account only through Frontier.
 - **AP-009** If Frontier does not provide a verified email address, the system shall not automatically link or create an account.
 - **AP-010** After the first sign-in with Frontier, the system shall recognize future sign-ins as belonging to the account linked to that Frontier identity.
-- **AP-011** If a verified Frontier email address matches an account linked to a different Frontier identity, the system shall block automatic linking and direct the player to administrator-assisted recovery. The system shall not merge accounts or replace the linked identity automatically.
+- **AP-011** During Frontier sign-in, the system shall not merge accounts or replace a linked Frontier identity automatically.
 - **AP-012** In the initial version, the system shall not let players unlink their Frontier identity. Account deletion or administrator-assisted recovery shall handle exceptional cases.
 
 ## 1.3 Account deletion and retained data

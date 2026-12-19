@@ -19,10 +19,10 @@ RhinoSpotter's recorded map center and border are local-only and are not uploade
 
 - Fetch a count from Spansh only after an explicit player action by queueing a lookup job; show its pending/completed/failed status. Do not refresh a successfully fetched count automatically.
 - Use `GET /api/dump/<SystemAddress>`, identify the body by `bodyId`, read planet type from `subType`, and read the count from `signals.signals["$PlanetaryMiningLocation_Name;"]`.
-- A present integer count, including zero, is a successful result. If the body/count is missing, the endpoint returns 404, the response is malformed, or the request fails, report that the lookup did not provide a count; do not silently store zero.
+- A present integer count, including zero, and a valid planet type are required for a successful count lookup. If the count is present without a valid planet type, treat the response as incomplete and do not save either value from it. If the body/count is missing, the endpoint returns 404, the response is malformed, or the request fails, report that the lookup did not provide a count; do not silently store zero.
 - If Spansh cannot provide a count, allow manual entry.
 - Store the value and its source. A later explicit lookup may replace a manual value once; a successfully fetched API value remains unchanged.
-- Reuse the same explicit Spansh response for planet type when available. Allow manual planet-type selection if the response does not provide it; do not add automatic requests.
+- Reuse the same explicit Spansh response for planet type when available, including when it does not provide a count. Allow manual entry for a field that Spansh has not provided; do not add automatic requests.
 
 ## Location commodities
 

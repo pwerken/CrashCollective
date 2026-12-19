@@ -9,8 +9,10 @@
 
 ## 1.2 Membership and role permissions
 
-- **CR-003** The system shall let the crash owner and designated moderators add or remove crash members.
+- **CR-003** In the initial release, the system shall let the crash owner and designated moderators remove members.
 - **CR-010** The system shall not let crash moderators edit bookmark data.
+- **CR-011** In the initial release, the system shall not let players search for accounts.
+- **CR-012** In the initial release, the system shall not let crash owners or moderators add members directly.
 
 ## 1.3 Join methods and discovery
 

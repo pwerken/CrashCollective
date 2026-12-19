@@ -8,7 +8,7 @@ See [project-overview.md](project-overview.md) for the project goal and phases, 
 
 - [Accounts and identity](requirements/accounts-and-identity.md) (AP-001–AP-017, AP-024)
 - [Plugin access and synchronization](requirements/plugin-access-and-synchronization.md) (AP-018–AP-023)
-- [Crashes](requirements/crashes.md) (CR-001–CR-010)
+- [Crashes](requirements/crashes.md) (CR-001–CR-012)
 - [Bookmarks](requirements/bookmarks.md) (OR-001–BR-005)
 - [Location commodities](requirements/location-commodities.md) (LC-001–LC-011)
 
