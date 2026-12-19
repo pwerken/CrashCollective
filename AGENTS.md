@@ -15,6 +15,10 @@
 - Keep commit subjects and bodies concise and clear. Preserve required commit trailers and metadata.
 - In Markdown files, do not leave trailing spaces or blank lines at the end of the file.
 
+## Decision checks
+
+- If a requested change appears to conflict with established best practices, default behavior, or framework guidance, pause and ask the user to confirm before proceeding. Briefly explain the conflict and the standard alternative.
+
 ## Requirements writing
 
 - Make each requirement specific, measurable, achievable, relevant, and time-bound. Keep each requirement independently verifiable and use “shall” for mandatory behavior.
