@@ -1,0 +1,41 @@
+# Bookmark discovery and location commodities
+
+## Status
+
+Initial design direction based on the confirmed requirements and confirmed map/commodity behavior.
+
+## Bookmark discovery
+
+- Search the account's own bookmarks and crash bookmarks from current memberships only. Public discovery never grants non-members access to crash bookmarks.
+- Keep server-side authorization in the query path; filtering the UI is not an access-control boundary.
+- Support filtering by uploaded deposit attributes, including system, body, commodity, rig size, and other exposed fields. Multiple selected filters combine with AND.
+- Browse by system, body, and the `location_key` stored on deposits. Present list and map views for a numbered deposit location; `location_key = 0` is an unassigned list-only bucket. Deposit browsing does not use or create rows in the `locations` table.
+- Use typed fields for filtering and preserve the original uploaded payload for display of other supported fields.
+- Keep personal bookmarks and each crash's independent bookmark collection distinguishable in the website, even if RhinoSpotter merges matching downloads locally.
+
+## Location map
+
+Render a non-interactive static image for a numbered deposit location at a local, zoomed-in scale comparable to RhinoSpotter's map images. Plot deposits with the same body and `location_key` using their latitude/longitude. Derive the map center and bounds from those coordinates, with padding; do not add separate center/edge fields. Use RhinoSpotter's local flat-earth projection: scale longitude offsets by the cosine of the center latitude and latitude offsets vertically, using planet radius to convert to metres. When planet radius is unavailable, still plot angular coordinates but omit metric scale/distance annotations; records with missing or invalid coordinates remain available in the list view only. The unassigned `location_key = 0` bucket is list-only because it can contain distant deposits.
+
+RhinoSpotter's recorded map center and border are local-only and are not uploaded, so the website derives its map bounds from uploaded bookmarks.
+
+## Body location counts
+
+- Fetch a count from Spansh only after an explicit player action by queueing a lookup job; show its pending/completed/failed status. Do not refresh a successfully fetched count automatically.
+- Use `GET /api/dump/<SystemAddress>`, identify the body by `bodyId`, read planet type from `subType`, and read the count from `signals.signals["$PlanetaryMiningLocation_Name;"]`.
+- A present integer count, including zero, is a successful result. If the body/count is missing, the endpoint returns 404, the response is malformed, or the request fails, report that the lookup did not provide a count; do not silently store zero.
+- If Spansh cannot provide a count, allow manual entry.
+- Store the value and its source. A later explicit lookup may replace a manual value once; a successfully fetched API value remains unchanged.
+- Reuse the same explicit Spansh response for planet type when available. Allow manual planet-type selection if the response does not provide it; do not add automatic requests.
+
+## Location commodities
+
+- Use the `locations` table only as the parent for manually entered commodity-presence records; uploaded deposits carry their own `location_key` and do not reference this table.
+- Commodity presence is available in-game but not through the journal or APIs, so let players manually record the full set at a numbered location by selecting multiple entries from a catalogue filtered by planet type. These rows can exist before any deposits have been mapped there; record presence only, not quantities.
+- Use the body's location count and its numbered deposit `location_key` values alongside manually reported locations to help users see where additional scouting or deposit mapping may be useful.
+- Keep a player's records private by default, with explicit sharing to selected crashes.
+- Represent crash-shared commodities as the union of commodities reported for the same crash location. Preserve report/contributor links so account deletion can anonymize contributors.
+- Treat shared entries as crash-owned copies. Later changes or removal of a player's private report do not alter the crash union.
+- Maintain a built-in, versioned catalogue of allowed commodities by planet type and validate records against it.
+- Restrict editing or removal of crash-shared commodity records to crash moderators.
+

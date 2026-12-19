@@ -1,0 +1,50 @@
+# RhinoSpotter API and synchronization
+
+## Status
+
+Initial compatibility design, based on RhinoSpotter 8.2.6. Confirm the plugin version and contract again before implementation.
+
+## Upload API
+
+- Implement the configured upload endpoint using RhinoSpotter's existing `POST` JSON shape: `access_key` and `deposits`. The documented team-server path is `/submit`.
+- Resolve the plaintext `access_key` to one commander using its keyed digest. The uploaded `commander` value is display data, not an authentication identity.
+- Accept the existing batch size (up to 50). Repeated uploads are idempotent by `(commander, plugin bookmark ID)` and update the source record without creating duplicates.
+- Preserve uploaded field values and unknown fields. Store typed searchable fields separately from a serialized payload snapshot.
+- Do not infer deletions from a missing bookmark or upload batch: RhinoSpotter sends no upload deletion tombstones. Website removal is the explicit path for deleting a player's source bookmark.
+- Do not issue an upload token initially; RhinoSpotter continues using its configured access key.
+
+## Download protocol
+
+RhinoSpotter 8.2.6 treats a successful response containing an integer `rev` as support for team downloads. It initializes its cursor to `0`, then sends empty-deposit requests with `after` and `features: ["deleted"]`. It follows pages while `more` is true and sends up to 50 download requests per check.
+
+Responses should use the existing shape:
+
+```json
+{"rev": 0, "deposits": [], "more": false}
+```
+
+- Return `rev` on successful upload/probe responses to enable downloads.
+- Scope the change cursor to the authenticated commander. It must be monotonic and stable across pages; a page must not advance past changes it has not returned.
+- Limit each page to at most 50 deposits. Set `more` while unreturned changes remain.
+- Support a cursor of `0` for initial downloads and the plugin's “reload team bookmarks” action.
+- Include the `deposits.id` integer and `spotted_by` on downloadable deposits. IDs must be unique across the server, stable for the lifetime of a deposit row, and never reused.
+- Return deletion tombstones with the same `id` and `"deleted": true` when that deposit row is no longer available to the commander, including after leaving or being removed from a crash. Tombstone each inaccessible row even if a matching row remains accessible.
+- Since RhinoSpotter merges matching downloads locally and retains only one `server_id` on the merged bookmark, follow a tombstone with active upserts for any still-accessible matching rows. This lets the plugin restore the merged bookmark to active state.
+- Retain compact tombstones indefinitely because multiple plugin installations can share one access key but maintain independent cursors. Superseded update events may be compacted.
+- The plugin requests tombstones with `features: ["deleted"]`; do not rely on upload requests to communicate removals.
+
+The download feed must include the player's own source deposits and the deposits available through current crash memberships. Return each accessible `deposits` row separately, using its primary key as the downloadable ID; do not build a per-commander aggregate entry. Source and crash rows remain distinct and retain independent access. RhinoSpotter may merge matching rows locally.
+
+## Sharing and matching
+
+On each eligible source upload, evaluate the player's effective rule for each crash and update only that crash's independent copy. Use the supported RhinoSpotter matching behavior: body and commodity (the wire field is `material`) plus the current 120 m threshold for version 8.2.6. When radius data is missing, use the plugin's fallback: a radius from another bookmark on the body when available, otherwise equal latitude/longitude rounded to four decimals.
+
+Ignore older source state when updating a crash copy. Compare `updated_at` first; a non-null timestamp outranks null, and the most recently received upload breaks ties (including when both timestamps are null).
+
+For system/body identity, match corresponding external IDs when both records have them. Use names only when both records lack the corresponding ID; do not bridge a record with an ID to one without it, and keep conflicting IDs distinct.
+
+## Plugin limitations to account for
+
+- RhinoSpotter merges downloaded deposits by body, commodity (the wire field is `material`), and proximity, not by server ID. It does not retain a crash ID and may keep only the latest incoming `server_id` on a locally merged deposit. The server sends each accessible row under its own stable ID and must re-upsert matching rows that remain accessible after sending a tombstone.
+- A `deleted` tombstone marks a known local bookmark as `deleted_on_server`; RhinoSpotter does not immediately hard-delete it. The requirement is to stop returning it as active and send the supported tombstone; players can remove flagged bookmarks through the plugin's settings.
+- Deletion and membership changes must be tested with deposits that match across multiple crashes and with a personal deposit matching a crash copy, because the plugin may merge them locally.
