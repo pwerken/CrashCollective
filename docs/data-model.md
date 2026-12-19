@@ -2,24 +2,166 @@
 
 ## Status
 
-This is the logical database schema for design review: table and field names, relationships, and constraints are explicit, while SQL types, indexes, and database-specific DDL are deferred to implementation. Unless stated otherwise, `id` is an internal primary key, `?` marks a nullable field, and `*_id` fields reference the named table. RhinoSpotter's external `system_address` and `body_id` are values, not foreign keys.
+This is the logical database schema for design review: table and field names, relationships, and constraints are explicit, while SQL types, indexes, and database-specific DDL are deferred to implementation. Unless stated otherwise, `id` is an internal primary key, `?` marks a nullable field, and `*_id` fields reference the named table. Tables with a complete composite key do not need an additional `id`. RhinoSpotter's external `system_address` and `body_id` are values, not foreign keys.
+
+## Relationship overview
+
+The diagrams show the main table relationships. Shared tables appear in more than one diagram. Detailed fields and constraints follow.
+
+### Account and crash access
+
+```mermaid
+erDiagram
+    ACCOUNTS {
+        int id PK
+        string plugin_key_ciphertext
+        string plugin_key_digest
+        datetime plugin_key_issued_at
+    }
+    FRONTIER_IDENTITIES {
+        int id PK
+        int account_id FK
+    }
+    CRASHES {
+        int id PK
+    }
+    CRASH_MEMBERSHIPS {
+        int crash_id PK,FK
+        int account_id PK,FK
+    }
+    CRASH_JOIN_SETTINGS {
+        int crash_id PK,FK
+    }
+    CRASH_JOIN_TOKENS {
+        int id PK
+        int crash_id FK
+        int created_by FK
+    }
+    CRASH_JOIN_REQUESTS {
+        int id PK
+        int crash_id FK
+        int account_id FK
+        int join_token_id FK
+        int decided_by FK
+    }
+
+    ACCOUNTS ||--o| FRONTIER_IDENTITIES : links
+    ACCOUNTS ||--o{ CRASH_JOIN_REQUESTS : submits
+    ACCOUNTS o|--o{ CRASH_JOIN_REQUESTS : decides
+    ACCOUNTS ||--o{ CRASH_MEMBERSHIPS : joins
+    ACCOUNTS ||--o{ CRASH_JOIN_TOKENS : creates
+    CRASH_JOIN_TOKENS o|--o{ CRASH_JOIN_REQUESTS : used_by
+    CRASHES ||--|{ CRASH_MEMBERSHIPS : has
+    CRASHES ||--o{ CRASH_JOIN_TOKENS : has
+    CRASHES ||--|| CRASH_JOIN_SETTINGS : configures
+    CRASHES ||--o{ CRASH_JOIN_REQUESTS : receives
+```
+
+### Deposits and sharing
+
+```mermaid
+erDiagram
+    ACCOUNTS {
+        int id PK
+    }
+    CRASHES {
+        int id PK
+    }
+    BODIES {
+        int id PK
+    }
+    DEPOSITS {
+        int id PK
+        int body_record_id FK
+        int account_id FK
+        int crash_id FK
+        string attribution
+    }
+    PLUGIN_FEED_EVENTS {
+        int id PK
+        int account_id FK
+    }
+    CRASH_SHARE_SETTINGS {
+        int crash_id PK,FK
+        int account_id PK,FK
+    }
+    SHARE_INCLUDE_RULES {
+        int id PK
+        int crash_id FK
+        int account_id FK
+        int body_record_id FK
+        int source_deposit_id FK
+    }
+
+    BODIES o|--o{ SHARE_INCLUDE_RULES : targets
+    BODIES ||--o{ DEPOSITS : contains
+    ACCOUNTS o|--o{ DEPOSITS : source_owner
+    CRASHES o|--o{ DEPOSITS : crash_owner
+    ACCOUNTS ||--o{ PLUGIN_FEED_EVENTS : has_feed_events
+    ACCOUNTS ||--o{ CRASH_SHARE_SETTINGS : configures
+    CRASHES ||--o{ CRASH_SHARE_SETTINGS : has
+    CRASH_SHARE_SETTINGS ||--o{ SHARE_INCLUDE_RULES : contains
+    DEPOSITS o|--o{ SHARE_INCLUDE_RULES : selects
+```
+
+### Location commodities
+
+```mermaid
+erDiagram
+    ACCOUNTS {
+        int id PK
+    }
+    CRASHES {
+        int id PK
+    }
+    BODIES {
+        int id PK
+    }
+    LOCATIONS {
+        int id PK
+        int body_record_id FK
+    }
+    PLAYER_LOCATION_COMMODITIES {
+        int id PK
+        int account_id FK
+        int location_id FK
+    }
+    CRASH_LOCATION_COMMODITIES {
+        int id PK
+        int crash_id FK
+        int location_id FK
+    }
+    CRASH_LOCATION_COMMODITY_CONTRIBUTIONS {
+        int id PK
+        int crash_location_commodity_id FK
+        int player_location_commodity_id FK
+        int contributor_account_id FK
+    }
+
+    BODIES ||--o{ LOCATIONS : has
+    LOCATIONS ||--o{ PLAYER_LOCATION_COMMODITIES : records
+    ACCOUNTS ||--o{ PLAYER_LOCATION_COMMODITIES : reports
+    CRASHES ||--o{ CRASH_LOCATION_COMMODITIES : owns
+    LOCATIONS ||--o{ CRASH_LOCATION_COMMODITIES : records
+    CRASH_LOCATION_COMMODITIES ||--o{ CRASH_LOCATION_COMMODITY_CONTRIBUTIONS : has_sources
+    PLAYER_LOCATION_COMMODITIES o|--o{ CRASH_LOCATION_COMMODITY_CONTRIBUTIONS : source_report
+    ACCOUNTS o|--o{ CRASH_LOCATION_COMMODITY_CONTRIBUTIONS : contributor
+```
+
+Each deposit belongs to either an account as a source deposit or a crash as a crash deposit, not both. `PLUGIN_FEED_EVENTS.server_id` is not a foreign key to `DEPOSITS`; it preserves deletion tombstones. `QUEUE_JOBS` is operational and has no domain-table relationship, so it is not shown.
 
 ## Identity and plugin access
 
 ### `accounts`
 
-- Fields: `id`, `email`, `password_hash`, `attribution_enabled`, `commander_display_name?`, `created_at`, `updated_at`
-- Constraints: `email` is unique. Store only a password hash. The account row is also the internal commander identity when plugin access is configured; there is no separate commanders table or commander ID. An account may exist without plugin access.
+- Fields: `id`, `email?`, `password_hash?`, `attribution_enabled`, `commander_display_name?`, `plugin_key_ciphertext?`, `plugin_key_digest?`, `plugin_key_issued_at?`, `created_at`, `updated_at`
+- Constraints: A non-null `email` is unique. Store only a password hash. Accounts without a linked Frontier identity may use email and password. When an account links to a Frontier identity, clear its email and password hash; Frontier-created accounts have neither. The account row is also the internal commander identity when plugin access is configured; there is no separate commanders table or commander ID. An account may exist without plugin access.
+- Plugin key fields are all null when plugin access is revoked. A current key has a non-null ciphertext, keyed digest, and issue timestamp. `plugin_key_digest` is unique and supports authentication lookup. Store the key encrypted so the owner can view it. Rotation replaces the current fields; revocation clears them immediately.
 
 ### `frontier_identities`
 
-- Fields: `id`, `account_id`, `subject`, `verified_email`, `email_verified_at`, `created_at`
-- Constraints: `account_id` and `subject` are each unique. A Frontier identity belongs to one account, whose row also represents its commander identity. `subject` is the stable login identity.
-
-### `plugin_access_keys`
-
-- Fields: `id`, `account_id`, `key_ciphertext`, `key_digest`, `issued_at`
-- Constraints: one current key row per account/commander identity; `key_digest` is unique. Store the key encrypted so the owner can view it, and use the keyed digest for authentication lookup. Rotation replaces the current key; revocation deletes the row, immediately invalidating the key.
+- Fields: `id`, `account_id`, `subject`, `created_at`
+- Constraints: `account_id` and `subject` are each unique. A verified Frontier email is used only during the first login to find an account or create one; do not store it. A Frontier identity belongs to one account, whose row also represents its commander identity. `subject` is the stable login identity.
 
 ## Crashes and membership
 
@@ -30,13 +172,13 @@ This is the logical database schema for design review: table and field names, re
 
 ### `crash_memberships`
 
-- Fields: `id`, `crash_id`, `account_id`, `role`, `created_at`
-- Constraints: unique `(crash_id, account_id)`; `role` is `owner`, `moderator`, or `member`. `created_at` records when the membership was created (the join time). Each crash has exactly one owner, represented by one membership row.
+- Fields: `crash_id`, `account_id`, `role`, `created_at`
+- Constraints: `(crash_id, account_id)` is the primary key. `role` is `owner`, `moderator`, or `member`. `created_at` records when the membership was created (the join time). Each crash has exactly one owner, represented by one membership row.
 
 ### `crash_join_settings`
 
-- Fields: `id`, `crash_id`, `link_enabled`, `link_requires_approval`, `public_join_requires_approval`
-- Constraints: one row per crash. Public joining is enabled only when `crashes.is_public` is true. Invitations are not supported.
+- Fields: `crash_id`, `link_enabled`, `link_requires_approval`, `public_join_requires_approval`
+- Constraints: `crash_id` is the primary key. Public joining is enabled only when `crashes.is_public` is true. Invitations are not supported.
 
 ### `crash_join_tokens`
 
@@ -57,36 +199,30 @@ This is the logical database schema for design review: table and field names, re
 
 ### `deposits`
 
-- Fields: `id`, `deposit_type`, `account_id?`, `crash_id?`, `plugin_deposit_id?`, `body_record_id`, `location_key`, `commander_label?`, `latitude?`, `longitude?`, `heading?`, `planet_radius?`, `commodity?`, `rigs?`, `amount?`, `density?`, `terrain?`, `depleted?`, `depleted_at?`, `mined_again_at?`, `marked_at?`, `source_updated_at?`, `received_at?`, `payload_snapshot?`, `removed_at?`, `attribution_label?`, `created_at`
-- Constraints: `deposit_type` is `source` or `crash`. Source rows require `account_id` and `plugin_deposit_id`; crash rows require `crash_id`. The source-only fields (`plugin_deposit_id`, `commander_label`, `source_updated_at`, `received_at`, `payload_snapshot`, `removed_at`) are null on crash rows. The crash-only field `attribution_label` is null on source rows; on crash rows it comes from the first eligible contributor's per-crash preference and is absent for opted-out or deleted contributors. Unique `(account_id, plugin_deposit_id)` for source rows.
+- Fields: `id`, `deposit_type`, `account_id?`, `crash_id?`, `plugin_deposit_id?`, `body_record_id`, `location_key`, `attribution`, `latitude?`, `longitude?`, `heading?`, `planet_radius?`, `commodity?`, `rigs?`, `amount?`, `density?`, `terrain?`, `depleted?`, `depleted_at?`, `mined_again_at?`, `marked_at?`, `source_updated_at?`, `received_at`, `payload_snapshot?`, `removed_at?`, `created_at`
+- Constraints: `deposit_type` is `source` or `crash`. Source rows require `account_id` and `plugin_deposit_id`; crash rows require `crash_id`. The source-only fields (`plugin_deposit_id`, `payload_snapshot`, `removed_at`) are null on crash rows. `attribution` is a string. It is the uploaded commander name for a source deposit and either the uploaded commander name or `anonymous` for a crash deposit. It does not link to an account or retain account identity. Unique `(account_id, plugin_deposit_id)` for source rows.
 - `location_key` is a required integer stored directly on each deposit and maps from RhinoSpotter's `location` field; a missing plugin value maps to `0` (unassigned), and positive values are numbered mining locations. It is not a foreign key to `locations`; when `bodies.location_count` is set, the key must not exceed it.
-- `id` is globally unique, stable, and never reused; it is sent as RhinoSpotter's downloadable deposit `id`. Source rows preserve all uploaded fields in `payload_snapshot`, including unknown fields. Crash rows store current typed deposit data and display attribution without a raw payload snapshot or source metadata. `commodity` maps to RhinoSpotter's wire field `material`.
+- `id` is globally unique, stable, and never reused; it is sent as RhinoSpotter's downloadable deposit `id`. Source rows preserve all uploaded fields in `payload_snapshot`, including unknown fields. Crash rows store current typed deposit data and display attribution without a raw payload snapshot or source-only fields. `commodity` maps to RhinoSpotter's wire field `material`.
+- Store the plugin's `updated_at` value in `source_updated_at`. On source rows, `received_at` records the server receipt time. On crash rows, both fields describe the latest applied source state; `received_at` stores that source state's receipt time. A non-null `source_updated_at` outranks null; the latest `received_at` breaks ties, including when both source timestamps are null. Apply newer state and its ordering fields to the crash row. Older uploads must not overwrite newer state. Deleting a source row does not delete its crash copy or clear the copy's data or ordering fields.
 
-### `deposit_share_contributions`
-
-- Fields: `id`, `source_deposit_id?`, `crash_deposit_id`, `contributor_account_id?`, `source_updated_at?`, `source_received_at`, `first_shared_at`, `last_shared_at`
-- Constraints: both deposit references point to `deposits.id` and must reference source/crash rows respectively. Store each contributing source's latest uploaded timestamp and server receipt here for merge ordering. Preserve this history when a source deposit is removed (`source_deposit_id` becomes null). Account deletion anonymizes the contributor without deleting the crash deposit.
-
-### `plugin_sync_changes`
+### `plugin_feed_events`
 
 - Fields: `id`, `account_id`, `revision`, `server_id`, `change_type`, `payload_snapshot`, `created_at`
 - Constraints: unique `(account_id, revision)`; `server_id` is the corresponding `deposits.id` value, not a foreign key, so tombstones remain after source rows are removed. `change_type` is `upsert` or `deleted`. The payload contains the deposit or deletion tombstone. Deletion rows retain the compact tombstone payload indefinitely. Superseded upsert rows may be compacted.
 
-Return each accessible source or crash row as its own downloaded deposit; do not aggregate matching rows server-side. RhinoSpotter merges matching deposits locally. Serialize `commander_label` for source rows and `attribution_label` for crash rows as `spotted_by`.
-
-For each crash deposit row, the contribution with the newest `source_updated_at` supplies its current data; a non-null timestamp outranks null, and latest `source_received_at` breaks ties. Older uploads must not overwrite newer state. The ordering metadata lives on the contribution, not the crash deposit row. A source deletion must not cascade to its crash copy or erase contribution history.
+Return each accessible source or crash row as its own downloaded deposit; do not aggregate matching rows server-side. RhinoSpotter merges matching deposits locally. Serialize `attribution` as `spotted_by`.
 
 ## Sharing configuration
 
 ### `crash_share_settings`
 
-- Fields: `id`, `crash_id`, `account_id`, `share_everything`, `attribution_override?`
-- Constraints: unique `(crash_id, account_id)`. A null attribution override inherits `accounts.attribution_enabled`.
+- Fields: `crash_id`, `account_id`, `share_everything`, `attribution_override?`
+- Constraints: `(crash_id, account_id)` is the primary key. A null attribution override inherits `accounts.attribution_enabled`.
 
 ### `share_include_rules`
 
-- Fields: `id`, `crash_share_setting_id`, `target_type`, `system_address?`, `system_name?`, `body_record_id?`, `location_key?`, `source_deposit_id?`
-- Constraints: `target_type` is system, body, location, or source deposit. A system target stores its address when available and uses its name only when no address is present; a body target uses `body_record_id`; a location target uses `(body_record_id, location_key)` without referencing `locations`; a source target uses `source_deposit_id`. A source is eligible when `share_everything` is enabled or an include rule matches. Keep contribution records when a rule stops allowing future updates.
+- Fields: `id`, `crash_id`, `account_id`, `target_type`, `system_address?`, `system_name?`, `body_record_id?`, `location_key?`, `source_deposit_id?`
+- Constraints: `(crash_id, account_id)` references the matching crash share setting. `target_type` is system, body, location, or source deposit. A system target stores its address when available and uses its name only when no address is present; a body target uses `body_record_id`; a location target uses `(body_record_id, location_key)` without referencing `locations`; a source target uses `source_deposit_id`. A source is eligible when `share_everything` is enabled or an include rule matches. Keep an existing crash deposit when a rule stops allowing future updates.
 
 ## Location commodities
 
@@ -122,9 +258,10 @@ The allowed commodity catalogue is application data keyed by planet type; it doe
 ## Cross-cutting constraints
 
 - `deposits.id` is the exception to internal-only primary keys: expose it as RhinoSpotter's server `id`, keep it globally unique, and never reuse it. Store event and lifecycle timestamps in UTC.
+- `crash_memberships` uses `(crash_id, account_id)` as its primary key. `crash_share_settings` uses `(crash_id, account_id)` as its primary key. `crash_join_settings` uses `crash_id` as its primary key. These tables have no independent identity: no separate domain record or relationship needs a surrogate ID.
+- Surrogate IDs remain on entities that need stable references or lifecycle history, including deposits, locations, commodity records, and include or contribution records. Natural composite keys remain where the complete pair or triple is the entity identity.
 - The account row is the internal commander identity, so account and commander data cannot drift through separate rows. Enforce one Frontier identity per account and unique account/plugin-deposit identity.
-- Enforce foreign keys and delete behavior so removing private account/source data cannot remove crash-owned deposits, commodity aggregates, or their retained contribution history.
+- Enforce foreign keys and delete behavior so removing private account/source data cannot remove crash-owned deposits, commodity aggregates, or their location-commodity contribution records. Deposit attribution is a string without an account link, so account deletion preserves the stored attribution.
 - Membership removal changes plugin-feed availability on the next download without deleting crash-owned records.
 - Ownership changes, membership transitions, one-use token consumption, and account deletion are transactional.
 - Database migration bookkeeping is framework-managed and is not part of the domain schema above.
-

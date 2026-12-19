@@ -22,6 +22,9 @@ Initial architecture direction; detailed design is still in progress. This docum
 - Keep plugin-facing endpoints compatible with the existing RhinoSpotter request and response contract; implement them as part of the same application.
 - Treat Frontier OAuth and Spansh lookups as external integrations, not as dependencies for ordinary website or bookmark operations.
 - Backups are operator-managed and stored outside the app container. Use SQLite's online backup facility or the native MySQL/PostgreSQL tools; the operator sets backup frequency and retention. Document and test restore procedures; the application does not schedule backups.
+- Encrypt stored plugin access-key values so the account owner can view the current key. Use a keyed digest for authentication lookup. Never log plaintext keys, passwords, or full uploaded bookmark payloads unnecessarily.
+- Validate API inputs and enforce object-level authorization in every website and plugin API operation. Public crash discovery does not grant bookmark or commodity access.
+- Use transactions for plugin-key rotation and revocation, membership changes, ownership transfer, join-token consumption, and account deletion. A transaction must not expose a partial lifecycle change.
 
 ## Application responsibilities
 
@@ -32,4 +35,3 @@ The plugin API and website should use the same authorization and domain rules. I
 ## Deployment boundary
 
 The container must not be the only home for persistent data. The host bind mount holds the SQLite database and other durable data. Database credentials, external-service secrets, and the key-encryption secret are supplied through environment variables rather than committed to the repository.
-

@@ -1,10 +1,10 @@
-# Bookmark discovery and location commodities
+# Bookmark browsing and location commodities
 
 ## Status
 
 Initial design direction based on the confirmed requirements and confirmed map/commodity behavior.
 
-## Bookmark discovery
+## Bookmark browsing
 
 - Search the account's own bookmarks and crash bookmarks from current memberships only. Public discovery never grants non-members access to crash bookmarks.
 - Keep server-side authorization in the query path; filtering the UI is not an access-control boundary.
@@ -38,4 +38,3 @@ RhinoSpotter's recorded map center and border are local-only and are not uploade
 - Treat shared entries as crash-owned copies. Later changes or removal of a player's private report do not alter the crash union.
 - Maintain a built-in, versioned catalogue of allowed commodities by planet type and validate records against it.
 - Restrict editing or removal of crash-shared commodity records to crash moderators.
-

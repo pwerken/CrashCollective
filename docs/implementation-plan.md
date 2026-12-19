@@ -37,7 +37,7 @@ Draft sequence for phase 3, based on the design decisions recorded in the projec
 
 ### 4. Bookmark ingestion and sharing
 
-- Implement the system/body/location hierarchy, source bookmarks, per-crash copies, contribution provenance, and sharing configuration.
+- Implement the system/body/location hierarchy, source bookmarks, per-crash copies with stored merge timestamps and string attribution, and sharing configuration.
 - Accept RhinoSpotter uploads idempotently by account/commander identity and local plugin ID; preserve uploaded values while exposing typed search/matching fields.
 - Apply current RhinoSpotter matching behavior (120 m for 8.2.6, with the documented radius/coordinate fallback) and prevent stale source state from overwriting newer crash state.
 - Add account-wide and per-crash attribution behavior.
@@ -54,7 +54,7 @@ Draft sequence for phase 3, based on the design decisions recorded in the projec
 
 **Exit check:** protocol tests cover initial cursor `0`, empty probes, pagination, reloads, multiple installations/cursors, row-ID stability, duplicate matching deposits, tombstones followed by active re-upserts, and overlapping personal/crash access.
 
-### 6. Discovery and location commodities
+### 6. Browsing and location commodities
 
 - Implement authorized search and AND-combined filters, list browsing, and selected-location maps.
 - Add explicit Spansh location-count lookup and manual entry.
@@ -69,5 +69,3 @@ Draft sequence for phase 3, based on the design decisions recorded in the projec
 - Complete password/key protections, rate limits, and audit-safe logging. Document engine-specific operator-managed backup/restore and container-update procedures, and test restores for supported database engines.
 
 **Exit check:** deletion is atomic from the user's perspective, no private records remain, shared records survive anonymously, and a backup can be restored.
-
-

@@ -1,8 +1,8 @@
-# RhinoSpotter API and synchronization
+# CrashCollective server API design
 
 ## Status
 
-Initial compatibility design, based on RhinoSpotter 8.2.6. Confirm the plugin version and contract again before implementation.
+Initial design for CrashCollective's server API, based on RhinoSpotter 8.2.6 compatibility. Confirm the plugin version and contract again before implementation.
 
 ## Upload API
 
@@ -39,7 +39,7 @@ The download feed must include the player's own source deposits and the deposits
 
 On each eligible source upload, evaluate the player's effective rule for each crash and update only that crash's independent copy. Use the supported RhinoSpotter matching behavior: body and commodity (the wire field is `material`) plus the current 120 m threshold for version 8.2.6. When radius data is missing, use the plugin's fallback: a radius from another bookmark on the body when available, otherwise equal latitude/longitude rounded to four decimals.
 
-Ignore older source state when updating a crash copy. Compare `updated_at` first; a non-null timestamp outranks null, and the most recently received upload breaks ties (including when both timestamps are null).
+Store RhinoSpotter's `updated_at` value in `source_updated_at` and record the server receipt time in `received_at`. Ignore older source state when updating a crash copy. Compare `source_updated_at` first; a non-null timestamp outranks null, and the most recently received upload breaks ties, including when both timestamps are null. Store the accepted source data and its ordering fields on the crash deposit row so they remain available if the source row is deleted.
 
 For system/body identity, match corresponding external IDs when both records have them. Use names only when both records lack the corresponding ID; do not bridge a record with an ID to one without it, and keep conflicting IDs distinct.
 

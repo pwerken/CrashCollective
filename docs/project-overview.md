@@ -10,18 +10,21 @@ CrashCollective is a website and API for Elite Dangerous players to manage and s
 
 ## Current status
 
-The project is in phase 2: design. The architecture, data model, account and crash flows, RhinoSpotter API, discovery, location commodities, privacy, lifecycle decisions, and implementation sequence are documented. Review the design before moving to phase 3; do not start coding until phase 2 is explicitly complete.
+The project is in phase 2: design. The architecture, data model, account and crash flows, server API, browsing, location commodities, lifecycle decisions, and implementation sequence are documented. Review the design before moving to phase 3; do not start coding until phase 2 is explicitly complete.
 
-Initial designs for the architecture, data model, account/crash access flows, RhinoSpotter API, bookmark discovery, location commodities, privacy/lifecycle rules, and implementation sequence are recorded in [architecture.md](architecture.md), [data-model.md](data-model.md), [account-crash-flows.md](account-crash-flows.md), [rhino-spotter-api-design.md](rhino-spotter-api-design.md), [discovery-location-design.md](discovery-location-design.md), [privacy-lifecycle-design.md](privacy-lifecycle-design.md), and [implementation-plan.md](implementation-plan.md). Current focus: final design review.
+Initial design documents are listed below. Current focus: final design review.
 
 ## Documentation
 
 - [Functional requirements](requirements.md)
+- [Glossary](glossary.md)
 - [RhinoSpotter integration and bookmark data](plugin-integration.md)
 - [System architecture](architecture.md)
 - [Logical data model](data-model.md)
-- [Account and crash access flows](account-crash-flows.md)
-- [RhinoSpotter API and synchronization](rhino-spotter-api-design.md)
-- [Bookmark discovery and location commodities](discovery-location-design.md)
-- [Privacy, authorization, and lifecycle](privacy-lifecycle-design.md)
+- [Account access flow](flows/account-access.md)
+- [Account deletion flow](flows/account-deletion.md)
+- [Crash creation and joining flows](flows/crash-creation-and-joining.md)
+- [Crash membership and ownership flows](flows/crash-membership.md)
+- [Server API design](server-api-design.md)
+- [Bookmark browsing and location commodities](browsing-location-design.md)
 - [Implementation plan](implementation-plan.md)

@@ -1,0 +1,32 @@
+# 1 Glossary
+
+- **Account** - A player's account in CrashCollective.
+- **Attribution** - The uploaded commander name or anonymous label shown for a shared bookmark.
+- **Body** - A planet, moon, or other celestial body in a star system.
+- **Bookmark** - The player-facing record for a deposit in a player's or crash's collection.
+- **Commander** - A player's in-game identity in Elite Dangerous, represented in CrashCollective by the player's account.
+- **Commodity** - A resource that can be mined.
+- **Commodity catalogue** - The list of commodities allowed for location-presence reports, organized by planet type.
+- **Crash** - A group that players create to manage membership and share bookmarks and location commodity records.
+- **Crash collection** - The bookmarks that players have shared with one crash.
+- **Crash deposit** - A deposit record in a crash's bookmark collection.
+- **Crash owner** - The member responsible for a crash, who can transfer ownership or delete the crash when deletion rules allow it.
+- **Deposit** - A record of a mining deposit, including its body, mining location, and available commodity, coordinate, and state data. The system presents a deposit as a bookmark.
+- **Frontier identity** - A Frontier account identity that represents one commander.
+- **Include rule** - A sharing rule that selects bookmarks by system, body, location, or individual bookmark.
+- **Join method** - A way to request crash membership: a join link or code, or public discovery.
+- **Join request** - A player's attempt to join a crash. Depending on the join method's settings, membership starts immediately or requires a moderator's decision.
+- **Location count** - The number of numbered mining locations known for a body.
+- **Location commodity record** - A record of the commodities present at a mining location. A player can keep it private or share it with a crash.
+- **Member** - A player who currently belongs to a crash. The crash owner and moderators are also members.
+- **Mining location** - A place on a body's surface where mining deposits are found.
+- **Moderator** - A crash member with additional permissions to manage the crash.
+- **Numbered mining location** - A mining location with an assigned number on a body.
+- **Planet type** - The classification assigned to a body and used to filter the location-commodity catalogue.
+- **Plugin access key** - A credential that RhinoSpotter uses to authenticate with CrashCollective's plugin API.
+- **Public discovery** - A crash setting that lists the crash publicly and allows players to request membership. It does not expose bookmarks or shared location commodity records.
+- **Sharing rule** - A rule that determines which of a player's bookmarks are shared with a crash. It can include all bookmarks or selected bookmarks.
+- **Source deposit** - A deposit record in a player's own bookmark collection.
+- **Star system** - A star and its associated celestial bodies.
+- **Unassigned mining location** - A mining location that does not have an assigned number.
+- **Verified email address** - An email address that Frontier has verified.

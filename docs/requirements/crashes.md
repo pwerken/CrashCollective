@@ -1,0 +1,20 @@
+# 1 Crash requirements
+
+## 1.1 Crash creation and ownership
+
+- **CR-001** The system shall let a player create a crash. A crash shall contain only bookmarks shared through plugin uploads; players shall not be able to create bookmarks manually.
+- **CR-002** The system shall store a name for each crash and shall let its owner set an optional description.
+- **CR-004** The system shall let the crash owner transfer ownership to a moderator.
+- **CR-005** The system shall let the crash owner delete a crash only when the crash has no members or moderators other than its owner. Deletion shall remove its memberships, settings, shared deposits, commodity records, and other crash-only data.
+
+## 1.2 Membership and role permissions
+
+- **CR-003** The system shall let the crash owner and designated moderators add or remove crash members.
+- **CR-010** The system shall not let crash moderators edit bookmark data.
+
+## 1.3 Join methods and discovery
+
+- **CR-006** The system shall let the crash owner and designated moderators enable either or both of these join methods: a join link or code, and public discovery. They shall be able to change these settings after they enable them. The system shall not provide crash invitations.
+- **CR-007** The system shall let the crash owner or a designated moderator set each enabled join link or code to one-use, time-limited, or permanent. For each enabled join method, they shall also be able to choose immediate membership or moderator approval.
+- **CR-008** When a player submits a join request using a one-use link or code, the system shall consume it immediately, whether membership is immediate or requires moderator approval.
+- **CR-009** The system shall list a publicly discoverable crash to all site visitors. It shall show the crash's bookmarks and shared location commodity records only to current members; public discovery shall not grant access to either.
