@@ -12,7 +12,7 @@ See [project-overview.md](project-overview.md) for the project goal and phases, 
 - [Bookmarks](requirements/bookmarks.md) (OR-001–BR-005)
 - [Location commodities](requirements/location-commodities.md) (LC-001–LC-011)
 
-Detailed design constraints are maintained in [REST API design](design/rest-api-design.md), [RhinoSpotter /submit endpoint design](design/rhino-spotter-submit-endpoint-design.md), [data-model.md](design/data-model.md), and [browsing-location-design.md](design/browsing-location-design.md).
+Detailed design constraints are maintained in [REST API design](design/rest-api-design.md), [RhinoSpotter /submit endpoint design](design/rhinospotter-submit-endpoint-design.md), [data-model.md](design/data-model.md), and [browsing-location-design.md](design/browsing-location-design.md).
 
 ## 2 Glossary
 

@@ -18,7 +18,7 @@ This index groups the design documents by topic. The requirements remain the sou
 
 - [Browser REST API design](design/rest-api-design.md)
 - [RhinoSpotter integration and bookmark data](design/plugin-integration.md)
-- [RhinoSpotter /submit endpoint design](design/rhino-spotter-submit-endpoint-design.md)
+- [RhinoSpotter /submit endpoint design](design/rhinospotter-submit-endpoint-design.md)
 
 ## 4 Bookmarks and location commodities
 
