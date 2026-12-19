@@ -2,7 +2,8 @@
 
 ## Status
 
-Design for CrashCollective's RhinoSpotter-compatible `/submit` endpoint, based on RhinoSpotter 8.2.6. Confirm the plugin version and contract again before implementation.
+Design for CrashCollective's RhinoSpotter-compatible `/submit` endpoint, based on RhinoSpotter 8.5.0.
+RhinoSpotter 8.5.0 keeps the existing `access_key`, `deposits`, `rev`, `after`, `features`, and `deleted` behavior.
 
 ## Upload API
 
@@ -15,7 +16,7 @@ Design for CrashCollective's RhinoSpotter-compatible `/submit` endpoint, based o
 
 ## Download protocol
 
-RhinoSpotter 8.2.6 treats a successful response containing an integer `rev` as support for team downloads. It initializes its cursor to `0`, then sends empty-deposit requests with `after` and `features: ["deleted"]`. It follows pages while `more` is true and sends up to 50 download requests per check.
+RhinoSpotter 8.5.0 treats a successful response containing an integer `rev` as support for team downloads. It initializes its cursor to `0`, then sends empty-deposit requests with `after` and `features: ["deleted"]`. It follows pages while `more` is true and sends up to 50 download requests per check.
 
 Responses should use the existing shape:
 
@@ -37,7 +38,7 @@ The download feed must include the player's own source deposits and the deposits
 
 ## Sharing and matching
 
-On each eligible source upload, evaluate the player's effective rule for each crash and update only that crash's independent copy. Use the supported RhinoSpotter matching behavior: body and commodity (the wire field is `material`) plus the current 120 m threshold for version 8.2.6. When radius data is missing, use the plugin's fallback: a radius from another bookmark on the body when available, otherwise equal latitude/longitude rounded to four decimals.
+On each eligible source upload, evaluate the player's effective rule for each crash and update only that crash's independent copy. Use the supported RhinoSpotter matching behavior: body and commodity (the wire field is `material`) plus the 120 m threshold for version 8.5.0. When radius data is missing, use the plugin's fallback: a radius from another bookmark on the body when available, otherwise equal latitude/longitude rounded to four decimals.
 
 Store RhinoSpotter's `updated_at` value in `source_updated_at` and record the server receipt time in `received_at`. Ignore older source state when updating a crash copy. Compare `source_updated_at` first; a non-null timestamp outranks null, and the most recently received upload breaks ties, including when both timestamps are null. Store the accepted source data and its ordering fields on the crash deposit row so they remain available if the source row is deleted.
 

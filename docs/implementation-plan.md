@@ -39,7 +39,7 @@ Draft sequence for implementation, based on the design decisions recorded in the
 
 - Implement the system/body/location hierarchy, source bookmarks, per-crash copies with stored merge timestamps and string attribution, and sharing configuration.
 - Accept RhinoSpotter uploads idempotently by account/commander identity and local plugin ID; preserve uploaded values while exposing typed search/matching fields.
-- Apply current RhinoSpotter matching behavior (120 m for 8.2.6, with the documented radius/coordinate fallback) and prevent stale source state from overwriting newer crash state.
+- Apply current RhinoSpotter matching behavior (120 m for 8.5.0, with the documented radius/coordinate fallback) and prevent stale source state from overwriting newer crash state.
 - Add account-wide and per-crash attribution behavior.
 
 **Exit check:** compatibility fixtures, duplicate/retry uploads, share-rule changes, cross-crash isolation, and matching/update edge cases pass.

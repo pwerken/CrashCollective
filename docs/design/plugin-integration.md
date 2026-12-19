@@ -2,7 +2,7 @@
 
 These notes summarize the current RhinoSpotter implementation and its implications for CrashCollective. They are technical compatibility findings, not a proposed CrashCollective architecture. Verify them against the plugin version in use before designing the API.
 
-Version basis: RhinoSpotter `8.2.6` (`VERSION` in `rs_core/update.py`).
+Version basis: RhinoSpotter `8.5.0` (`VERSION` in `rs_core/update.py`).
 
 The inspected plugin documents the contract in `docs/UPLOAD.md` and `docs/API.md`; relevant implementation is in `rs_core/upload.py`, `rs_core/team.py`, `rs_core/database.py`, and `rs_api.py`.
 
@@ -12,7 +12,7 @@ The inspected plugin documents the contract in `docs/UPLOAD.md` and `docs/API.md
 - Identify an uploaded source bookmark by `(authenticated commander, plugin bookmark ID)`. The authenticated `access_key` identifies the commander; the display `commander` field may be anonymous.
 - A repeated upload of the same source identity updates that source bookmark.
 - A shared crash copy has a new identity within its crash and retains its source identity and owner separately. IDs sent as downloaded deposits must be integers and unique across the CrashCollective server: RhinoSpotter's local hide list identifies downloaded bookmarks by server ID alone.
-- For RhinoSpotter 8.2.6, matching uses body and commodity (the API wire field is `material`) and considers deposits within 120 m the same bookmark (the threshold was 100 m through 8.2.4). Re-check this value against the supported plugin version before changing it.
+- For RhinoSpotter 8.5.0, matching uses body and commodity (the API wire field is `material`) and considers deposits within 120 m the same bookmark.
 - The download field `spotted_by` is display attribution and may be anonymous. The plugin stores downloaded bookmarks as team bookmarks, assigns its own local row ID, and does not retain a crash/group ID. Crash membership and authoritative provenance must therefore remain server-side.
 
 ## Upload and download contract
