@@ -19,8 +19,8 @@
 - **CC-001** The system shall maintain a separate bookmark collection for each crash. When a player shares a bookmark, the system shall add or merge it into that crash's collection.
 - **CC-002** The system shall allow the same bookmark to be shared with multiple crashes. It shall create a separate crash deposit in each crash.
 - **CC-003** On the first eligible share, the system shall create a separate crash deposit. It shall store the uploaded commander name as attribution only if that player enabled attribution for the crash; otherwise, it shall store `anonymous`.
-- **CC-004** When a later matching share is received, the system shall update the crash deposit with the latest source data, including its depletion state. An older upload shall not overwrite newer data. See [server-api-design.md](../design/server-api-design.md) for the update-ordering rules.
-- **CC-005** The system shall use the supported RhinoSpotter version's matching behavior to decide whether uploads refer to the same deposit. See [server-api-design.md](../design/server-api-design.md) for the version-specific matching rules.
+- **CC-004** When a later matching share is received, the system shall update the crash deposit with the latest source data, including its depletion state. An older upload shall not overwrite newer data. See [rhino-spotter-submit-endpoint-design.md](../design/rhino-spotter-submit-endpoint-design.md) for the update-ordering rules.
+- **CC-005** The system shall use the supported RhinoSpotter version's matching behavior to decide whether uploads refer to the same deposit. See [rhino-spotter-submit-endpoint-design.md](../design/rhino-spotter-submit-endpoint-design.md) for the version-specific matching rules.
 - **CC-006** If no existing crash deposit matches an upload under those rules, the system shall add a new crash deposit. The project shall review the matching rules when it changes the supported RhinoSpotter version.
 
 ## 1.4 Sharing updates and removal

@@ -6,9 +6,9 @@ Initial architecture direction; detailed design is still in progress. This docum
 
 ## Decisions
 
-- Build one deployable CakePHP application for the website and HTTP APIs. Serve a single-page application and its browser-facing JSON API from that deployment, alongside the RhinoSpotter-compatible API; separate services are not part of the initial design.
+- Build one deployable CakePHP application for the website and HTTP APIs. Serve a single-page application and its browser-facing REST API from that deployment, alongside the RhinoSpotter-compatible API; separate services are not part of the initial design.
 - Build the SPA with Vue 3 and TypeScript, using Vite to produce assets served by the CakePHP deployment.
-- Serve the SPA from `/`, its same-origin browser JSON API under `/api/v1`, and keep the RhinoSpotter-compatible endpoint at `/submit`.
+- Serve the SPA from `/`, its same-origin REST API under `/api/v1`, and keep the RhinoSpotter-compatible endpoint at `/submit`. See [rest-api-design.md](rest-api-design.md) for the browser API contract.
 - Package and run the application in Docker.
 - Include a background queue and worker in the initial deployment; the worker uses the same application codebase.
 - Store queued jobs in the configured relational database, avoiding a separate queue service. Run the worker in the web container under a process supervisor.

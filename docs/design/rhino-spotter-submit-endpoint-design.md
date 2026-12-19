@@ -1,8 +1,8 @@
-# CrashCollective server API design
+# RhinoSpotter /submit endpoint design
 
 ## Status
 
-Initial design for CrashCollective's server API, based on RhinoSpotter 8.2.6 compatibility. Confirm the plugin version and contract again before implementation.
+Design for CrashCollective's RhinoSpotter-compatible `/submit` endpoint, based on RhinoSpotter 8.2.6. Confirm the plugin version and contract again before implementation.
 
 ## Upload API
 
