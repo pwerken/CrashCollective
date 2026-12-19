@@ -4,6 +4,7 @@
 
 - **AP-001** During initial development, the system shall let players who have not linked a Frontier identity sign in with an email address and password.
 - **AP-013** During initial development, the system shall handle password resets for accounts that have not linked a Frontier identity through an administrator. It shall not provide a self-service reset email.
+- **AP-024** Before a visitor signs in, the system shall not provide application data to that visitor.
 
 ## 1.2 Frontier sign-in and identity linking
 
@@ -22,6 +23,6 @@
 ## 1.3 Account deletion and retained data
 
 - **AP-014** When a player deletes their account, the system shall delete their private data, including private deposits and location commodity records. It shall keep crash-owned deposits and location commodity records, preserve stored deposit attribution strings, and anonymize the account identity on retained location-commodity contributions.
-- **AP-015** Before a player deletes their account, the system shall require the player to transfer ownership of each crash they own to a moderator through crash role management.
-- **AP-016** If an owned crash has no moderator, the system shall let the owner promote a selected member to moderator. The owner shall then transfer ownership to that moderator through crash role management before account deletion.
-- **AP-017** If the deleting player is the only member of an owned crash, the system shall delete that crash and its crash-only records with the account.
+- **AP-015** When a player requests account deletion, the system shall reject the request if the player owns any crashes.
+- **AP-016** Before account deletion, if an owned crash has other members but no moderator, the system shall let the owner promote a member to moderator and transfer ownership to that moderator.
+- **AP-017** Before account deletion, if the owner is the only member of an owned crash, the system shall let the owner delete that crash and its crash-only records.

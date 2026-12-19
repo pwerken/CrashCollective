@@ -24,7 +24,7 @@
 - **Numbered mining location** - A mining location with an assigned number on a body.
 - **Planet type** - The classification assigned to a body and used to filter the location-commodity catalogue.
 - **Plugin access key** - A credential that RhinoSpotter uses to authenticate with CrashCollective's plugin API.
-- **Public discovery** - A crash setting that lists the crash publicly and allows players to request membership. It does not expose bookmarks or shared location commodity records.
+- **Public discovery** - A crash setting that lists the crash to authenticated players and allows them to request membership. It does not expose bookmarks or shared location commodity records.
 - **Sharing rule** - A rule that determines which of a player's bookmarks are shared with a crash. It can include all bookmarks or selected bookmarks.
 - **Source deposit** - A deposit record in a player's own bookmark collection.
 - **Star system** - A star and its associated celestial bodies.

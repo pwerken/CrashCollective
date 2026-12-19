@@ -4,6 +4,8 @@
 
 Draft sequence for implementation, based on the design decisions recorded in the project documentation. Develop and approve this plan in phase 3. Do not begin coding until phase 3 is explicitly complete.
 
+Publish the API contract as an OpenAPI document during implementation planning.
+
 ## Milestones
 
 ### 1. Application and database foundation
@@ -65,7 +67,7 @@ Draft sequence for implementation, based on the design decisions recorded in the
 
 ### 7. Account deletion and operational hardening
 
-- Implement account deletion after ownership choices are validated, preserving and anonymizing crash-owned records while removing private data.
+- Implement account deletion only when the account owns no crashes, preserving and anonymizing crash-owned records while removing private data.
 - Complete password/key protections, rate limits, and audit-safe logging. Document engine-specific operator-managed backup/restore and container-update procedures, and test restores for supported database engines.
 
 **Exit check:** deletion is atomic from the user's perspective, no private records remain, shared records survive anonymously, and a backup can be restored.

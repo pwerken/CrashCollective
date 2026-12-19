@@ -20,11 +20,10 @@ Design contract for the website API. It maps the confirmed requirements and data
 - Apply all supported filters together with AND. Reject unknown filter names and malformed values.
 - Use a default page size of 25 and accept `limit` from 1 through 100. Reject limits outside that range with `422 Unprocessable Content`.
 - Return errors as `application/problem+json` with `type`, `title`, `status`, and `detail`. A validation problem also includes `errors`, an array of objects with `field`, `code`, and `message`.
-- Keep public read endpoints to 300 requests per IP per minute. Keep authenticated mutating endpoints to 60 requests per account per minute. Keep sign-in and registration to 10 requests per IP per minute.
+- Keep public crash summary endpoints to 300 requests per IP per minute. Keep authenticated mutating endpoints to 60 requests per account per minute. Keep sign-in and registration to 10 requests per IP per minute.
 - Return `429 Too Many Requests` for a rate limit. Include `Retry-After` with the number of seconds until the limit resets.
 - Return `401` when authentication is missing or invalid, `403` when an authenticated player lacks permission for a known resource, `404` when a resource does not exist or is not visible to that player, `409` for a state conflict, and `422` for valid JSON with invalid domain values.
 - Use an `HttpOnly`, `Secure`, `SameSite` session cookie for browser authentication. Protect state-changing requests against CSRF. Do not use the plugin access key as browser authentication.
-- Publish the API contract as an OpenAPI document during implementation planning.
 
 Successful single-resource responses use `{"data": ...}`. Collection responses use `{"data": [...], "meta": {"next_cursor": ...}}`. Include a `Location` header when a `POST` creates a resource.
 
@@ -37,6 +36,15 @@ The main representations are:
 - **Join request:** `id`, `crash_id`, `join_method`, `status`, request time, and decision fields when applicable. Never return token digests.
 - **Location commodity report:** `body_id`, positive `location_key`, and the complete selected commodity set. Shared crash responses contain the crash-owned union, not the player's private set.
 
+### 2.1 Authorization and status behavior
+
+- Require an authenticated session to access application data, including public crash summaries.
+- Allow logged-out visitors to use authentication and registration routes and check whether a session exists. These routes must not expose application data before authentication.
+- Require current crash membership to read that crash's bookmarks or shared commodity records. Require the owner or moderator role for the corresponding management operations.
+- Return `404` for private resources that the caller cannot discover. Return `403` when the caller can see the resource but lacks permission to change it.
+- Return `409` for conflicts such as duplicate membership, invalid ownership transfer, or a crash that cannot be deleted.
+- Treat validation and authorization as server-side requirements. Never rely on client-side filtering.
+
 ## 3 Authentication and account resources
 
 | Method and path | Purpose |
@@ -47,14 +55,14 @@ The main representations are:
 | `POST /api/v1/accounts` | Register with email and password. |
 | `GET /api/v1/account` | Return the current player's account profile and preferences. |
 | `PATCH /api/v1/account` | Update allowed profile fields, including the account-wide attribution preference. |
+| `DELETE /api/v1/account` | Delete the authenticated account and its data when the player owns no crashes. |
 | `GET /api/v1/account/plugin-access-key` | Return the current plugin access key. Return `404` when no key exists. |
 | `POST /api/v1/account/plugin-access-key` | Issue a key when none exists, or rotate the current key. Return the plaintext key only in this response. |
 | `DELETE /api/v1/account/plugin-access-key` | Revoke the current key. |
-| `POST /api/v1/account-deletions` | Validate completed ownership transfers and crash-deletion choices, then delete the authenticated account and its data. |
 
-`GET /api/v1/session` returns `{"data": {"authenticated": false}}` when no session exists. `POST /api/v1/sessions` and `POST /api/v1/accounts` accept `email` and `password`. Registration returns `201 Created`; invalid credentials return `401`.
+`GET /api/v1/session` returns `{"data": {"authenticated": false}}` when no session exists. `POST /api/v1/sessions` and `POST /api/v1/accounts` accept `email` and `password`. Registration returns `201 Created` but must not return an account representation unless it authenticates the player. Invalid credentials return `401`.
 
-Return `409 Conflict` if registration uses an existing email. Return plugin key responses with `Cache-Control: no-store`. `POST /api/v1/account-deletions` accepts `{"crashes": [{"crash_id": 1, "action": "delete"}]}` with one choice for each owned crash that may be deleted. Transfer ownership before account deletion by setting another current member to `role: "owner"` through the crash role endpoint. When the crash has no moderator, first promote a selected member to moderator. The account-deletion request must not perform ownership transfers. Allow `action: "delete"` only when the deleting account is the crash's only member. Validate all choices before applying any change. Apply deletion choices in one transaction. On success, return `204` and invalidate the session. On validation failure, return `422` and leave the account unchanged.
+Return `409 Conflict` if registration uses an existing email. Return plugin key responses with `Cache-Control: no-store`. `DELETE /api/v1/account` requires no request body. Before requesting account deletion, the player must transfer ownership of each owned crash through the crash role endpoint or delete the crash through the crash deletion endpoint. When a crash has members but no moderator, first promote a selected member to moderator before transferring ownership. The account-deletion request must not transfer ownership or delete crashes. Check that the player owns no crashes in the same transaction as account deletion. Serialize this check with crash creation and ownership transfers to the account. If the player still owns a crash, return `409 Conflict` and leave the account unchanged. On success, return `204` and invalidate the session.
 
 Password reset remains administrator-assisted in the initial version and has no public self-service endpoint. Frontier sign-in uses redirect routes outside the JSON API.
 
@@ -67,8 +75,8 @@ Password reset remains administrator-assisted in the initial version and has no 
 | `GET /api/v1/crashes/{crashId}` | Read a crash visible to the player. |
 | `PATCH /api/v1/crashes/{crashId}` | Update the name or description. |
 | `DELETE /api/v1/crashes/{crashId}` | Delete a crash when the owner-only deletion rule is met. |
-| `GET /api/v1/public/crashes` | List public crash summaries. Support text search, sorting, and cursor pagination. Do not include bookmarks or shared commodity records. |
-| `GET /api/v1/public/crashes/{crashId}` | Read one public crash summary. |
+| `GET /api/v1/public/crashes` | List discoverable crash summaries for authenticated players. Support text search, sorting, and cursor pagination. Do not include bookmarks or shared commodity records. |
+| `GET /api/v1/public/crashes/{crashId}` | Read one discoverable crash summary as an authenticated player. |
 | `GET /api/v1/crashes/{crashId}/members` | List crash members and their roles. |
 | `PATCH /api/v1/crashes/{crashId}/members/{accountId}` | Change a member's role, including transfer of ownership by the current owner. |
 | `DELETE /api/v1/crashes/{crashId}/members/{accountId}` | Remove a member. |
@@ -78,7 +86,7 @@ Create a crash with `{"name": "...", "description": null}`. Change a role with `
 
 `GET /api/v1/public/crashes` accepts `query`, `sort`, `direction`, `limit`, and `cursor`. `query` is an optional case-insensitive name contains match of at most 100 characters. `sort` is `name` or `created_at`. `direction` is `asc` or `desc`. The default is `sort=name&direction=asc`. Reject unknown sort or direction values with `422`.
 
-Owners and moderators can remove members. Owners and moderators can promote a member to moderator and demote a moderator to member. Only the owner can set a moderator to `owner`. The transfer changes both memberships in one transaction: the selected moderator becomes owner, and the former owner becomes moderator. Member removal ends access to the removed member's crash data, but does not delete crash-owned records. A crash owner must complete this transfer before requesting account deletion.
+Owners and moderators can remove members. Owners and moderators can promote a member to moderator and demote a moderator to member. Only the owner can set a moderator to `owner`. The transfer changes both memberships in one transaction: the selected moderator becomes owner, and the former owner becomes moderator. Member removal ends access to the removed member's crash data, but does not delete crash-owned records. A crash owner must transfer ownership or delete the crash before requesting account deletion.
 
 Accounts are not searchable. Owners and moderators cannot add members directly. A player becomes a member only through an enabled join link, code, or public-discovery request.
 
@@ -128,7 +136,7 @@ Uploaded bookmark fields are read-only through this API. Players can remove only
 
 | Method and path | Purpose |
 |---|---|
-| `GET /api/v1/systems` | Search systems represented by bookmarks the player can access. |
+| `GET /api/v1/systems` | Search systems present in bookmarks the player can access. |
 | `GET /api/v1/bodies` | List bodies, optionally filtered by system identity. |
 | `GET /api/v1/bodies/{bodyId}` | Read a body and its known location metadata. |
 | `PATCH /api/v1/bodies/{bodyId}` | Set a missing planet type or manually entered location count. |
@@ -149,8 +157,8 @@ Manual planet type and count values are shared body data. The latest manual writ
 | Method and path | Purpose |
 |---|---|
 | `GET /api/v1/commodity-catalogue?planet_type={type}` | List allowed commodities for a planet type. |
-| `GET /api/v1/bodies/{bodyId}/locations/{locationKey}/commodity-report` | Read the current player's private commodity set. |
-| `PUT /api/v1/bodies/{bodyId}/locations/{locationKey}/commodity-report` | Replace the current player's complete private commodity set. |
+| `GET /api/v1/bodies/{bodyId}/locations/{locationKey}/commodities` | Read the current player's private commodity set. |
+| `PUT /api/v1/bodies/{bodyId}/locations/{locationKey}/commodities` | Replace the current player's complete private commodity set. |
 | `DELETE /api/v1/bodies/{bodyId}/locations/{locationKey}/commodity-report` | Remove the current player's private commodity set. |
 | `GET /api/v1/crashes/{crashId}/bodies/{bodyId}/locations/{locationKey}/commodities` | Read the crash-owned union, for current members only. |
 | `POST /api/v1/crashes/{crashId}/bodies/{bodyId}/locations/{locationKey}/commodities` | Add selected commodities to the crash-owned union and record the contributor. |
@@ -159,12 +167,3 @@ Manual planet type and count values are shared body data. The latest manual writ
 Commodity writes must match the body's planet type catalogue. Private commodity reports are limited to numbered locations. A player's submitted crash records become crash-owned copies; later changes to the private set do not change the crash union. Members can contribute; only moderators can remove shared entries.
 
 Private report `PUT` requests replace the full set, for example `{"commodities": ["Painite", "Platinum"]}`. Crash contribution `POST` requests accept the same shape. Reject unknown commodities and invalid location keys with `422`.
-
-## 9 Authorization and status behavior
-
-- Require an authenticated session for account, bookmark, body, location, and private crash operations.
-- Allow anonymous access only to public crash summaries and the authentication routes.
-- Require current crash membership to read that crash's bookmarks or shared commodity records. Require the owner or moderator role for the corresponding management operations.
-- Return `404` for private resources that the caller cannot discover. Return `403` when the caller can see the resource but lacks permission to change it.
-- Return `409` for conflicts such as duplicate membership, invalid ownership transfer, or a crash that cannot be deleted.
-- Treat validation and authorization as server-side requirements. Never rely on client-side filtering.

@@ -9,7 +9,7 @@ Draft flow design based on the confirmed requirements.
 1. Create the crash and its owner's membership together.
 2. Configure a join link or code, public discovery, or both. Invitations are not supported.
 3. Configure each enabled method for immediate membership or moderator approval.
-4. Public discovery exposes crash listing information only. Bookmarks remain accessible only to members.
+4. Public discovery exposes crash listing information only to authenticated players. Bookmarks remain accessible only to members.
 
 ## Join a crash
 

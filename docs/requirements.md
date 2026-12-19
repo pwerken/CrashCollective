@@ -6,7 +6,7 @@ See [project-overview.md](project-overview.md) for the project goal and phases, 
 
 ## 1 Requirements
 
-- [Accounts and identity](requirements/accounts-and-identity.md) (AP-001–AP-017)
+- [Accounts and identity](requirements/accounts-and-identity.md) (AP-001–AP-017, AP-024)
 - [Plugin access and synchronization](requirements/plugin-access-and-synchronization.md) (AP-018–AP-023)
 - [Crashes](requirements/crashes.md) (CR-001–CR-010)
 - [Bookmarks](requirements/bookmarks.md) (OR-001–BR-005)
