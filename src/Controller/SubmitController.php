@@ -4,7 +4,10 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Security\PluginKeyDigest;
+use App\Synchronization\InvalidUploadException;
+use App\Synchronization\RhinoSpotterUploadService;
 use Cake\Core\Configure;
+use Cake\Database\Connection;
 use Cake\Datasource\ConnectionManager;
 use Cake\Http\Response;
 
@@ -30,7 +33,7 @@ class SubmitController extends AppController
         }
 
         $deposits = $this->request->getData('deposits');
-        if (!is_array($deposits)) {
+        if (!is_array($deposits) || !array_is_list($deposits)) {
             return $this->jsonResponse(400, [
                 'error' => [
                     'code' => 'invalid_deposits',
@@ -44,6 +47,21 @@ class SubmitController extends AppController
                 'error' => [
                     'code' => 'too_many_deposits',
                     'message' => 'An upload shall contain at most 50 deposits.',
+                ],
+            ]);
+        }
+
+        try {
+            (new RhinoSpotterUploadService($this->connection()))->store(
+                (int)$account['id'],
+                $deposits,
+            );
+        } catch (InvalidUploadException $exception) {
+            return $this->jsonResponse(400, [
+                'error' => [
+                    'code' => 'invalid_deposit',
+                    'message' => $exception->getMessage(),
+                    'index' => $exception->index,
                 ],
             ]);
         }
@@ -67,11 +85,7 @@ class SubmitController extends AppController
             return null;
         }
 
-        $connectionName = (string)Configure::read(
-            'Migrations.startup.connection',
-            'default',
-        );
-        $account = ConnectionManager::get($connectionName)
+        $account = $this->connection()
             ->selectQuery()
             ->select(['id'])
             ->from('accounts')
@@ -80,6 +94,23 @@ class SubmitController extends AppController
             ->fetch('assoc');
 
         return $account === false ? null : $account;
+    }
+
+    /**
+     * Get the configured database connection.
+     *
+     * @return \Cake\Database\Connection
+     */
+    private function connection(): Connection
+    {
+        $connectionName = (string)Configure::read(
+            'Migrations.startup.connection',
+            'default',
+        );
+        $connection = ConnectionManager::get($connectionName);
+        assert($connection instanceof Connection);
+
+        return $connection;
     }
 
     /**

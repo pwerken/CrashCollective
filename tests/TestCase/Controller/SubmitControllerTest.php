@@ -34,32 +34,74 @@ class SubmitControllerTest extends TestCase
 
     protected function tearDown(): void
     {
-        ConnectionManager::get('test')->delete('accounts', ['email' => self::ACCOUNT_EMAIL]);
+        $connection = ConnectionManager::get('test');
+        $connection->delete('accounts', ['email' => self::ACCOUNT_EMAIL]);
+        $connection->delete('bodies', ['system_name' => 'Test System']);
 
         parent::tearDown();
     }
 
     public function testValidAccessKeyCanUpload(): void
     {
+        $fixturePath = dirname(__DIR__, 2) . '/Fixture/files/rhinospotter-single-user-upload.json';
+        $fixture = file_get_contents($fixturePath);
+        $this->assertNotFalse($fixture);
+        $deposit = json_decode($fixture, true, flags: JSON_THROW_ON_ERROR);
         $payload = [
             'access_key' => self::PLUGIN_KEY,
-            'deposits' => [
-                [
-                    'id' => 7,
-                    'commander' => 'Anonymous',
-                ],
-            ],
+            'deposits' => [$deposit],
         ];
-        $this->requestAsJson();
-        $this->post('/submit', (string)json_encode($payload, JSON_THROW_ON_ERROR));
+        for ($attempt = 0; $attempt < 2; $attempt++) {
+            $this->requestAsJson();
+            $this->post(
+                '/submit',
+                (string)json_encode(
+                    $payload,
+                    JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION,
+                ),
+            );
 
-        $this->assertResponseOk();
-        $this->assertContentType('application/json');
-        $this->assertHeader('Cache-Control', 'no-store');
-        $this->assertJsonStringEqualsJsonString(
-            '{"rev":0,"deposits":[],"more":false}',
-            (string)$this->_response->getBody(),
+            $this->assertResponseOk();
+            $this->assertContentType('application/json');
+            $this->assertHeader('Cache-Control', 'no-store');
+            $this->assertJsonStringEqualsJsonString(
+                '{"rev":0,"deposits":[],"more":false}',
+                (string)$this->_response->getBody(),
+            );
+        }
+
+        $connection = ConnectionManager::get('test');
+        $stored = $connection->selectQuery()
+            ->select('*')
+            ->from('deposits')
+            ->where([
+                'deposit_type' => 'source',
+                'plugin_deposit_id' => $deposit['id'],
+            ])
+            ->execute()
+            ->fetchAll('assoc');
+        $this->assertCount(1, $stored);
+        $this->assertSame(3, (int)$stored[0]['location_key']);
+        $this->assertSame('Monazite', $stored[0]['commodity']);
+        $this->assertSame(5, (int)$stored[0]['rigs']);
+        $this->assertSame('Fixture Commander', $stored[0]['attribution']);
+        $this->assertSame(
+            $deposit,
+            json_decode(
+                (string)$stored[0]['payload_snapshot'],
+                true,
+                flags: JSON_THROW_ON_ERROR,
+            ),
         );
+
+        $bodies = $connection->selectQuery()
+            ->select('*')
+            ->from('bodies')
+            ->where(['system_name' => 'Test System'])
+            ->execute()
+            ->fetchAll('assoc');
+        $this->assertCount(1, $bodies);
+        $this->assertSame($deposit['body'], $bodies[0]['name']);
     }
 
     public function testInvalidAccessKeyCannotUpload(): void

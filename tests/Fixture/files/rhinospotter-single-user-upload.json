@@ -1,0 +1,27 @@
+{
+    "id": 73,
+    "system": "Test System",
+    "system_address": 123456789,
+    "body": "Test System 2 C",
+    "body_id": 14,
+    "location": 3,
+    "material": "Monazite",
+    "latitude": -12.3456,
+    "longitude": 48.7654,
+    "heading": 271.5,
+    "planet_radius": 1500000.0,
+    "rigs": 5,
+    "amount": "High",
+    "density": "High",
+    "terrain": "Rocky",
+    "depleted": true,
+    "depleted_at": "2026-12-18T10:20:30+00:00",
+    "mined_again_at": "2026-12-19T11:21:31+00:00",
+    "marked_at": "2026-12-17T09:19:29+00:00",
+    "updated_at": "2026-12-19T11:21:31+00:00",
+    "commander": "Fixture Commander",
+    "future_field": {
+        "enabled": true,
+        "labels": ["fixture", "unknown"]
+    }
+}
