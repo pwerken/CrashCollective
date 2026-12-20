@@ -3,6 +3,7 @@
 /config/.env
 /logs/*
 /tmp/*
+/data/
 /vendor/*
 /.phpunit.cache
 /node_modules/

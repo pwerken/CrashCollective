@@ -17,6 +17,7 @@ declare(strict_types=1);
 namespace App;
 
 use App\Middleware\HostHeaderMiddleware;
+use App\Startup\StartupMigrator;
 use Cake\Core\Configure;
 use Cake\Core\ContainerInterface;
 use Cake\Datasource\FactoryLocator;
@@ -55,6 +56,8 @@ class Application extends BaseApplication
             'Table',
             (new TableLocator())->allowFallbackClass(false),
         );
+
+        (new StartupMigrator())->run();
     }
 
     /**

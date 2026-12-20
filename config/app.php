@@ -2,10 +2,16 @@
 
 use Cake\Cache\Engine\FileEngine;
 use Cake\Database\Connection;
-use Cake\Database\Driver\Mysql;
+use Cake\Database\Driver\Sqlite;
 use Cake\Log\Engine\FileLog;
 use Cake\Mailer\Transport\MailTransport;
 use function Cake\Core\env;
+
+$dataPath = (string)env('DATA_DIR', ROOT . DS . 'data');
+if (!str_starts_with($dataPath, DS)) {
+    $dataPath = ROOT . DS . $dataPath;
+}
+$dataPath = rtrim($dataPath, DS) ?: DS;
 
 return [
     /*
@@ -70,6 +76,18 @@ return [
         ],
     ],
 
+    'CrashCollective' => [
+        'dataPath' => $dataPath,
+        'developmentPluginKey' => env('DEVELOPMENT_PLUGIN_KEY'),
+    ],
+
+    'Migrations' => [
+        'startup' => [
+            'connection' => env('MIGRATIONS_CONNECTION', 'default'),
+            'source' => env('MIGRATIONS_SOURCE', 'Migrations'),
+        ],
+    ],
+
     /*
      * Security and encryption configuration
      *
@@ -78,7 +96,7 @@ return [
      *   You should treat it as extremely sensitive data.
      */
     'Security' => [
-        'salt' => env('SECURITY_SALT'),
+        'salt' => env('SECURITY_SALT', '__SALT__'),
     ],
 
     /*
@@ -279,17 +297,15 @@ return [
          * These configurations should contain permanent settings used
          * by all environments.
          *
-         * The values in app_local.php will override any values set here
-         * and should be used for local and per-environment configurations.
-         *
-         * Environment variable-based configurations can be loaded here or
-         * in app_local.php depending on the application's needs.
+         * Environment variables control the database connection.
          */
         'default' => [
             'className' => Connection::class,
-            'driver' => Mysql::class,
+            'driver' => Sqlite::class,
             'persistent' => false,
             'timezone' => 'UTC',
+            'database' => $dataPath . DS . 'crash_collective.sqlite',
+            'url' => env('DATABASE_URL', null),
 
             /*
              * For MariaDB/MySQL the internal default changed from utf8 to utf8mb4, aka full utf-8 support
@@ -330,9 +346,11 @@ return [
          */
         'test' => [
             'className' => Connection::class,
-            'driver' => Mysql::class,
+            'driver' => Sqlite::class,
             'persistent' => false,
             'timezone' => 'UTC',
+            'database' => TMP . 'tests.sqlite',
+            'url' => env('DATABASE_TEST_URL', null),
             'encoding' => 'utf8mb4',
             'flags' => [],
             'cacheMetadata' => true,
