@@ -7,7 +7,7 @@ This plan delivers demoable product increments. Each milestone adds one usable f
 ## Implementation progress
 
 - Current milestone: 1. Single-user synchronization foundation.
-- Next target: 1.4 Single-user upload.
+- Next target: 1.5 Retry-safe download.
 - [x] Keep the initial development account and key outside source control.
 - [ ] Publish the browser API contract as an OpenAPI document before implementing real account behavior in milestone 6. Define request and response schemas, validation errors, authentication, and status codes from the [REST API design](design/rest-api-design.md).
 
@@ -23,7 +23,7 @@ This milestone delivers a demoable upload and download loop for one development 
    **Check:** An application restart retains data, and a migration failure prevents startup.
 3. [x] **Development access:** Add one non-production account and authenticate `/submit` with the fixed development key. Do not expose the key in source control or logs.
    **Check:** The valid key can upload data, and an invalid key cannot.
-4. [ ] **Single-user upload:** Preserve uploaded values and unknown fields alongside typed search and matching fields. Make repeated uploads idempotent by account or commander identity and local plugin ID.
+4. [x] **Single-user upload:** Preserve uploaded values and unknown fields alongside typed search and matching fields. Make repeated uploads idempotent by account or commander identity and local plugin ID.
    **Check:** A representative RhinoSpotter fixture creates one source bookmark after repeated uploads.
 5. [ ] **Retry-safe download:** Add stable deposit IDs, per-commander change events, independent cursors, and successful upload and probe `rev` values. Return the player's source rows.
    **Check:** Upload, restart, and download tests recover without duplicate or skipped rows.
