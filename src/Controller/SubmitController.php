@@ -6,6 +6,7 @@ namespace App\Controller;
 use App\Model\Entity\Account;
 use App\Model\Entity\Body;
 use App\Model\Entity\Deposit;
+use App\Model\Exception\InvalidDateTimeException;
 use App\Model\Table\AccountsTable;
 use App\Model\Table\BodiesTable;
 use App\Model\Table\DepositsTable;
@@ -14,7 +15,6 @@ use App\Synchronization\InvalidUploadException;
 use Cake\Chronos\Chronos;
 use Cake\Datasource\EntityInterface;
 use Cake\Http\Response;
-use DateMalformedStringException;
 use LogicException;
 
 class SubmitController extends AppController
@@ -120,7 +120,8 @@ class SubmitController extends AppController
                 'body_id' => $deposit['body_id'] ?? null,
                 'name' => $deposit['body'] ?? '',
             ]);
-            $source = $depositTable->newEntity([
+            try {
+                $source = $depositTable->newEntity([
                 'deposit_type' => 'source',
                 'account_id' => $account->id,
                 'crash_id' => null,
@@ -137,17 +138,20 @@ class SubmitController extends AppController
                 'density' => $deposit['density'] ?? null,
                 'terrain' => $deposit['terrain'] ?? null,
                 'depleted' => $deposit['depleted'] ?? null,
-                'depleted_at' => $this->uploadDateTime($index, $deposit, 'depleted_at'),
-                'mined_again_at' => $this->uploadDateTime($index, $deposit, 'mined_again_at'),
-                'marked_at' => $this->uploadDateTime($index, $deposit, 'marked_at'),
-                'source_updated_at' => $this->uploadDateTime($index, $deposit, 'updated_at'),
+                'depleted_at' => $deposit['depleted_at'] ?? null,
+                'mined_again_at' => $deposit['mined_again_at'] ?? null,
+                'marked_at' => $deposit['marked_at'] ?? null,
+                'source_updated_at' => $deposit['updated_at'] ?? null,
                 'received_at' => $receivedAt,
                 'payload_snapshot' => json_encode(
                     $deposit,
                     JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION,
                 ),
                 'removed_at' => null,
-            ]);
+                ]);
+            } catch (InvalidDateTimeException $exception) {
+                throw new InvalidUploadException($index, $exception->getMessage());
+            }
 
             if (!$body instanceof Body || !$source instanceof Deposit) {
                 throw new LogicException('The upload models returned unexpected entities.');
@@ -186,38 +190,6 @@ class SubmitController extends AppController
                 }
             },
         );
-    }
-
-    /**
-     * @param int $index Deposit array index.
-     * @param array<string, mixed> $deposit Uploaded deposit.
-     * @param string $field Timestamp field name.
-     * @return string|null
-     */
-    private function uploadDateTime(int $index, array $deposit, string $field): ?string
-    {
-        $value = $deposit[$field] ?? null;
-        if ($value === null) {
-            return null;
-        }
-
-        if (!is_string($value)) {
-            throw new InvalidUploadException(
-                $index,
-                sprintf('The %s field shall be a valid date and time.', $field),
-            );
-        }
-
-        try {
-            return Chronos::parse($value)
-                ->setTimezone('UTC')
-                ->toDateTimeString();
-        } catch (DateMalformedStringException) {
-            throw new InvalidUploadException(
-                $index,
-                sprintf('The %s field shall be a valid date and time.', $field),
-            );
-        }
     }
 
     /**

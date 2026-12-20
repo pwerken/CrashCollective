@@ -20,6 +20,14 @@ class DepositsTable extends Table
 
         $this->setTable('deposits');
         $this->setPrimaryKey('id');
+        $this->addBehavior('StrictDateTime', [
+            'fields' => [
+                'depleted_at',
+                'mined_again_at',
+                'marked_at',
+                'source_updated_at',
+            ],
+        ]);
 
         $this->belongsTo('Accounts', [
             'foreignKey' => 'account_id',
