@@ -22,7 +22,7 @@
 ## Implementation workflow
 
 - Create a dedicated Git branch before implementation work starts.
-- You may make commits while you work on the branch.
+- Make commits during implementation on the feature branch. Do not wait until all work is complete.
 - Follow the Conventional Commits 1.0.0 specification for all commit messages.
 
 ## Requirements writing
