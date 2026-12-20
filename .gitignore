@@ -1,1 +1,11 @@
 *.code-workspace
+/config/app_local.php
+/config/.env
+/logs/*
+/tmp/*
+/vendor/*
+/.phpunit.cache
+/node_modules/
+/webroot/assets/
+*.tsbuildinfo
+*.sqlite

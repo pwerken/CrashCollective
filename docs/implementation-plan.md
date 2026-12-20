@@ -7,7 +7,7 @@ This plan delivers demoable product increments. Each milestone adds one usable f
 ## 2. Implementation progress
 
 - Current milestone: 3. Single-user synchronization foundation.
-- Next target: 3.1 Application shell.
+- Next target: 3.2 Persistent bookmark storage.
 - [ ] Keep the initial development account and key outside source control.
 - [ ] Publish the browser API contract as an OpenAPI document before implementing real account behavior in milestone 8. Define request and response schemas, validation errors, authentication, and status codes from the [REST API design](design/rest-api-design.md).
 
@@ -17,7 +17,7 @@ Mark a target complete only after its check passes. Mark a milestone complete on
 
 This milestone delivers a demoable upload and download loop for one development account. The application uses SQLite, a fixed development account, and a fixed development plugin key.
 
-1. [ ] **Application shell:** Create the CakePHP application. Add the Vue 3 and TypeScript SPA, build it with Vite, and serve it from the application. Run the application directly from source. Reserve `/api/v1` for the browser API and `/submit` for RhinoSpotter.
+1. [x] **Application shell:** Create the CakePHP application. Add the Vue 3 and TypeScript SPA, build it with Vite, and serve it from the application. Run the application directly from source. Reserve `/api/v1` for the browser API and `/submit` for RhinoSpotter.
    **Check:** The source application serves the SPA and a smoke endpoint.
 2. [ ] **Persistent bookmark storage:** Load configuration and the development key from environment variables. Store the SQLite database and other persistent data in configured local paths. Run migrations once at application startup and abort startup on a migration failure.
    **Check:** An application restart retains data, and a migration failure prevents startup.
