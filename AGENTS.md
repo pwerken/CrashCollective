@@ -23,6 +23,7 @@
 
 - Create a dedicated Git branch before implementation work starts.
 - Make commits during implementation on the feature branch. Do not wait until all work is complete.
+- Rebase the feature branch onto `main` before you merge it. Merge with fast-forward only.
 - Follow the Conventional Commits 1.0.0 specification for all commit messages.
 
 ## Requirements writing
