@@ -186,7 +186,26 @@ class SubmitController extends AppController
             function () use ($uploads, $bodies, $deposits): void {
                 foreach ($uploads as $upload) {
                     $storedBody = $bodies->storeUploadIdentity($upload['body']);
-                    $deposits->upsertSource($storedBody, $upload['deposit']);
+                    $uploadedDeposit = $upload['deposit'];
+                    $storedDeposit = $deposits->findSource(
+                        (int)$uploadedDeposit->account_id,
+                        (int)$uploadedDeposit->plugin_deposit_id,
+                    );
+                    if ($storedDeposit === null) {
+                        $storedDeposit = $uploadedDeposit;
+                    } else {
+                        $storedDeposit = $deposits->patchEntity(
+                            $storedDeposit,
+                            $uploadedDeposit->toArray(),
+                        );
+                    }
+
+                    $storedDeposit->body_record_id = $storedBody->id;
+                    $storedDeposit->created_at ??= $storedDeposit->received_at;
+                    $saved = $deposits->saveOrFail($storedDeposit);
+                    if (!$saved instanceof Deposit) {
+                        throw new LogicException('DepositsTable saved an unexpected entity.');
+                    }
                 }
             },
         );
