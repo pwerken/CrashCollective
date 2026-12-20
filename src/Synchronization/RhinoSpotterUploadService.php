@@ -3,17 +3,21 @@ declare(strict_types=1);
 
 namespace App\Synchronization;
 
+use App\Model\Table\BodiesTable;
+use App\Model\Table\DepositsTable;
 use Cake\Chronos\Chronos;
-use Cake\Database\Connection;
 use DateMalformedStringException;
 
 class RhinoSpotterUploadService
 {
     /**
-     * @param \Cake\Database\Connection $connection Database connection.
+     * @param \App\Model\Table\BodiesTable $bodies Bodies model.
+     * @param \App\Model\Table\DepositsTable $deposits Deposits model.
      */
-    public function __construct(private Connection $connection)
-    {
+    public function __construct(
+        private BodiesTable $bodies,
+        private DepositsTable $deposits,
+    ) {
     }
 
     /**
@@ -38,10 +42,16 @@ class RhinoSpotterUploadService
         }
 
         $receivedAt = Chronos::now()->toDateTimeString();
-        $this->connection->transactional(
+        $this->deposits->getConnection()->transactional(
             function () use ($accountId, $normalized, $receivedAt): void {
                 foreach ($normalized as $deposit) {
-                    $this->storeDeposit($accountId, $deposit, $receivedAt);
+                    $body = $this->bodies->storeUploadIdentity($deposit, $receivedAt);
+                    $this->deposits->upsertSource(
+                        $accountId,
+                        $body,
+                        $deposit,
+                        $receivedAt,
+                    );
                 }
             },
         );
@@ -89,128 +99,6 @@ class RhinoSpotterUploadService
                 $deposit,
                 JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION,
             ),
-        ];
-    }
-
-    /**
-     * @param int $accountId Authenticated account ID.
-     * @param array<string, mixed> $deposit Normalized deposit.
-     * @param string $receivedAt Server receipt time.
-     * @return void
-     */
-    private function storeDeposit(int $accountId, array $deposit, string $receivedAt): void
-    {
-        $bodyId = $this->storeBody($deposit, $receivedAt);
-        $values = [
-            'deposit_type' => 'source',
-            'account_id' => $accountId,
-            'crash_id' => null,
-            'plugin_deposit_id' => $deposit['plugin_deposit_id'],
-            'body_record_id' => $bodyId,
-            'location_key' => $deposit['location_key'],
-            'attribution' => $deposit['attribution'],
-            'latitude' => $deposit['latitude'],
-            'longitude' => $deposit['longitude'],
-            'heading' => $deposit['heading'],
-            'planet_radius' => $deposit['planet_radius'],
-            'commodity' => $deposit['commodity'],
-            'rigs' => $deposit['rigs'],
-            'amount' => $deposit['amount'],
-            'density' => $deposit['density'],
-            'terrain' => $deposit['terrain'],
-            'depleted' => $deposit['depleted'],
-            'depleted_at' => $deposit['depleted_at'],
-            'mined_again_at' => $deposit['mined_again_at'],
-            'marked_at' => $deposit['marked_at'],
-            'source_updated_at' => $deposit['source_updated_at'],
-            'received_at' => $receivedAt,
-            'payload_snapshot' => $deposit['payload_snapshot'],
-            'removed_at' => null,
-        ];
-        $existing = $this->connection->selectQuery()
-            ->select(['id'])
-            ->from('deposits')
-            ->where([
-                'account_id' => $accountId,
-                'plugin_deposit_id' => $deposit['plugin_deposit_id'],
-                'deposit_type' => 'source',
-            ])
-            ->execute()
-            ->fetch('assoc');
-
-        if ($existing === false) {
-            $values['created_at'] = $receivedAt;
-            $this->connection->insert('deposits', $values);
-
-            return;
-        }
-
-        $this->connection->update('deposits', $values, ['id' => $existing['id']]);
-    }
-
-    /**
-     * @param array<string, mixed> $deposit Normalized deposit.
-     * @param string $receivedAt Server receipt time.
-     * @return int
-     */
-    private function storeBody(array $deposit, string $receivedAt): int
-    {
-        $conditions = $this->bodyIdentityConditions($deposit);
-        $existing = $this->connection->selectQuery()
-            ->select(['id'])
-            ->from('bodies')
-            ->where($conditions)
-            ->execute()
-            ->fetch('assoc');
-
-        $values = [
-            'system_address' => $deposit['system_address'],
-            'system_name' => $deposit['system_name'],
-            'body_id' => $deposit['body_id'],
-            'name' => $deposit['body_name'],
-            'updated_at' => $receivedAt,
-        ];
-        if ($existing !== false) {
-            $this->connection->update('bodies', $values, ['id' => $existing['id']]);
-
-            return (int)$existing['id'];
-        }
-
-        $values['created_at'] = $receivedAt;
-        $statement = $this->connection->insert('bodies', $values);
-
-        return (int)$statement->lastInsertId('bodies', 'id');
-    }
-
-    /**
-     * @param array<string, mixed> $deposit Normalized deposit.
-     * @return array<string, mixed>
-     */
-    private function bodyIdentityConditions(array $deposit): array
-    {
-        $systemAddress = $deposit['system_address'];
-        $bodyId = $deposit['body_id'];
-
-        if ($systemAddress !== null && $bodyId !== null) {
-            return [
-                'system_address' => $systemAddress,
-                'body_id' => $bodyId,
-            ];
-        }
-
-        if ($systemAddress !== null) {
-            return [
-                'system_address' => $systemAddress,
-                'body_id' => null,
-                'name' => $deposit['body_name'],
-            ];
-        }
-
-        return [
-            'system_address' => null,
-            'system_name' => $deposit['system_name'],
-            'body_id' => $bodyId,
-            'name' => $deposit['body_name'],
         ];
     }
 

@@ -3,13 +3,15 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Model\Entity\Account;
+use App\Model\Table\AccountsTable;
+use App\Model\Table\BodiesTable;
+use App\Model\Table\DepositsTable;
 use App\Security\PluginKeyDigest;
 use App\Synchronization\InvalidUploadException;
 use App\Synchronization\RhinoSpotterUploadService;
-use Cake\Core\Configure;
-use Cake\Database\Connection;
-use Cake\Datasource\ConnectionManager;
 use Cake\Http\Response;
+use LogicException;
 
 class SubmitController extends AppController
 {
@@ -52,8 +54,11 @@ class SubmitController extends AppController
         }
 
         try {
-            (new RhinoSpotterUploadService($this->connection()))->store(
-                (int)$account['id'],
+            (new RhinoSpotterUploadService(
+                $this->bodiesTable(),
+                $this->depositsTable(),
+            ))->store(
+                $account->id,
                 $deposits,
             );
         } catch (InvalidUploadException $exception) {
@@ -77,40 +82,56 @@ class SubmitController extends AppController
      * Find the account that owns a plugin key.
      *
      * @param mixed $accessKey Submitted plugin key.
-     * @return array<string, mixed>|null
+     * @return \App\Model\Entity\Account|null
      */
-    private function findAccount(mixed $accessKey): ?array
+    private function findAccount(mixed $accessKey): ?Account
     {
         if (!is_string($accessKey) || $accessKey === '') {
             return null;
         }
 
-        $account = $this->connection()
-            ->selectQuery()
-            ->select(['id'])
-            ->from('accounts')
-            ->where(['plugin_key_digest' => PluginKeyDigest::hash($accessKey)])
-            ->execute()
-            ->fetch('assoc');
-
-        return $account === false ? null : $account;
+        return $this->accountsTable()->findByPluginKeyDigest(
+            PluginKeyDigest::hash($accessKey),
+        );
     }
 
     /**
-     * Get the configured database connection.
-     *
-     * @return \Cake\Database\Connection
+     * @return \App\Model\Table\AccountsTable
      */
-    private function connection(): Connection
+    private function accountsTable(): AccountsTable
     {
-        $connectionName = (string)Configure::read(
-            'Migrations.startup.connection',
-            'default',
-        );
-        $connection = ConnectionManager::get($connectionName);
-        assert($connection instanceof Connection);
+        $table = $this->fetchTable('Accounts');
+        if (!$table instanceof AccountsTable) {
+            throw new LogicException('The Accounts model table is not configured.');
+        }
 
-        return $connection;
+        return $table;
+    }
+
+    /**
+     * @return \App\Model\Table\BodiesTable
+     */
+    private function bodiesTable(): BodiesTable
+    {
+        $table = $this->fetchTable('Bodies');
+        if (!$table instanceof BodiesTable) {
+            throw new LogicException('The Bodies model table is not configured.');
+        }
+
+        return $table;
+    }
+
+    /**
+     * @return \App\Model\Table\DepositsTable
+     */
+    private function depositsTable(): DepositsTable
+    {
+        $table = $this->fetchTable('Deposits');
+        if (!$table instanceof DepositsTable) {
+            throw new LogicException('The Deposits model table is not configured.');
+        }
+
+        return $table;
     }
 
     /**

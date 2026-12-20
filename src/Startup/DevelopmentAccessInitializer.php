@@ -3,10 +3,13 @@ declare(strict_types=1);
 
 namespace App\Startup;
 
+use App\Model\Table\AccountsTable;
 use App\Security\PluginKeyDigest;
 use Cake\Chronos\Chronos;
 use Cake\Core\Configure;
 use Cake\Datasource\ConnectionManager;
+use Cake\ORM\TableRegistry;
+use LogicException;
 use RuntimeException;
 
 class DevelopmentAccessInitializer
@@ -39,45 +42,15 @@ class DevelopmentAccessInitializer
 
         $connectionName = (string)Configure::read('Migrations.startup.connection', 'default');
         $connection = ConnectionManager::get($connectionName);
-        $account = $connection->selectQuery()
-            ->select(['id', 'commander_display_name', 'plugin_key_digest'])
-            ->from('accounts')
-            ->where(['email' => $email])
-            ->execute()
-            ->fetch('assoc');
         $digest = PluginKeyDigest::hash($pluginKey);
         $now = Chronos::now()->toDateTimeString();
-
-        if ($account === false) {
-            $connection->insert('accounts', [
-                'email' => $email,
-                'attribution_enabled' => false,
-                'commander_display_name' => $commander,
-                'plugin_key_digest' => $digest,
-                'plugin_key_issued_at' => $now,
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]);
-
-            return;
+        $accounts = TableRegistry::getTableLocator()->get('Accounts', [
+            'connection' => $connection,
+        ]);
+        if (!$accounts instanceof AccountsTable) {
+            throw new LogicException('The Accounts model table is not configured.');
         }
 
-        if (
-            $account['commander_display_name'] === $commander
-            && hash_equals($account['plugin_key_digest'] ?? '', $digest)
-        ) {
-            return;
-        }
-
-        $connection->update(
-            'accounts',
-            [
-                'commander_display_name' => $commander,
-                'plugin_key_digest' => $digest,
-                'plugin_key_issued_at' => $now,
-                'updated_at' => $now,
-            ],
-            ['id' => $account['id']],
-        );
+        $accounts->storeDevelopmentAccess($email, $commander, $digest, $now);
     }
 }
