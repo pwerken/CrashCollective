@@ -11,6 +11,16 @@ use Cake\ORM\Behavior;
 use DateMalformedStringException;
 use DateTimeInterface;
 
+/**
+ * Validate plugin date and time values before CakePHP marshals them.
+ *
+ * CakePHP's DateTimeType converts a malformed value to null. That makes an
+ * invalid upload value indistinguishable from an intentional null. This
+ * behavior rejects malformed values and normalizes valid values to UTC.
+ *
+ * This behavior is not the CakePHP TimestampBehavior. TimestampBehavior sets
+ * lifecycle fields, such as created_at, immediately before a model save.
+ */
 class StrictDateTimeBehavior extends Behavior
 {
     /**
