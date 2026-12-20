@@ -11,7 +11,6 @@ use App\Model\Table\BodiesTable;
 use App\Model\Table\DepositsTable;
 use App\Security\PluginKeyDigest;
 use App\Synchronization\InvalidUploadException;
-use App\Synchronization\RhinoSpotterUploadService;
 use Cake\Chronos\Chronos;
 use Cake\Datasource\EntityInterface;
 use Cake\Http\Response;
@@ -67,10 +66,11 @@ class SubmitController extends AppController
                 $bodiesTable,
                 $depositsTable,
             );
-            (new RhinoSpotterUploadService(
+            $this->storeUploads(
+                $entities,
                 $bodiesTable,
                 $depositsTable,
-            ))->store($entities);
+            );
         } catch (InvalidUploadException $exception) {
             return $this->jsonResponse(400, [
                 'error' => [
@@ -163,6 +163,29 @@ class SubmitController extends AppController
         }
 
         return $entities;
+    }
+
+    /**
+     * Store a batch of RhinoSpotter bookmarks.
+     *
+     * @param list<array{body: \App\Model\Entity\Body, deposit: \App\Model\Entity\Deposit}> $uploads
+     * @param \App\Model\Table\BodiesTable $bodies Bodies model.
+     * @param \App\Model\Table\DepositsTable $deposits Deposits model.
+     * @return void
+     */
+    private function storeUploads(
+        array $uploads,
+        BodiesTable $bodies,
+        DepositsTable $deposits,
+    ): void {
+        $deposits->getConnection()->transactional(
+            function () use ($uploads, $bodies, $deposits): void {
+                foreach ($uploads as $upload) {
+                    $storedBody = $bodies->storeUploadIdentity($upload['body']);
+                    $deposits->upsertSource($storedBody, $upload['deposit']);
+                }
+            },
+        );
     }
 
     /**
