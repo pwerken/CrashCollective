@@ -150,6 +150,59 @@ class SubmitControllerTest extends TestCase
         }
     }
 
+    public function testUploadRestartAndCursorRetryRecoverStableRows(): void
+    {
+        $fixturePath = dirname(__DIR__, 2) . '/Fixture/files/rhinospotter-single-user-upload.json';
+        $fixture = file_get_contents($fixturePath);
+        $this->assertNotFalse($fixture);
+        $deposit = json_decode($fixture, true, flags: JSON_THROW_ON_ERROR);
+
+        $this->upload([$deposit]);
+        $this->assertResponseOk();
+        $upload = json_decode(
+            (string)$this->_response->getBody(),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+        $serverDepositId = $upload['deposits'][0]['id'];
+
+        $restartedApplication = $this->createApp();
+        $restartedApplication->bootstrap();
+        unset($restartedApplication);
+
+        $firstPage = $this->probe(0);
+        $this->assertSame(1, $firstPage['rev']);
+        $this->assertFalse($firstPage['more']);
+        $this->assertCount(1, $firstPage['deposits']);
+        $this->assertSame($serverDepositId, $firstPage['deposits'][0]['id']);
+
+        $retriedPage = $this->probe(0);
+        $this->assertSame($firstPage, $retriedPage);
+
+        $nextPage = $this->probe($firstPage['rev']);
+        $this->assertSame(1, $nextPage['rev']);
+        $this->assertSame([], $nextPage['deposits']);
+        $this->assertFalse($nextPage['more']);
+
+        $this->assertCount(1, ConnectionManager::get('test')
+            ->selectQuery()
+            ->select(['id'])
+            ->from('deposits')
+            ->where([
+                'deposit_type' => 'source',
+                'plugin_deposit_id' => $deposit['id'],
+            ])
+            ->execute()
+            ->fetchAll('assoc'));
+        $this->assertCount(1, ConnectionManager::get('test')
+            ->selectQuery()
+            ->select(['id'])
+            ->from('plugin_feed_events')
+            ->where(['account_id' => $this->developmentAccountId()])
+            ->execute()
+            ->fetchAll('assoc'));
+    }
+
     public function testChangedUploadCreatesOneRevisionAndKeepsServerId(): void
     {
         $fixturePath = dirname(__DIR__, 2) . '/Fixture/files/rhinospotter-single-user-upload.json';
