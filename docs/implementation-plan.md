@@ -1,108 +1,169 @@
 # Implementation plan
 
-## Purpose
+## 1. Purpose
 
-This plan sequences implementation based on the design decisions recorded in the project documentation.
+This plan delivers demoable product increments. Each milestone adds one usable flow before the project starts the next flow. Technical work belongs to the milestone that first needs it.
 
-## Implementation progress
+## 2. Implementation progress
 
-- Current milestone: 1. Application and database foundation.
-- Next target: 1.1 Application shell.
-- [ ] Publish the browser API contract as an OpenAPI document before implementing the common browser API behavior in target 1.4. Define request and response schemas, validation errors, authentication, and status codes from the [REST API design](design/rest-api-design.md).
+- Current milestone: 3. Single-user synchronization foundation.
+- Next target: 3.1 Application shell.
+- [ ] Keep the initial development account and key outside source control.
+- [ ] Publish the browser API contract as an OpenAPI document before implementing real account behavior in milestone 8. Define request and response schemas, validation errors, authentication, and status codes from the [REST API design](design/rest-api-design.md).
 
 Mark a target complete only after its check passes. Mark a milestone complete only after its exit check passes. Update the current milestone and next target as work progresses.
 
-## Milestones
+## 3. Single-user synchronization foundation
 
-Complete the numbered targets in each milestone in order. Each target has a check to show when it is ready for the next target. Use the milestone exit check to verify the combined behavior.
+This milestone delivers a demoable upload and download loop for one development account. The application uses SQLite, a fixed development account, and a fixed development plugin key.
 
-### 1. Application and database foundation
+1. [ ] **Application shell:** Create the CakePHP application. Add the Vue 3 and TypeScript SPA, build it with Vite, and serve it from the application. Run the application directly from source. Reserve `/api/v1` for the browser API and `/submit` for RhinoSpotter.
+   **Check:** The source application serves the SPA and a smoke endpoint.
+2. [ ] **Persistent bookmark storage:** Load configuration and the development key from environment variables. Store the SQLite database and other persistent data in configured local paths. Run migrations once at application startup and abort startup on a migration failure.
+   **Check:** An application restart retains data, and a migration failure prevents startup.
+3. [ ] **Development access:** Add one non-production account and authenticate `/submit` with the fixed development key. Do not expose the key in source control or logs.
+   **Check:** The valid key can upload data, and an invalid key cannot.
+4. [ ] **Single-user upload:** Preserve uploaded values and unknown fields alongside typed search and matching fields. Make repeated uploads idempotent by account or commander identity and local plugin ID.
+   **Check:** A representative RhinoSpotter fixture creates one source bookmark after repeated uploads.
+5. [ ] **Retry-safe download:** Add stable deposit IDs, per-commander change events, independent cursors, and successful upload and probe `rev` values. Return the player's source rows.
+   **Check:** Upload, restart, and download tests recover without duplicate or skipped rows.
+6. [ ] **Synchronization list:** Add a simple read-only SPA view that lists synchronized bookmarks and shows the latest upload or download result.
+   **Check:** A bookmark uploaded through `/submit` appears in the development SPA.
 
-1. [ ] **Application shell:** Create the CakePHP application and Docker image. Add the Vue 3 and TypeScript SPA, built with Vite and served by the application. Reserve `/api/v1` for the browser API and `/submit` for RhinoSpotter.
-   **Check:** The container serves the SPA and a browser API smoke endpoint.
-2. [ ] **Persistent data and migrations:** Load configuration and secrets from environment variables. Store the SQLite database and other persistent data on a host bind mount. Run migrations once at startup before web and worker processes; prevent concurrent migration runs and abort startup on failure.
-   **Check:** A restart retains data; a migration failure prevents startup.
-3. [ ] **Database and queue support:** Configure SQLite by default, with MySQL and PostgreSQL alternatives. Add migrations and integration-test setups for all three. Run a database-backed queue worker in the web container under `supervisord`.
-   **Check:** Migrations and a queued test job succeed on each database engine.
-4. [ ] **Common API behavior:** Add JSON envelopes, cursor pagination, validation, problem responses, and CSRF protection.
-   **Check:** Contract tests cover response shapes, pagination limits, validation errors, and CSRF rejection.
+- [ ] **Exit check:** one development account can upload a RhinoSpotter fixture, restart the source application, retain the bookmark, and redownload it with a stable ID and retry-safe cursor.
 
-- [ ] **Exit check:** the same initial schema, queue smoke tests, and common API contract tests work against SQLite, MySQL, and PostgreSQL. Migration failure prevents startup. Replacing the application container does not lose persistent data.
+## 4. Bookmark upload compatibility and matching
 
-### 2. Accounts, commanders, and plugin credentials
+1. [ ] **Compatibility fixtures:** Expand RhinoSpotter fixtures to cover the uploaded values and unknown fields used by the current plugin protocol.
+   **Check:** Fixtures retain all supported and unknown uploaded data.
+2. [ ] **Location identity:** Add system, body, and numbered-location identity. Separate the source bookmark from later crash-owned copies.
+   **Check:** Source identity tests preserve the required matching fields.
+3. [ ] **RhinoSpotter matching:** Apply RhinoSpotter 8.5.0 matching, including the 120 m threshold and radius or coordinate fallback.
+   **Check:** Matching tests cover the required threshold and fallback cases.
+4. [ ] **Update ordering:** Prevent older source state from overwriting newer stored data after retries or delayed requests.
+   **Check:** Out-of-order upload tests retain the newest stored state.
 
-1. [ ] **Account model:** Add email/password accounts and optional commander identity fields on the account row. Do not create a separate commanders table.
-   **Check:** Account uniqueness and password storage constraints pass on each database engine.
-2. [ ] **Website access:** Add registration, sign-in, sign-out, account preferences, session handling, and administrator-assisted password recovery. Do not expose application data to logged-out visitors.
-   **Check:** Session, CSRF, logged-out access, and recovery tests pass.
-3. [ ] **Plugin credentials:** Issue access keys with encrypted storage and keyed lookup digests. Let the owner view, rotate, and revoke the key.
-   **Check:** Rotation invalidates the old key and revocation prevents further use.
-4. [ ] **Frontier identity:** Add the one-to-one identity relationship and linking flow behind an integration boundary. Keep OAuth disabled until the application key is available.
-   **Check:** Tests with a substitute identity provider cover linking, sign-in, and recovery rules.
+- [ ] **Exit check:** current RhinoSpotter compatibility and matching fixtures pass. Repeated and out-of-order uploads remain idempotent and preserve source data.
 
-- [ ] **Exit check:** tests cover session and CSRF behavior, logged-out access, administrator-assisted recovery, key issue/rotation/revocation, and Frontier linking and recovery rules.
+## 5. Download protocol completion
 
-### 3. Crash membership and access
+1. [ ] **Paged feed:** Add cursor `0`, pagination, `more`, and reload support for the per-commander feed.
+   **Check:** Protocol tests cover empty probes and page boundaries without skipped changes.
+2. [ ] **Multiple installations:** Keep independent cursors and stable row IDs across uploads and updates.
+   **Check:** Two installations with independent cursors receive the same required state.
+3. [ ] **Delete feed state:** Emit tombstones when a source row becomes unavailable.
+   **Check:** A removed source row produces a deletion event.
+4. [ ] **Feed retention:** Retain compact tombstones indefinitely and compact superseded active change events.
+   **Check:** A delayed cursor receives required tombstones after compaction.
 
-1. [ ] **Crash and roles:** Create crashes with owner memberships. Add member and moderator roles, member removal, and leaving a crash.
+- [ ] **Exit check:** protocol tests cover initial cursor `0`, empty probes, retries, page boundaries, reloads, multiple installations, stable IDs, and delayed cursors.
+
+## 6. Private bookmark browsing
+
+1. [ ] **Authorized browser API:** Add JSON envelopes, cursor pagination, validation, and explicit problem responses for private bookmark endpoints.
+   **Check:** Contract tests cover response shapes, pagination limits, and validation errors.
+2. [ ] **Bookmark filters:** Add authorized search with AND-combined filters, grouping by body and location, and list browsing.
+   **Check:** Search returns only the development account's records and satisfies every selected filter.
+3. [ ] **Source removal:** Let a player remove a source bookmark without allowing website edits to uploaded values.
+   **Check:** Removal tests delete the source through the supported flow and do not mutate an upload.
+
+- [ ] **Exit check:** the development user can browse, filter, group, remove, and resynchronize personal bookmarks.
+
+## 7. Crash membership and sharing
+
+1. [ ] **Crash membership:** Create crashes with owner memberships. Add member and moderator roles, member removal, and leaving a crash.
    **Check:** Membership and role permissions prevent unauthorized access and changes.
-2. [ ] **Ownership and deletion:** Let owners and moderators change member/moderator roles. Let only the owner transfer ownership to a moderator. Enforce ownership transfer and crash deletion rules in transactions.
+2. [ ] **Ownership rules:** Add moderator role changes, owner transfer, unique ownership, and deletion rules in transactions.
    **Check:** Ownership remains unique, and deletion fails while other members remain.
-3. [ ] **Join settings and tokens:** Add authenticated public discovery and link/code settings, including token expiry, use limits, and revocation. Do not implement invitations or account search.
-   **Check:** Tests cover discovery visibility and each token lifecycle.
-4. [ ] **Join requests:** Add immediate joining and moderator approval. Consume one-use tokens and create requests transactionally.
-   **Check:** Concurrent requests cannot use one token twice or create duplicate memberships.
-
-- [ ] **Exit check:** tests cover discovery access, each join method, one-use token consumption with and without approval, role permissions, ownership transfer, and crash deletion. Concurrent requests cannot use a one-use token twice or create duplicate memberships.
-
-### 4. Bookmark ingestion and sharing
-
-1. [ ] **Bookmark data model:** Add system/body/location identity, source bookmarks, and per-crash copies with merge timestamps and string attribution.
-   **Check:** Source and crash records remain separate across accounts and crashes.
-2. [ ] **Upload ingestion:** Implement RhinoSpotter upload handling idempotently by account/commander identity and local plugin ID. Preserve uploaded values and unknown fields alongside typed search and matching fields. Complete the `/submit` response protocol in milestone 5.
-   **Check:** Compatibility fixtures and repeated uploads retain one source record per identity.
-3. [ ] **Matching and sharing:** Apply RhinoSpotter 8.5.0 matching, including its 120 m threshold and radius/coordinate fallback. Prevent older source state from overwriting newer crash data. Add private-by-default share-everything and include rules for existing and future bookmarks.
-   **Check:** Matching, update ordering, rule changes, and cross-crash isolation tests pass.
-4. [ ] **Attribution and removal:** Add account-wide and per-crash attribution preferences. Let players remove their source bookmarks without deleting crash copies; do not allow website edits to uploaded data.
+3. [ ] **Join flows:** Add authenticated public discovery, direct links or codes, token expiry, use limits, revocation, immediate joining, and moderator approval. Do not add invitations or account search.
+   **Check:** Tests cover discovery and each token or approval lifecycle.
+4. [ ] **Crash bookmark copies:** Create per-crash copies and add private-by-default share-everything and include rules for existing and future bookmarks.
+   **Check:** Sharing changes affect the intended crash and no other crash.
+5. [ ] **Crash browsing and download:** Add shared crash search and return accessible source and crash rows separately in the download feed.
+   **Check:** A member can browse and download shared crash bookmarks without seeing another crash's data.
+6. [ ] **Access removals:** Emit deleted tombstones after membership or share-rule changes, then re-upsert accessible matching rows where needed.
+   **Check:** Tests cover overlapping personal and crash access without incorrect permanent deletion.
+7. [ ] **Attribution:** Add account-wide and per-crash attribution preferences while preserving string attribution on crash records.
    **Check:** Attribution and source-removal tests preserve the expected crash records.
 
-- [ ] **Exit check:** compatibility fixtures, duplicate/retry uploads, sharing and attribution changes, source removal, cross-crash isolation, and matching/update edge cases pass.
+- [ ] **Exit check:** multiple development identities can join a crash, share selected bookmarks, browse shared data, and receive correct additions, tombstones, and re-upserts. Permission, token-concurrency, and cross-crash isolation tests pass.
 
-### 5. RhinoSpotter download synchronization
+## 8. Frontier accounts and plugin credentials
 
-1. [ ] **Feed and IDs:** Add per-commander change events and use each unified `deposits.id` as the globally unique, stable plugin server ID. Return accessible source and crash rows separately.
-   **Check:** Deposit IDs remain stable across updates, and feed events support independent cursors.
-2. [ ] **Download protocol:** Return `rev` on successful upload and probe responses. Add cursor `0`, paginated downloads, `more`, and reload support.
-   **Check:** Protocol tests cover empty probes, page boundaries, and reloads without skipping changes.
-3. [ ] **Access changes:** Emit deleted tombstones when a row becomes inaccessible, including after membership changes. Re-upsert accessible matching rows after tombstones so RhinoSpotter can merge them locally.
-   **Check:** Tests cover removal with matching personal and multiple crash deposits.
-4. [ ] **Feed retention:** Retain compact tombstones indefinitely and compact superseded change events.
-   **Check:** Multiple installations with independent cursors receive the required deletions after compaction.
+1. [ ] **Frontier integration boundary:** Add the one-to-one Frontier identity relationship and an identity-provider boundary. Keep OAuth disabled until the application key is available.
+   **Check:** Substitute-provider tests cover account linking, sign-in, and recovery rules.
+2. [ ] **Real accounts:** Replace development-only access with Frontier account sign-in, sign-out, session handling, and account preferences. Do not expose application data to logged-out visitors.
+   **Check:** Session, logged-out access, and provider failure tests pass.
+3. [ ] **CSRF protection:** Add CSRF protection to all state-changing browser requests.
+   **Check:** Contract tests reject requests without a valid CSRF token.
+4. [ ] **OpenAPI enforcement:** Publish the browser API contract before enabling real account endpoints, then enforce it with contract tests.
+   **Check:** The implemented API matches the published request and response schemas and status codes.
+5. [ ] **Plugin keys:** Issue, view, rotate, and revoke plugin keys. Store keys encrypted and use keyed digests for lookup.
+   **Check:** Rotation invalidates the old key, and revocation prevents further use.
+6. [ ] **Key migration:** Replace the fixed development key with real key management after an explicit opt-in migration.
+   **Check:** Existing development fixtures use the new key flow without exposing credentials.
 
-- [ ] **Exit check:** protocol tests cover initial cursor `0`, empty probes, pagination, reloads, multiple installations/cursors, row-ID stability, duplicate matching deposits, tombstones followed by active re-upserts, and overlapping personal/crash access.
+- [ ] **Exit check:** a Frontier user can sign in, issue a plugin key, upload and download bookmarks, browse personal data, and join or manage crash data. Session, CSRF, provider, key rotation, and revocation tests pass.
 
-### 6. Browsing and location commodities
+## 9. Container deployment
 
-1. [ ] **Bookmark browsing:** Add authorized search with AND-combined filters, grouping by body and location, and list browsing.
-   **Check:** Search results contain only accessible records and satisfy all selected filters.
-2. [ ] **Location maps:** Add static maps for numbered locations. Keep unassigned locations and records without valid coordinates in lists only.
-   **Check:** Map tests cover coordinate bounds, missing radius, and unassigned locations.
-3. [ ] **Body metadata:** Add manual count and planet-type entry and explicit Spansh lookup jobs. Show job status in the UI and apply the documented source and failure rules.
-   **Check:** Tests cover successful and incomplete responses, manual values, and lookup status.
-4. [ ] **Commodity records and scouting:** Add the planet-type catalogue and private and crash-shared commodity records, including multi-select, unions, moderator controls, and contributor anonymization. Show known counts, locations, deposits, and commodity-record presence for scouting.
-   **Check:** Tests cover catalogue validation, privacy, crash unions, moderator permissions, and scouting data.
+1. [ ] **Application image:** Create the production Docker image after Frontier accounts work from source. Include the CakePHP application and built SPA assets.
+   **Check:** The container serves the SPA, browser API, and RhinoSpotter endpoint.
+2. [ ] **Persistent container data:** Store the SQLite database and other persistent data on a host bind mount.
+   **Check:** Replacing the application container retains data.
+3. [ ] **Container startup:** Run migrations once during startup before the web and worker processes. Prevent concurrent migration runs and abort startup on failure.
+   **Check:** Concurrent startup is safe, and migration failure prevents process startup.
 
-- [ ] **Exit check:** tests cover access control, filters, map and unassigned-location behavior, explicit lookup success and failure, incomplete count responses, manual values when a field is missing, commodity validation, crash unions, and moderator permissions.
+- [ ] **Exit check:** the container delivers the completed Frontier account and synchronization flows, retains persistent data across replacement, and starts processes only after successful migrations.
 
-### 7. Account deletion and operational hardening
+## 10. Body metadata and scouting data
 
-1. [ ] **Deletion preconditions:** Reject account deletion while the account owns a crash. Require ownership transfer or crash deletion first.
-   **Check:** The account and its data remain unchanged when deletion is rejected.
-2. [ ] **Atomic data removal:** Delete private data and memberships while preserving crash-owned records and attribution and anonymizing contributors. Serialize deletion with crash creation and ownership transfers to the account.
-   **Check:** Tests cover rollback, concurrent ownership changes, retained shared data, and contributor anonymization.
-3. [ ] **Operational protections:** Complete password/key protections, API rate limits, and audit-safe logging.
-   **Check:** Tests cover rate-limit responses and verify that logs do not expose credentials or full bookmark payloads unnecessarily.
-4. [ ] **Recovery procedures:** Document operator-managed backup, restore, and container-update procedures for each supported database engine.
-   **Check:** Restore a backup for SQLite, MySQL, and PostgreSQL and verify the restored data.
+1. [ ] **Manual body metadata:** Add manual body count and planet-type entry.
+   **Check:** Manual values appear in browsing and scouting results.
+2. [ ] **Spansh jobs:** Add a database-backed queue worker and explicit Spansh lookup jobs. Keep the job disabled until the integration is configured.
+   **Check:** A queued substitute-provider job completes and records its status.
+3. [ ] **Lookup rules:** Apply the documented source, incomplete-response, and failure rules for job results.
+   **Check:** Tests cover successful, incomplete, failed, and manual-value cases.
+4. [ ] **Job status:** Show lookup status in the SPA and allow a new explicit lookup request.
+   **Check:** The user can start a lookup and observe its final state.
 
-- [ ] **Exit check:** tests cover deletion rejection for owners, concurrent ownership changes, removal of private data, and retention and anonymization of shared data. Rate limits and backup restores work as documented.
+- [ ] **Exit check:** manual metadata and explicit job results follow the source and failure rules, and the worker restarts without losing queued work.
+
+## 11. Location maps
+
+1. [ ] **Numbered location maps:** Add static maps for numbered locations with valid coordinate and radius data.
+   **Check:** Map tests cover valid coordinate bounds and missing radius behavior.
+2. [ ] **Unmapped records:** Keep unassigned locations and records without valid coordinates in list views only.
+   **Check:** List results retain unmapped records without rendering an invalid map point.
+3. [ ] **Map browsing:** Add maps to the private and crash bookmark views without weakening access control.
+   **Check:** A browser test shows only authorized map points.
+
+- [ ] **Exit check:** authorized mapped deposits appear on maps, while missing or invalid map data remains available in list results.
+
+## 12. Location commodities
+
+1. [ ] **Commodity catalogue:** Add the planet-type catalogue and shared multi-select validation.
+   **Check:** Catalogue validation tests reject unsupported values.
+2. [ ] **Private commodities:** Add private commodity records to browsing and scouting.
+   **Check:** Private records remain visible only to their owner.
+3. [ ] **Crash commodity union:** Add shared commodity records, moderator controls, and contributor anonymization.
+   **Check:** Crash members see the correct union, and non-moderators cannot change restricted records.
+4. [ ] **Scouting summary:** Show known counts, locations, deposits, body metadata, and commodity-record presence.
+   **Check:** Scouting tests aggregate only authorized data.
+
+- [ ] **Exit check:** private and shared commodity data passes validation, privacy, union, moderator, anonymization, and scouting tests.
+
+## 13. Production hardening and release
+
+1. [ ] **Multi-database support:** Add MySQL and PostgreSQL integration setups and make all migrations and application tests pass on each supported engine.
+   **Check:** The same schema and core feature contract tests pass on SQLite, MySQL, and PostgreSQL.
+2. [ ] **Account deletion:** Reject deletion while the account owns a crash. Remove private data and memberships atomically while preserving required shared data, attribution, and anonymization.
+   **Check:** Rejection, rollback, and concurrent ownership-change tests pass.
+3. [ ] **Operational protections:** Add password or key protections where applicable, API rate limits, and audit-safe logging.
+   **Check:** Rate-limit tests pass, and logs do not expose credentials or full bookmark payloads.
+4. [ ] **Multi-database migration safety:** Keep concurrent migration protection and startup ordering working for every supported database.
+   **Check:** Concurrent startup and migration-failure tests pass for SQLite, MySQL, and PostgreSQL.
+5. [ ] **Recovery procedures:** Document operator-managed backup, restore, and container-update procedures for every supported database engine.
+   **Check:** A restored backup for SQLite, MySQL, and PostgreSQL contains the expected data.
+
+- [ ] **Exit check:** the complete user and plugin flows pass on every supported database. Deletion, concurrency, rate-limit, logging, startup, and restore checks pass.
