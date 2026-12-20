@@ -38,12 +38,10 @@ class AccountsTable extends Table
      */
     public function findByPluginKeyDigest(string $digest): ?Account
     {
-        $account = $this->find()
+        return $this->find()
             ->select(['id'])
             ->where(['plugin_key_digest' => $digest])
             ->first();
-
-        return $this->accountOrNull($account);
     }
 
     /**
@@ -64,7 +62,6 @@ class AccountsTable extends Table
         $account = $this->find()
             ->where(['email' => $email])
             ->first();
-        $account = $this->accountOrNull($account);
         $values = [
             'email' => $email,
             'commander_display_name' => $commander,
@@ -85,33 +82,10 @@ class AccountsTable extends Table
         }
 
         $saved = $this->saveOrFail($account);
-
-        return $this->account($saved);
-    }
-
-    /**
-     * @param mixed $account ORM result.
-     * @return \App\Model\Entity\Account|null
-     */
-    private function accountOrNull(mixed $account): ?Account
-    {
-        if ($account === null) {
-            return null;
+        if (!$saved instanceof Account) {
+            throw new LogicException('AccountsTable saved an unexpected entity.');
         }
 
-        return $this->account($account);
-    }
-
-    /**
-     * @param mixed $account ORM result.
-     * @return \App\Model\Entity\Account
-     */
-    private function account(mixed $account): Account
-    {
-        if (!$account instanceof Account) {
-            throw new LogicException('AccountsTable returned an unexpected entity.');
-        }
-
-        return $account;
+        return $saved;
     }
 }
