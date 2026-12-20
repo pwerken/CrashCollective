@@ -25,10 +25,10 @@ class BodiesTable extends Table
     /**
      * Store the body represented by an uploaded deposit.
      *
-     * @param array<string, mixed> $deposit Normalized deposit.
+     * @param \App\Model\Entity\Body $uploadedBody Uploaded body identity.
      * @return \App\Model\Entity\Body
      */
-    public function storeUploadIdentity(array $deposit): Body
+    public function storeUploadIdentity(Body $uploadedBody): Body
     {
         $body = $this->find()
             ->select([
@@ -38,17 +38,17 @@ class BodiesTable extends Table
                 'body_id',
                 'name',
             ])
-            ->where($this->identityConditions($deposit))
+            ->where($this->identityConditions($uploadedBody))
             ->first();
-        $values = [
-            'system_address' => $deposit['system_address'],
-            'system_name' => $deposit['system_name'],
-            'body_id' => $deposit['body_id'],
-            'name' => $deposit['body_name'],
-        ];
+        $values = $uploadedBody->extract([
+            'system_address',
+            'system_name',
+            'body_id',
+            'name',
+        ]);
 
         if ($body === null) {
-            $body = $this->newEntity($values);
+            $body = $uploadedBody;
         } elseif ($body instanceof Body) {
             $body = $this->patchEntity($body, $values);
         } else {
@@ -64,13 +64,13 @@ class BodiesTable extends Table
     }
 
     /**
-     * @param array<string, mixed> $deposit Normalized deposit.
+     * @param \App\Model\Entity\Body $body Uploaded body identity.
      * @return array<string, mixed>
      */
-    private function identityConditions(array $deposit): array
+    private function identityConditions(Body $body): array
     {
-        $systemAddress = $deposit['system_address'];
-        $bodyId = $deposit['body_id'];
+        $systemAddress = $body->system_address;
+        $bodyId = $body->body_id;
 
         if ($systemAddress !== null && $bodyId !== null) {
             return [
@@ -83,15 +83,15 @@ class BodiesTable extends Table
             return [
                 'system_address' => $systemAddress,
                 'body_id' => null,
-                'name' => $deposit['body_name'],
+                'name' => $body->name,
             ];
         }
 
         return [
             'system_address' => null,
-            'system_name' => $deposit['system_name'],
+            'system_name' => $body->system_name,
             'body_id' => $bodyId,
-            'name' => $deposit['body_name'],
+            'name' => $body->name,
         ];
     }
 }

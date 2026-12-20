@@ -32,55 +32,51 @@ class DepositsTable extends Table
     /**
      * Insert or update a source deposit.
      *
-     * @param int $accountId Authenticated account ID.
      * @param \App\Model\Entity\Body $body Uploaded body identity.
-     * @param array<string, mixed> $deposit Normalized deposit.
-     * @param string $receivedAt Server receipt time.
+     * @param \App\Model\Entity\Deposit $uploadedDeposit Uploaded deposit.
      * @return \App\Model\Entity\Deposit
      */
-    public function upsertSource(
-        int $accountId,
-        Body $body,
-        array $deposit,
-        string $receivedAt,
-    ): Deposit {
+    public function upsertSource(Body $body, Deposit $uploadedDeposit): Deposit
+    {
         $source = $this->find()
             ->where([
-                'account_id' => $accountId,
-                'plugin_deposit_id' => $deposit['plugin_deposit_id'],
-                'deposit_type' => 'source',
+                'account_id' => $uploadedDeposit->account_id,
+                'plugin_deposit_id' => $uploadedDeposit->plugin_deposit_id,
+                'deposit_type' => $uploadedDeposit->deposit_type,
             ])
             ->first();
-        $values = [
-            'deposit_type' => 'source',
-            'account_id' => $accountId,
-            'crash_id' => null,
-            'plugin_deposit_id' => $deposit['plugin_deposit_id'],
+        $values = $uploadedDeposit->extract([
+            'deposit_type',
+            'account_id',
+            'crash_id',
+            'plugin_deposit_id',
+            'location_key',
+            'attribution',
+            'latitude',
+            'longitude',
+            'heading',
+            'planet_radius',
+            'commodity',
+            'rigs',
+            'amount',
+            'density',
+            'terrain',
+            'depleted',
+            'depleted_at',
+            'mined_again_at',
+            'marked_at',
+            'source_updated_at',
+            'received_at',
+            'payload_snapshot',
+            'removed_at',
+        ]);
+        $values += [
             'body_record_id' => $body->id,
-            'location_key' => $deposit['location_key'],
-            'attribution' => $deposit['attribution'],
-            'latitude' => $deposit['latitude'],
-            'longitude' => $deposit['longitude'],
-            'heading' => $deposit['heading'],
-            'planet_radius' => $deposit['planet_radius'],
-            'commodity' => $deposit['commodity'],
-            'rigs' => $deposit['rigs'],
-            'amount' => $deposit['amount'],
-            'density' => $deposit['density'],
-            'terrain' => $deposit['terrain'],
-            'depleted' => $deposit['depleted'],
-            'depleted_at' => $deposit['depleted_at'],
-            'mined_again_at' => $deposit['mined_again_at'],
-            'marked_at' => $deposit['marked_at'],
-            'source_updated_at' => $deposit['source_updated_at'],
-            'received_at' => $receivedAt,
-            'payload_snapshot' => $deposit['payload_snapshot'],
-            'removed_at' => null,
         ];
 
         if ($source === null) {
-            $values['created_at'] = $receivedAt;
-            $source = $this->newEntity($values);
+            $values['created_at'] = $uploadedDeposit->received_at;
+            $source = $this->patchEntity($uploadedDeposit, $values);
         } elseif ($source instanceof Deposit) {
             $source = $this->patchEntity($source, $values);
         } else {
