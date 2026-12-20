@@ -82,15 +82,15 @@ class BodiesTable extends Table
         if ($systemAddress !== null) {
             return [
                 'system_address' => $systemAddress,
-                'body_id' => null,
+                'body_id IS' => null,
                 'name' => $body->name,
             ];
         }
 
         return [
-            'system_address' => null,
+            'system_address IS' => null,
             'system_name' => $body->system_name,
-            'body_id' => $bodyId,
+            $bodyId === null ? 'body_id IS' : 'body_id' => $bodyId,
             'name' => $body->name,
         ];
     }

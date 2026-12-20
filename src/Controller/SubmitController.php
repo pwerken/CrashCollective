@@ -13,6 +13,7 @@ use App\Security\PluginKeyDigest;
 use App\Synchronization\InvalidUploadException;
 use App\Synchronization\RhinoSpotterUploadService;
 use Cake\Chronos\Chronos;
+use Cake\Datasource\EntityInterface;
 use Cake\Http\Response;
 use DateMalformedStringException;
 use LogicException;
@@ -113,42 +114,47 @@ class SubmitController extends AppController
                 );
             }
 
-            $normalized = $this->normalizeDeposit($index, $deposit);
             $body = $bodies->newEntity([
-                'system_address' => $normalized['system_address'],
-                'system_name' => $normalized['system_name'],
-                'body_id' => $normalized['body_id'],
-                'name' => $normalized['body_name'],
+                'system_address' => $deposit['system_address'] ?? null,
+                'system_name' => $deposit['system'] ?? '',
+                'body_id' => $deposit['body_id'] ?? null,
+                'name' => $deposit['body'] ?? '',
             ]);
             $source = $depositTable->newEntity([
                 'deposit_type' => 'source',
                 'account_id' => $account->id,
                 'crash_id' => null,
-                'plugin_deposit_id' => $normalized['plugin_deposit_id'],
-                'location_key' => $normalized['location_key'],
-                'attribution' => $normalized['attribution'],
-                'latitude' => $normalized['latitude'],
-                'longitude' => $normalized['longitude'],
-                'heading' => $normalized['heading'],
-                'planet_radius' => $normalized['planet_radius'],
-                'commodity' => $normalized['commodity'],
-                'rigs' => $normalized['rigs'],
-                'amount' => $normalized['amount'],
-                'density' => $normalized['density'],
-                'terrain' => $normalized['terrain'],
-                'depleted' => $normalized['depleted'],
-                'depleted_at' => $normalized['depleted_at'],
-                'mined_again_at' => $normalized['mined_again_at'],
-                'marked_at' => $normalized['marked_at'],
-                'source_updated_at' => $normalized['source_updated_at'],
+                'plugin_deposit_id' => $deposit['id'] ?? null,
+                'location_key' => $deposit['location'] ?? 0,
+                'attribution' => $deposit['commander'] ?? 'anonymous',
+                'latitude' => $deposit['latitude'] ?? null,
+                'longitude' => $deposit['longitude'] ?? null,
+                'heading' => $deposit['heading'] ?? null,
+                'planet_radius' => $deposit['planet_radius'] ?? null,
+                'commodity' => $deposit['material'] ?? null,
+                'rigs' => $deposit['rigs'] ?? null,
+                'amount' => $deposit['amount'] ?? null,
+                'density' => $deposit['density'] ?? null,
+                'terrain' => $deposit['terrain'] ?? null,
+                'depleted' => $deposit['depleted'] ?? null,
+                'depleted_at' => $this->uploadDateTime($index, $deposit, 'depleted_at'),
+                'mined_again_at' => $this->uploadDateTime($index, $deposit, 'mined_again_at'),
+                'marked_at' => $this->uploadDateTime($index, $deposit, 'marked_at'),
+                'source_updated_at' => $this->uploadDateTime($index, $deposit, 'updated_at'),
                 'received_at' => $receivedAt,
-                'payload_snapshot' => $normalized['payload_snapshot'],
+                'payload_snapshot' => json_encode(
+                    $deposit,
+                    JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION,
+                ),
                 'removed_at' => null,
             ]);
 
             if (!$body instanceof Body || !$source instanceof Deposit) {
                 throw new LogicException('The upload models returned unexpected entities.');
             }
+
+            $this->throwEntityErrors($index, $body);
+            $this->throwEntityErrors($index, $source);
 
             $entities[] = [
                 'body' => $body,
@@ -162,151 +168,21 @@ class SubmitController extends AppController
     /**
      * @param int $index Deposit array index.
      * @param array<string, mixed> $deposit Uploaded deposit.
-     * @return array<string, mixed>
+     * @param string $field Timestamp field name.
+     * @return string|null
      */
-    private function normalizeDeposit(int $index, array $deposit): array
+    private function uploadDateTime(int $index, array $deposit, string $field): ?string
     {
-        $pluginDepositId = $deposit['id'] ?? null;
-        if (!is_int($pluginDepositId)) {
+        $value = $deposit[$field] ?? null;
+        if ($value === null) {
+            return null;
+        }
+
+        if (!is_string($value)) {
             throw new InvalidUploadException(
                 $index,
-                'The deposit id shall be an integer.',
+                sprintf('The %s field shall be a valid date and time.', $field),
             );
-        }
-
-        return [
-            'plugin_deposit_id' => $pluginDepositId,
-            'system_address' => $this->nullableInteger($index, $deposit, 'system_address'),
-            'system_name' => $this->nullableString($index, $deposit, 'system') ?? '',
-            'body_id' => $this->nullableInteger($index, $deposit, 'body_id'),
-            'body_name' => $this->nullableString($index, $deposit, 'body') ?? '',
-            'location_key' => $this->nullableInteger($index, $deposit, 'location', 0) ?? 0,
-            'attribution' => $this->nullableString($index, $deposit, 'commander')
-                ?? 'anonymous',
-            'latitude' => $this->nullableNumber($index, $deposit, 'latitude'),
-            'longitude' => $this->nullableNumber($index, $deposit, 'longitude'),
-            'heading' => $this->nullableNumber($index, $deposit, 'heading'),
-            'planet_radius' => $this->nullableInteger($index, $deposit, 'planet_radius'),
-            'commodity' => $this->nullableString($index, $deposit, 'material'),
-            'rigs' => $this->nullableInteger($index, $deposit, 'rigs'),
-            'amount' => $this->nullableString($index, $deposit, 'amount'),
-            'density' => $this->nullableString($index, $deposit, 'density'),
-            'terrain' => $this->nullableString($index, $deposit, 'terrain'),
-            'depleted' => $this->nullableBoolean($index, $deposit, 'depleted'),
-            'depleted_at' => $this->nullableDateTime($index, $deposit, 'depleted_at'),
-            'mined_again_at' => $this->nullableDateTime($index, $deposit, 'mined_again_at'),
-            'marked_at' => $this->nullableDateTime($index, $deposit, 'marked_at'),
-            'source_updated_at' => $this->nullableDateTime($index, $deposit, 'updated_at'),
-            'payload_snapshot' => json_encode(
-                $deposit,
-                JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION,
-            ),
-        ];
-    }
-
-    /**
-     * @param int $index Deposit array index.
-     * @param array<string, mixed> $deposit Uploaded deposit.
-     * @param string $field Field name.
-     * @return int|null
-     */
-    private function nullableInteger(
-        int $index,
-        array $deposit,
-        string $field,
-        ?int $default = null,
-    ): ?int {
-        $value = array_key_exists($field, $deposit) ? $deposit[$field] : $default;
-
-        if ($value === null || is_int($value)) {
-            return $value;
-        }
-
-        if (is_float($value) && is_finite($value) && floor($value) === $value) {
-            return (int)$value;
-        }
-
-        throw new InvalidUploadException(
-            $index,
-            sprintf('The %s field shall be an integer or null.', $field),
-        );
-    }
-
-    /**
-     * @param int $index Deposit array index.
-     * @param array<string, mixed> $deposit Uploaded deposit.
-     * @param string $field Field name.
-     * @return float|null
-     */
-    private function nullableNumber(int $index, array $deposit, string $field): ?float
-    {
-        $value = $deposit[$field] ?? null;
-        if ($value === null) {
-            return null;
-        }
-
-        if (is_int($value) || is_float($value)) {
-            $value = (float)$value;
-            if (is_finite($value)) {
-                return $value;
-            }
-        }
-
-        throw new InvalidUploadException(
-            $index,
-            sprintf('The %s field shall be a number or null.', $field),
-        );
-    }
-
-    /**
-     * @param int $index Deposit array index.
-     * @param array<string, mixed> $deposit Uploaded deposit.
-     * @param string $field Field name.
-     * @return string|null
-     */
-    private function nullableString(int $index, array $deposit, string $field): ?string
-    {
-        $value = $deposit[$field] ?? null;
-        if ($value === null || is_string($value)) {
-            return $value;
-        }
-
-        throw new InvalidUploadException(
-            $index,
-            sprintf('The %s field shall be a string or null.', $field),
-        );
-    }
-
-    /**
-     * @param int $index Deposit array index.
-     * @param array<string, mixed> $deposit Uploaded deposit.
-     * @param string $field Field name.
-     * @return bool|null
-     */
-    private function nullableBoolean(int $index, array $deposit, string $field): ?bool
-    {
-        $value = $deposit[$field] ?? null;
-        if ($value === null || is_bool($value)) {
-            return $value;
-        }
-
-        throw new InvalidUploadException(
-            $index,
-            sprintf('The %s field shall be a boolean or null.', $field),
-        );
-    }
-
-    /**
-     * @param int $index Deposit array index.
-     * @param array<string, mixed> $deposit Uploaded deposit.
-     * @param string $field Field name.
-     * @return string|null
-     */
-    private function nullableDateTime(int $index, array $deposit, string $field): ?string
-    {
-        $value = $this->nullableString($index, $deposit, $field);
-        if ($value === null) {
-            return null;
         }
 
         try {
@@ -319,6 +195,26 @@ class SubmitController extends AppController
                 sprintf('The %s field shall be a valid date and time.', $field),
             );
         }
+    }
+
+    /**
+     * @param int $index Deposit array index.
+     * @param \Cake\Datasource\EntityInterface $entity Marshalled entity.
+     * @return void
+     */
+    private function throwEntityErrors(
+        int $index,
+        EntityInterface $entity,
+    ): void {
+        if (!$entity->hasErrors()) {
+            return;
+        }
+
+        $field = (string)array_key_first($entity->getErrors());
+        throw new InvalidUploadException(
+            $index,
+            sprintf('The %s field is not valid.', $field),
+        );
     }
 
     /**
