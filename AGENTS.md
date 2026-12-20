@@ -19,6 +19,12 @@
 
 - If a requested change appears to conflict with established best practices, default behavior, or framework guidance, pause and ask the user to confirm before proceeding. Briefly explain the conflict and the standard alternative.
 
+## Implementation workflow
+
+- Create a dedicated Git branch before implementation work starts.
+- You may make commits while you work on the branch.
+- Follow the Conventional Commits 1.0.0 specification for all commit messages.
+
 ## Requirements writing
 
 - Make each requirement specific, measurable, achievable, relevant, and time-bound. Keep each requirement independently verifiable and use “shall” for mandatory behavior.
