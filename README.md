@@ -13,14 +13,22 @@ composer install
 npm ci
 ```
 
-Copy `config/app_local.example.php` to `config/app_local.php` for local development, or set the required environment variables. Then build the SPA and start CakePHP:
+Copy `config/.env.example` to `config/.env` for local development. Set
+`DEVELOPMENT_ACCOUNT_EMAIL`, `DEVELOPMENT_COMMANDER_DISPLAY_NAME`, and
+`DEVELOPMENT_PLUGIN_KEY` before you start the application. Keep the file outside
+source control. The application creates or updates the development account at
+startup. Development access is enabled only in debug mode.
+
+Then build the SPA and start CakePHP:
 
 ```bash
 npm run build
 bin/cake server
 ```
 
-Open `http://localhost:8765`. The browser API smoke endpoint is `http://localhost:8765/api/v1/smoke`.
+Open `http://localhost:8765`. The browser API smoke endpoint is
+`http://localhost:8765/api/v1/smoke`. RhinoSpotter uploads use
+`http://localhost:8765/submit`.
 
 ## Test
 

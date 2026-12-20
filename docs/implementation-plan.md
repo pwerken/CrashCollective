@@ -7,8 +7,8 @@ This plan delivers demoable product increments. Each milestone adds one usable f
 ## Implementation progress
 
 - Current milestone: 1. Single-user synchronization foundation.
-- Next target: 1.3 Development access.
-- [ ] Keep the initial development account and key outside source control.
+- Next target: 1.4 Single-user upload.
+- [x] Keep the initial development account and key outside source control.
 - [ ] Publish the browser API contract as an OpenAPI document before implementing real account behavior in milestone 6. Define request and response schemas, validation errors, authentication, and status codes from the [REST API design](design/rest-api-design.md).
 
 Mark a target complete only after its check passes. Mark a milestone complete only after its exit check passes. Update the current milestone and next target as work progresses.
@@ -21,7 +21,7 @@ This milestone delivers a demoable upload and download loop for one development 
    **Check:** The source application serves the SPA and a smoke endpoint.
 2. [x] **Persistent bookmark storage:** Load configuration and the development key from environment variables. Store the SQLite database and other persistent data in configured local paths. Run migrations once at application startup and abort startup on a migration failure.
    **Check:** An application restart retains data, and a migration failure prevents startup.
-3. [ ] **Development access:** Add one non-production account and authenticate `/submit` with the fixed development key. Do not expose the key in source control or logs.
+3. [x] **Development access:** Add one non-production account and authenticate `/submit` with the fixed development key. Do not expose the key in source control or logs.
    **Check:** The valid key can upload data, and an invalid key cannot.
 4. [ ] **Single-user upload:** Preserve uploaded values and unknown fields alongside typed search and matching fields. Make repeated uploads idempotent by account or commander identity and local plugin ID.
    **Check:** A representative RhinoSpotter fixture creates one source bookmark after repeated uploads.
