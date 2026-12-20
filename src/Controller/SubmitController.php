@@ -201,7 +201,6 @@ class SubmitController extends AppController
                     }
 
                     $storedDeposit->body_record_id = $storedBody->id;
-                    $storedDeposit->created_at ??= $storedDeposit->received_at;
                     $saved = $deposits->saveOrFail($storedDeposit);
                     if (!$saved instanceof Deposit) {
                         throw new LogicException('DepositsTable saved an unexpected entity.');

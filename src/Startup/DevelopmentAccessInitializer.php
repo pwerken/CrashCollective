@@ -43,7 +43,7 @@ class DevelopmentAccessInitializer
         $connectionName = (string)Configure::read('Migrations.startup.connection', 'default');
         $connection = ConnectionManager::get($connectionName);
         $digest = PluginKeyDigest::hash($pluginKey);
-        $now = Chronos::now()->toDateTimeString();
+        $keyIssuedAt = Chronos::now()->toDateTimeString();
         $accounts = TableRegistry::getTableLocator()->get('Accounts', [
             'connection' => $connection,
         ]);
@@ -51,6 +51,6 @@ class DevelopmentAccessInitializer
             throw new LogicException('The Accounts model table is not configured.');
         }
 
-        $accounts->storeDevelopmentAccess($email, $commander, $digest, $now);
+        $accounts->storeDevelopmentAccess($email, $commander, $digest, $keyIssuedAt);
     }
 }

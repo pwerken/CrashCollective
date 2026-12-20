@@ -27,6 +27,13 @@ class DepositsTable extends Table
                 'source_updated_at',
             ],
         ]);
+        $this->addBehavior('Timestamp', [
+            'events' => [
+                'Model.beforeSave' => [
+                    'created_at' => 'new',
+                ],
+            ],
+        ]);
 
         $this->belongsTo('Accounts', [
             'foreignKey' => 'account_id',

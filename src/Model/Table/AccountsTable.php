@@ -20,6 +20,14 @@ class AccountsTable extends Table
         $this->setTable('accounts');
         $this->setDisplayField('commander_display_name');
         $this->setPrimaryKey('id');
+        $this->addBehavior('Timestamp', [
+            'events' => [
+                'Model.beforeSave' => [
+                    'created_at' => 'new',
+                    'updated_at' => 'always',
+                ],
+            ],
+        ]);
     }
 
     /**
@@ -44,14 +52,14 @@ class AccountsTable extends Table
      * @param string $email Development account email.
      * @param string $commander Development commander name.
      * @param string $digest Plugin key digest.
-     * @param string $now Server timestamp.
+     * @param string $keyIssuedAt Plugin key issue time.
      * @return \App\Model\Entity\Account
      */
     public function storeDevelopmentAccess(
         string $email,
         string $commander,
         string $digest,
-        string $now,
+        string $keyIssuedAt,
     ): Account {
         $account = $this->find()
             ->where(['email' => $email])
@@ -61,13 +69,11 @@ class AccountsTable extends Table
             'email' => $email,
             'commander_display_name' => $commander,
             'plugin_key_digest' => $digest,
-            'plugin_key_issued_at' => $now,
-            'updated_at' => $now,
+            'plugin_key_issued_at' => $keyIssuedAt,
         ];
 
         if ($account === null) {
             $values['attribution_enabled'] = false;
-            $values['created_at'] = $now;
             $account = $this->newEntity($values);
         } elseif (
             $account->commander_display_name === $commander
