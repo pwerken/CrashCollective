@@ -11,7 +11,7 @@ The container deployment in milestone 7 is the first public release. Milestones 
 ## Implementation progress
 
 - Current milestone: 1. Single-user synchronization foundation.
-- Next target: 1.5 Retry-safe download.
+- Next target: 1.6 Synchronization list.
 - [x] Keep the initial development account and key outside source control.
 - [ ] Publish the browser API contract as an OpenAPI document before implementing real account behavior in milestone 6. Define request and response schemas, validation errors, authentication, and status codes from the [REST API design](design/rest-api-design.md).
 
@@ -29,7 +29,7 @@ This milestone delivers a demoable upload and download loop for one development 
    **Check:** The valid key can upload data, and an invalid key cannot.
 4. [x] **Single-user upload:** Preserve uploaded values and unknown fields alongside typed search and matching fields. Make repeated uploads idempotent by account or commander identity and local plugin ID.
    **Check:** A representative RhinoSpotter fixture creates one source bookmark after repeated uploads.
-5. [ ] **Retry-safe download:** Add stable deposit IDs, per-commander change events, independent cursors, and successful upload and probe `rev` values. Return the player's source rows.
+5. [x] **Retry-safe download:** Add stable deposit IDs, per-commander change events, independent cursors, and successful upload and probe `rev` values. Return the player's source rows.
    **Check:** Upload, restart, and download tests recover without duplicate or skipped rows.
 6. [ ] **Synchronization list:** Add a simple read-only SPA view that lists synchronized bookmarks and shows the latest upload or download result.
    **Check:** A bookmark uploaded through `/submit` appears in the development SPA.

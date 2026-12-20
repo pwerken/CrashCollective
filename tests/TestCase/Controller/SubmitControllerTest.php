@@ -14,6 +14,8 @@ class SubmitControllerTest extends TestCase
 
     private const ACCOUNT_EMAIL = 'submit-development@example.test';
     private const PLUGIN_KEY = 'submit-development-test-key';
+    private const SECOND_ACCOUNT_EMAIL = 'submit-second-development@example.test';
+    private const SECOND_PLUGIN_KEY = 'submit-second-development-test-key';
 
     protected function setUp(): void
     {
@@ -21,6 +23,7 @@ class SubmitControllerTest extends TestCase
 
         $connection = ConnectionManager::get('test');
         $connection->delete('accounts', ['email' => self::ACCOUNT_EMAIL]);
+        $connection->delete('accounts', ['email' => self::SECOND_ACCOUNT_EMAIL]);
         $connection->insert('accounts', [
             'email' => self::ACCOUNT_EMAIL,
             'attribution_enabled' => false,
@@ -36,6 +39,7 @@ class SubmitControllerTest extends TestCase
     {
         $connection = ConnectionManager::get('test');
         $connection->delete('accounts', ['email' => self::ACCOUNT_EMAIL]);
+        $connection->delete('accounts', ['email' => self::SECOND_ACCOUNT_EMAIL]);
         $connection->delete('bodies', ['system_name' => 'Test System']);
 
         parent::tearDown();
@@ -64,10 +68,18 @@ class SubmitControllerTest extends TestCase
             $this->assertResponseOk();
             $this->assertContentType('application/json');
             $this->assertHeader('Cache-Control', 'no-store');
-            $this->assertJsonStringEqualsJsonString(
-                '{"rev":0,"deposits":[],"more":false}',
+            $response = json_decode(
                 (string)$this->_response->getBody(),
+                true,
+                flags: JSON_THROW_ON_ERROR,
             );
+            $this->assertSame(1, $response['rev']);
+            $this->assertFalse($response['more']);
+            $this->assertCount(1, $response['deposits']);
+            $this->assertSame('Fixture Commander', $response['deposits'][0]['spotted_by']);
+            $this->assertSame($deposit['future_field'], $response['deposits'][0]['future_field']);
+            $serverDepositId = $response['deposits'][0]['id'];
+            $this->assertIsInt($serverDepositId);
         }
 
         $connection = ConnectionManager::get('test');
@@ -104,6 +116,183 @@ class SubmitControllerTest extends TestCase
             ->fetchAll('assoc');
         $this->assertCount(1, $bodies);
         $this->assertSame($deposit['body'], $bodies[0]['name']);
+
+        $events = $connection->selectQuery()
+            ->select(['id'])
+            ->from('plugin_feed_events')
+            ->where(['account_id' => $this->developmentAccountId()])
+            ->execute()
+            ->fetchAll('assoc');
+        $this->assertCount(1, $events);
+
+        foreach ([0, 0, 1, 0] as $cursor) {
+            $this->requestAsJson();
+            $this->post('/submit', (string)json_encode([
+                'access_key' => self::PLUGIN_KEY,
+                'deposits' => [],
+                'after' => $cursor,
+            ], JSON_THROW_ON_ERROR));
+
+            $this->assertResponseOk();
+            $response = json_decode(
+                (string)$this->_response->getBody(),
+                true,
+                flags: JSON_THROW_ON_ERROR,
+            );
+            $this->assertSame(1, $response['rev']);
+            $this->assertFalse($response['more']);
+            if ($cursor === 0) {
+                $this->assertCount(1, $response['deposits']);
+                $this->assertSame($serverDepositId, $response['deposits'][0]['id']);
+            } else {
+                $this->assertSame([], $response['deposits']);
+            }
+        }
+    }
+
+    public function testChangedUploadCreatesOneRevisionAndKeepsServerId(): void
+    {
+        $fixturePath = dirname(__DIR__, 2) . '/Fixture/files/rhinospotter-single-user-upload.json';
+        $fixture = file_get_contents($fixturePath);
+        $this->assertNotFalse($fixture);
+        $deposit = json_decode($fixture, true, flags: JSON_THROW_ON_ERROR);
+
+        $this->upload([$deposit]);
+        $initialResponse = json_decode(
+            (string)$this->_response->getBody(),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+        $serverDepositId = $initialResponse['deposits'][0]['id'];
+
+        $deposit['amount'] = 'Very high';
+        $this->upload([$deposit]);
+        $this->assertResponseOk();
+        $this->upload([$deposit]);
+        $this->assertResponseOk();
+
+        $response = json_decode(
+            (string)$this->_response->getBody(),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+        $this->assertSame(2, $response['rev']);
+        $this->assertCount(1, $response['deposits']);
+        $this->assertSame($serverDepositId, $response['deposits'][0]['id']);
+
+        $this->requestAsJson();
+        $this->post('/submit', (string)json_encode([
+            'access_key' => self::PLUGIN_KEY,
+            'deposits' => [],
+            'after' => 1,
+        ], JSON_THROW_ON_ERROR));
+
+        $this->assertResponseOk();
+        $changes = json_decode(
+            (string)$this->_response->getBody(),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+        $this->assertSame(2, $changes['rev']);
+        $this->assertCount(1, $changes['deposits']);
+        $this->assertSame($serverDepositId, $changes['deposits'][0]['id']);
+        $this->assertSame('Very high', $changes['deposits'][0]['amount']);
+
+        $events = ConnectionManager::get('test')
+            ->selectQuery()
+            ->select(['id'])
+            ->from('plugin_feed_events')
+            ->where(['account_id' => $this->developmentAccountId()])
+            ->execute()
+            ->fetchAll('assoc');
+        $this->assertCount(2, $events);
+    }
+
+    public function testProbeRejectsInvalidAndFutureCursors(): void
+    {
+        foreach ([-1, 'not-a-cursor', 1] as $cursor) {
+            $this->requestAsJson();
+            $this->post('/submit', (string)json_encode([
+                'access_key' => self::PLUGIN_KEY,
+                'deposits' => [],
+                'after' => $cursor,
+            ], JSON_THROW_ON_ERROR));
+
+            $this->assertResponseCode(400);
+            $response = json_decode(
+                (string)$this->_response->getBody(),
+                true,
+                flags: JSON_THROW_ON_ERROR,
+            );
+            $this->assertSame('invalid_after', $response['error']['code']);
+        }
+    }
+
+    public function testDownloadRevisionsAreScopedToTheAuthenticatedAccount(): void
+    {
+        $connection = ConnectionManager::get('test');
+        $connection->insert('accounts', [
+            'email' => self::SECOND_ACCOUNT_EMAIL,
+            'attribution_enabled' => false,
+            'commander_display_name' => 'Second Commander',
+            'plugin_key_digest' => PluginKeyDigest::hash(self::SECOND_PLUGIN_KEY),
+            'plugin_key_issued_at' => '2026-12-20 00:00:00',
+            'created_at' => '2026-12-20 00:00:00',
+            'updated_at' => '2026-12-20 00:00:00',
+        ]);
+        $fixturePath = dirname(__DIR__, 2) . '/Fixture/files/rhinospotter-single-user-upload.json';
+        $fixture = file_get_contents($fixturePath);
+        $this->assertNotFalse($fixture);
+        $deposit = json_decode($fixture, true, flags: JSON_THROW_ON_ERROR);
+        $this->upload([$deposit]);
+
+        $this->requestAsJson();
+        $this->post('/submit', (string)json_encode([
+            'access_key' => self::SECOND_PLUGIN_KEY,
+            'deposits' => [],
+            'after' => 0,
+        ], JSON_THROW_ON_ERROR));
+
+        $this->assertResponseOk();
+        $response = json_decode(
+            (string)$this->_response->getBody(),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+        $this->assertSame(0, $response['rev']);
+        $this->assertSame([], $response['deposits']);
+    }
+
+    public function testProbePagesChangesWithoutSkippingRows(): void
+    {
+        $fixturePath = dirname(__DIR__, 2) . '/Fixture/files/rhinospotter-single-user-upload.json';
+        $fixture = file_get_contents($fixturePath);
+        $this->assertNotFalse($fixture);
+        $template = json_decode($fixture, true, flags: JSON_THROW_ON_ERROR);
+        $deposits = [];
+        for ($id = 1; $id <= 51; $id++) {
+            $deposit = $template;
+            $deposit['id'] = $id;
+            $deposits[] = $deposit;
+        }
+
+        $this->upload(array_slice($deposits, 0, 50));
+        $this->assertResponseOk();
+        $this->upload([end($deposits)]);
+        $this->assertResponseOk();
+
+        $firstPage = $this->probe(0);
+        $this->assertSame(50, $firstPage['rev']);
+        $this->assertTrue($firstPage['more']);
+        $this->assertCount(50, $firstPage['deposits']);
+
+        $secondPage = $this->probe($firstPage['rev']);
+        $this->assertSame(51, $secondPage['rev']);
+        $this->assertFalse($secondPage['more']);
+        $this->assertCount(1, $secondPage['deposits']);
+
+        $retriedPage = $this->probe(0);
+        $this->assertSame($firstPage['deposits'], $retriedPage['deposits']);
     }
 
     public function testInvalidAccessKeyCannotUpload(): void
@@ -187,5 +376,64 @@ class SubmitControllerTest extends TestCase
             ->execute()
             ->fetchAll('assoc');
         $this->assertSame([], $deposits);
+    }
+
+    /**
+     * Upload deposits with the development plugin key.
+     *
+     * @param list<array<string, mixed>> $deposits Deposits to upload.
+     * @return void
+     */
+    private function upload(array $deposits): void
+    {
+        $this->requestAsJson();
+        $this->post('/submit', (string)json_encode([
+            'access_key' => self::PLUGIN_KEY,
+            'deposits' => $deposits,
+        ], JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION));
+    }
+
+    /**
+     * Request one download page.
+     *
+     * @param int $cursor Exclusive revision cursor.
+     * @return array<string, mixed>
+     */
+    private function probe(int $cursor): array
+    {
+        $this->requestAsJson();
+        $this->post('/submit', (string)json_encode([
+            'access_key' => self::PLUGIN_KEY,
+            'deposits' => [],
+            'after' => $cursor,
+        ], JSON_THROW_ON_ERROR));
+
+        $this->assertResponseOk();
+
+        return json_decode(
+            (string)$this->_response->getBody(),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+    }
+
+    /**
+     * Return the development account ID.
+     *
+     * @return int
+     */
+    private function developmentAccountId(): int
+    {
+        $account = ConnectionManager::get('test')
+            ->selectQuery()
+            ->select(['id'])
+            ->from('accounts')
+            ->where(['email' => self::ACCOUNT_EMAIL])
+            ->execute()
+            ->fetch('assoc');
+
+        $this->assertIsArray($account);
+
+        return (int)$account['id'];
     }
 }

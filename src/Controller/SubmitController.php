@@ -10,6 +10,7 @@ use App\Model\Exception\InvalidDateTimeException;
 use App\Model\Table\AccountsTable;
 use App\Model\Table\BodiesTable;
 use App\Model\Table\DepositsTable;
+use App\Model\Table\PluginFeedEventsTable;
 use App\Security\PluginKeyDigest;
 use App\Synchronization\InvalidUploadException;
 use Cake\Chronos\Chronos;
@@ -57,19 +58,31 @@ class SubmitController extends AppController
             ]);
         }
 
+        $feedEvents = $this->pluginFeedEventsTable();
+        $depositsTable = $this->depositsTable();
+
+        if ($deposits === []) {
+            return $this->downloadChanges(
+                $account,
+                $this->afterCursor(),
+                $depositsTable,
+                $feedEvents,
+            );
+        }
+
         try {
             $bodiesTable = $this->bodiesTable();
-            $depositsTable = $this->depositsTable();
             $entities = $this->depositEntities(
                 $account,
                 $deposits,
                 $bodiesTable,
                 $depositsTable,
             );
-            $this->storeUploads(
+            $uploadedRows = $this->storeUploads(
                 $entities,
                 $bodiesTable,
                 $depositsTable,
+                $feedEvents,
             );
         } catch (InvalidUploadException $exception) {
             return $this->jsonResponse(400, [
@@ -81,9 +94,14 @@ class SubmitController extends AppController
             ]);
         }
 
+        $downloadDeposits = array_map(
+            $feedEvents->downloadPayload(...),
+            $uploadedRows,
+        );
+
         return $this->jsonResponse(200, [
-            'rev' => 0,
-            'deposits' => [],
+            'rev' => $feedEvents->currentRevision((int)$account->id),
+            'deposits' => $downloadDeposits,
             'more' => false,
         ]);
     }
@@ -175,15 +193,18 @@ class SubmitController extends AppController
      * @param list<array{body: \App\Model\Entity\Body, deposit: \App\Model\Entity\Deposit}> $uploads
      * @param \App\Model\Table\BodiesTable $bodies Bodies model.
      * @param \App\Model\Table\DepositsTable $deposits Deposits model.
-     * @return void
+     * @param \App\Model\Table\PluginFeedEventsTable $feedEvents Plugin change feed.
+     * @return list<\App\Model\Entity\Deposit>
      */
     private function storeUploads(
         array $uploads,
         BodiesTable $bodies,
         DepositsTable $deposits,
-    ): void {
+        PluginFeedEventsTable $feedEvents,
+    ): array {
+        $storedSources = [];
         $deposits->getConnection()->transactional(
-            function () use ($uploads, $bodies, $deposits): void {
+            function () use ($uploads, $bodies, $deposits, $feedEvents, &$storedSources): void {
                 foreach ($uploads as $upload) {
                     $storedBody = $bodies->storeUploadIdentity($upload['body']);
                     $uploadedDeposit = $upload['deposit'];
@@ -193,7 +214,12 @@ class SubmitController extends AppController
                     );
                     if ($storedDeposit === null) {
                         $storedDeposit = $uploadedDeposit;
+                        $changed = true;
                     } else {
+                        $changed = $storedDeposit->payload_snapshot
+                            !== $uploadedDeposit->payload_snapshot
+                            || (int)$storedDeposit->body_record_id !== (int)$storedBody->id
+                            || $storedDeposit->removed_at !== null;
                         $storedDeposit = $deposits->patchEntity(
                             $storedDeposit,
                             $uploadedDeposit->toArray(),
@@ -205,9 +231,93 @@ class SubmitController extends AppController
                     if (!$saved instanceof Deposit) {
                         throw new LogicException('DepositsTable saved an unexpected entity.');
                     }
+                    if ($changed) {
+                        $feedEvents->appendUpsert((int)$saved->account_id, $saved);
+                    }
+                    $storedSources[(int)$saved->id] = $saved;
+                    unset($changed);
                 }
             },
         );
+
+        return array_values($storedSources);
+    }
+
+    /**
+     * Return changes after an independent plugin cursor.
+     *
+     * @param \App\Model\Entity\Account $account Authenticated account.
+     * @param int|null $after Requested exclusive revision.
+     * @param \App\Model\Table\DepositsTable $deposits Deposits model.
+     * @param \App\Model\Table\PluginFeedEventsTable $feedEvents Plugin change feed.
+     * @return \Cake\Http\Response
+     */
+    private function downloadChanges(
+        Account $account,
+        ?int $after,
+        DepositsTable $deposits,
+        PluginFeedEventsTable $feedEvents,
+    ): Response {
+        if ($after === null) {
+            return $this->jsonResponse(400, [
+                'error' => [
+                    'code' => 'invalid_after',
+                    'message' => 'The after field shall be a non-negative integer.',
+                ],
+            ]);
+        }
+
+        $accountId = (int)$account->id;
+        $feedEvents->getConnection()->transactional(
+            function () use ($accountId, $deposits, $feedEvents): void {
+                $feedEvents->publishUntrackedSources(
+                    $accountId,
+                    $deposits->findActiveSourcesForAccount($accountId),
+                );
+            },
+        );
+        $revision = $feedEvents->currentRevision($accountId);
+        if ($after > $revision) {
+            return $this->jsonResponse(400, [
+                'error' => [
+                    'code' => 'invalid_after',
+                    'message' => 'The after field shall not exceed the current revision.',
+                ],
+            ]);
+        }
+
+        $page = $feedEvents->pageAfter($accountId, $after);
+
+        return $this->jsonResponse(200, [
+            'rev' => $page['revision'],
+            'deposits' => $page['deposits'],
+            'more' => $page['more'],
+        ]);
+    }
+
+    /**
+     * Read the optional download cursor.
+     *
+     * @return int|null
+     */
+    private function afterCursor(): ?int
+    {
+        $value = $this->request->getData('after');
+        if ($value === null) {
+            return 0;
+        }
+
+        if (!is_int($value) && !is_string($value)) {
+            return null;
+        }
+
+        $cursor = filter_var(
+            $value,
+            FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => 0]],
+        );
+
+        return $cursor === false ? null : $cursor;
     }
 
     /**
@@ -281,6 +391,19 @@ class SubmitController extends AppController
         $table = $this->fetchTable('Deposits');
         if (!$table instanceof DepositsTable) {
             throw new LogicException('The Deposits model table is not configured.');
+        }
+
+        return $table;
+    }
+
+    /**
+     * @return \App\Model\Table\PluginFeedEventsTable
+     */
+    private function pluginFeedEventsTable(): PluginFeedEventsTable
+    {
+        $table = $this->fetchTable('PluginFeedEvents');
+        if (!$table instanceof PluginFeedEventsTable) {
+            throw new LogicException('The PluginFeedEvents model table is not configured.');
         }
 
         return $table;

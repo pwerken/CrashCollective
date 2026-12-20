@@ -26,6 +26,11 @@ Responses should use the existing shape:
 - Scope the change cursor to the authenticated commander. It must be monotonic and stable across pages; a page must not advance past changes it has not returned.
 - Limit each page to at most 50 deposits. Set `more` while unreturned changes remain.
 - Support a cursor of `0` for initial downloads and the plugin's “reload team bookmarks” action.
+- Treat an empty `deposits` array as a download probe. If `after` is omitted, use cursor `0`. Reject negative, non-integer, and future cursors.
+- Return the current upload's source rows in its successful response. Return each row with its stable server ID as `id` and its display attribution as `spotted_by`.
+- Record a change event in the same transaction as each new or changed source row. An exact upload retry shall not create another event. Each account has an independent revision sequence.
+- On a probe, return source change events after `after` in revision order. A source row may appear more than once if it changed more than once. Return at most 50 events. When `more` is true, set `rev` to the last returned event revision. Otherwise set `rev` to the last returned event revision, or preserve `after` when no events were returned.
+- On the first probe after enabling the feed, publish active source rows that predate the change log.
 - Include the `deposits.id` integer and `spotted_by` on downloadable deposits. IDs must be unique across the server, stable for the lifetime of a deposit row, and never reused.
 - Return deletion tombstones with the same `id` and `"deleted": true` when that deposit row is no longer available to the commander, including after leaving or being removed from a crash. Tombstone each inaccessible row even if a matching row remains accessible.
 - Since RhinoSpotter merges matching downloads locally and retains only one `server_id` on the merged bookmark, follow a tombstone with active upserts for any still-accessible matching rows. This lets the plugin restore the merged bookmark to active state.

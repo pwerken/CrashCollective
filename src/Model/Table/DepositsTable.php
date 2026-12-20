@@ -69,4 +69,31 @@ class DepositsTable extends Table
 
         return $deposit;
     }
+
+    /**
+     * Find all active source deposits for an account.
+     *
+     * @param int $accountId Account ID.
+     * @return list<\App\Model\Entity\Deposit>
+     */
+    public function findActiveSourcesForAccount(int $accountId): array
+    {
+        $results = $this->find()
+            ->where([
+                'account_id' => $accountId,
+                'deposit_type' => 'source',
+                'removed_at IS' => null,
+            ])
+            ->orderBy(['id' => 'ASC'])
+            ->all()
+            ->toList();
+
+        foreach ($results as $deposit) {
+            if (!$deposit instanceof Deposit) {
+                throw new LogicException('DepositsTable returned an unexpected entity.');
+            }
+        }
+
+        return $results;
+    }
 }
