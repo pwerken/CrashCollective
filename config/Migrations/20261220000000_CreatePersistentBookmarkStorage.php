@@ -29,8 +29,6 @@ class CreatePersistentBookmarkStorage extends BaseMigration
             ->addColumn('system_name', 'string', ['limit' => 255])
             ->addColumn('body_id', 'integer', ['null' => true])
             ->addColumn('name', 'string', ['limit' => 255])
-            ->addColumn('created_at', 'datetime')
-            ->addColumn('updated_at', 'datetime')
             ->addIndex(['system_address', 'body_id'], ['name' => 'bodies_system_body_lookup'])
             ->addIndex(['system_name', 'name'], ['name' => 'bodies_system_name_lookup'])
             ->create();

@@ -26,12 +26,18 @@ class BodiesTable extends Table
      * Store the body represented by an uploaded deposit.
      *
      * @param array<string, mixed> $deposit Normalized deposit.
-     * @param string $receivedAt Server receipt time.
      * @return \App\Model\Entity\Body
      */
-    public function storeUploadIdentity(array $deposit, string $receivedAt): Body
+    public function storeUploadIdentity(array $deposit): Body
     {
         $body = $this->find()
+            ->select([
+                'id',
+                'system_address',
+                'system_name',
+                'body_id',
+                'name',
+            ])
             ->where($this->identityConditions($deposit))
             ->first();
         $values = [
@@ -39,11 +45,9 @@ class BodiesTable extends Table
             'system_name' => $deposit['system_name'],
             'body_id' => $deposit['body_id'],
             'name' => $deposit['body_name'],
-            'updated_at' => $receivedAt,
         ];
 
         if ($body === null) {
-            $values['created_at'] = $receivedAt;
             $body = $this->newEntity($values);
         } elseif ($body instanceof Body) {
             $body = $this->patchEntity($body, $values);

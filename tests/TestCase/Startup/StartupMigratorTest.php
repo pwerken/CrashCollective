@@ -56,8 +56,6 @@ class StartupMigratorTest extends TestCase
                 'system_name' => 'Retained system',
                 'body_id' => 2,
                 'name' => 'Retained body',
-                'created_at' => '2026-12-20 00:00:00',
-                'updated_at' => '2026-12-20 00:00:00',
             ]);
             $connection->insert('deposits', [
                 'deposit_type' => 'source',

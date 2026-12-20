@@ -45,7 +45,7 @@ class RhinoSpotterUploadService
         $this->deposits->getConnection()->transactional(
             function () use ($accountId, $normalized, $receivedAt): void {
                 foreach ($normalized as $deposit) {
-                    $body = $this->bodies->storeUploadIdentity($deposit, $receivedAt);
+                    $body = $this->bodies->storeUploadIdentity($deposit);
                     $this->deposits->upsertSource(
                         $accountId,
                         $body,

@@ -11,8 +11,6 @@ use Cake\ORM\Entity;
  * @property string $system_name
  * @property int|null $body_id
  * @property string $name
- * @property \Cake\Chronos\Chronos $created_at
- * @property \Cake\Chronos\Chronos $updated_at
  */
 class Body extends Entity
 {
