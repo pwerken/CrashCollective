@@ -1,25 +1,25 @@
 # Implementation plan
 
-## 1. Purpose
+## Purpose
 
 This plan delivers demoable product increments. Each milestone adds one usable flow before the project starts the next flow. Technical work belongs to the milestone that first needs it.
 
-## 2. Implementation progress
+## Implementation progress
 
-- Current milestone: 3. Single-user synchronization foundation.
-- Next target: 3.2 Persistent bookmark storage.
+- Current milestone: 1. Single-user synchronization foundation.
+- Next target: 1.3 Development access.
 - [ ] Keep the initial development account and key outside source control.
-- [ ] Publish the browser API contract as an OpenAPI document before implementing real account behavior in milestone 8. Define request and response schemas, validation errors, authentication, and status codes from the [REST API design](design/rest-api-design.md).
+- [ ] Publish the browser API contract as an OpenAPI document before implementing real account behavior in milestone 6. Define request and response schemas, validation errors, authentication, and status codes from the [REST API design](design/rest-api-design.md).
 
 Mark a target complete only after its check passes. Mark a milestone complete only after its exit check passes. Update the current milestone and next target as work progresses.
 
-## 3. Single-user synchronization foundation
+## 1. Single-user synchronization foundation
 
 This milestone delivers a demoable upload and download loop for one development account. The application uses SQLite, a fixed development account, and a fixed development plugin key.
 
 1. [x] **Application shell:** Create the CakePHP application. Add the Vue 3 and TypeScript SPA, build it with Vite, and serve it from the application. Run the application directly from source. Reserve `/api/v1` for the browser API and `/submit` for RhinoSpotter.
    **Check:** The source application serves the SPA and a smoke endpoint.
-2. [ ] **Persistent bookmark storage:** Load configuration and the development key from environment variables. Store the SQLite database and other persistent data in configured local paths. Run migrations once at application startup and abort startup on a migration failure.
+2. [x] **Persistent bookmark storage:** Load configuration and the development key from environment variables. Store the SQLite database and other persistent data in configured local paths. Run migrations once at application startup and abort startup on a migration failure.
    **Check:** An application restart retains data, and a migration failure prevents startup.
 3. [ ] **Development access:** Add one non-production account and authenticate `/submit` with the fixed development key. Do not expose the key in source control or logs.
    **Check:** The valid key can upload data, and an invalid key cannot.
@@ -32,7 +32,7 @@ This milestone delivers a demoable upload and download loop for one development 
 
 - [ ] **Exit check:** one development account can upload a RhinoSpotter fixture, restart the source application, retain the bookmark, and redownload it with a stable ID and retry-safe cursor.
 
-## 4. Bookmark upload compatibility and matching
+## 2. Bookmark upload compatibility and matching
 
 1. [ ] **Compatibility fixtures:** Expand RhinoSpotter fixtures to cover the uploaded values and unknown fields used by the current plugin protocol.
    **Check:** Fixtures retain all supported and unknown uploaded data.
@@ -45,7 +45,7 @@ This milestone delivers a demoable upload and download loop for one development 
 
 - [ ] **Exit check:** current RhinoSpotter compatibility and matching fixtures pass. Repeated and out-of-order uploads remain idempotent and preserve source data.
 
-## 5. Download protocol completion
+## 3. Download protocol completion
 
 1. [ ] **Paged feed:** Add cursor `0`, pagination, `more`, and reload support for the per-commander feed.
    **Check:** Protocol tests cover empty probes and page boundaries without skipped changes.
@@ -58,7 +58,7 @@ This milestone delivers a demoable upload and download loop for one development 
 
 - [ ] **Exit check:** protocol tests cover initial cursor `0`, empty probes, retries, page boundaries, reloads, multiple installations, stable IDs, and delayed cursors.
 
-## 6. Private bookmark browsing
+## 4. Private bookmark browsing
 
 1. [ ] **Authorized browser API:** Add JSON envelopes, cursor pagination, validation, and explicit problem responses for private bookmark endpoints.
    **Check:** Contract tests cover response shapes, pagination limits, and validation errors.
@@ -69,7 +69,7 @@ This milestone delivers a demoable upload and download loop for one development 
 
 - [ ] **Exit check:** the development user can browse, filter, group, remove, and resynchronize personal bookmarks.
 
-## 7. Crash membership and sharing
+## 5. Crash membership and sharing
 
 1. [ ] **Crash membership:** Create crashes with owner memberships. Add member and moderator roles, member removal, and leaving a crash.
    **Check:** Membership and role permissions prevent unauthorized access and changes.
@@ -88,7 +88,7 @@ This milestone delivers a demoable upload and download loop for one development 
 
 - [ ] **Exit check:** multiple development identities can join a crash, share selected bookmarks, browse shared data, and receive correct additions, tombstones, and re-upserts. Permission, token-concurrency, and cross-crash isolation tests pass.
 
-## 8. Frontier accounts and plugin credentials
+## 6. Frontier accounts and plugin credentials
 
 1. [ ] **Frontier integration boundary:** Add the one-to-one Frontier identity relationship and an identity-provider boundary. Keep OAuth disabled until the application key is available.
    **Check:** Substitute-provider tests cover account linking, sign-in, and recovery rules.
@@ -105,7 +105,7 @@ This milestone delivers a demoable upload and download loop for one development 
 
 - [ ] **Exit check:** a Frontier user can sign in, issue a plugin key, upload and download bookmarks, browse personal data, and join or manage crash data. Session, CSRF, provider, key rotation, and revocation tests pass.
 
-## 9. Container deployment
+## 7. Container deployment
 
 1. [ ] **Application image:** Create the production Docker image after Frontier accounts work from source. Include the CakePHP application and built SPA assets.
    **Check:** The container serves the SPA, browser API, and RhinoSpotter endpoint.
@@ -116,7 +116,7 @@ This milestone delivers a demoable upload and download loop for one development 
 
 - [ ] **Exit check:** the container delivers the completed Frontier account and synchronization flows, retains persistent data across replacement, and starts processes only after successful migrations.
 
-## 10. Body metadata and scouting data
+## 8. Body metadata and scouting data
 
 1. [ ] **Manual body metadata:** Add manual body count and planet-type entry.
    **Check:** Manual values appear in browsing and scouting results.
@@ -129,7 +129,7 @@ This milestone delivers a demoable upload and download loop for one development 
 
 - [ ] **Exit check:** manual metadata and explicit job results follow the source and failure rules, and the worker restarts without losing queued work.
 
-## 11. Location maps
+## 9. Location maps
 
 1. [ ] **Numbered location maps:** Add static maps for numbered locations with valid coordinate and radius data.
    **Check:** Map tests cover valid coordinate bounds and missing radius behavior.
@@ -140,7 +140,7 @@ This milestone delivers a demoable upload and download loop for one development 
 
 - [ ] **Exit check:** authorized mapped deposits appear on maps, while missing or invalid map data remains available in list results.
 
-## 12. Location commodities
+## 10. Location commodities
 
 1. [ ] **Commodity catalogue:** Add the planet-type catalogue and shared multi-select validation.
    **Check:** Catalogue validation tests reject unsupported values.
@@ -153,7 +153,7 @@ This milestone delivers a demoable upload and download loop for one development 
 
 - [ ] **Exit check:** private and shared commodity data passes validation, privacy, union, moderator, anonymization, and scouting tests.
 
-## 13. Production hardening and release
+## 11. Production hardening and release
 
 1. [ ] **Multi-database support:** Add MySQL and PostgreSQL integration setups and make all migrations and application tests pass on each supported engine.
    **Check:** The same schema and core feature contract tests pass on SQLite, MySQL, and PostgreSQL.
