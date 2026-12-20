@@ -5,6 +5,7 @@ namespace App\Synchronization;
 
 use Cake\Chronos\Chronos;
 use Cake\Database\Connection;
+use DateMalformedStringException;
 
 class RhinoSpotterUploadService
 {
@@ -73,17 +74,17 @@ class RhinoSpotterUploadService
             'latitude' => $this->nullableNumber($index, $deposit, 'latitude'),
             'longitude' => $this->nullableNumber($index, $deposit, 'longitude'),
             'heading' => $this->nullableNumber($index, $deposit, 'heading'),
-            'planet_radius' => $this->nullableNumber($index, $deposit, 'planet_radius'),
+            'planet_radius' => $this->nullableInteger($index, $deposit, 'planet_radius'),
             'commodity' => $this->nullableString($index, $deposit, 'material'),
             'rigs' => $this->nullableInteger($index, $deposit, 'rigs'),
             'amount' => $this->nullableString($index, $deposit, 'amount'),
             'density' => $this->nullableString($index, $deposit, 'density'),
             'terrain' => $this->nullableString($index, $deposit, 'terrain'),
             'depleted' => $this->nullableBoolean($index, $deposit, 'depleted'),
-            'depleted_at' => $this->nullableString($index, $deposit, 'depleted_at'),
-            'mined_again_at' => $this->nullableString($index, $deposit, 'mined_again_at'),
-            'marked_at' => $this->nullableString($index, $deposit, 'marked_at'),
-            'source_updated_at' => $this->nullableString($index, $deposit, 'updated_at'),
+            'depleted_at' => $this->nullableDateTime($index, $deposit, 'depleted_at'),
+            'mined_again_at' => $this->nullableDateTime($index, $deposit, 'mined_again_at'),
+            'marked_at' => $this->nullableDateTime($index, $deposit, 'marked_at'),
+            'source_updated_at' => $this->nullableDateTime($index, $deposit, 'updated_at'),
             'payload_snapshot' => json_encode(
                 $deposit,
                 JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION,
@@ -303,5 +304,30 @@ class RhinoSpotterUploadService
             $index,
             sprintf('The %s field shall be a boolean or null.', $field),
         );
+    }
+
+    /**
+     * @param int $index Deposit array index.
+     * @param array<string, mixed> $deposit Uploaded deposit.
+     * @param string $field Field name.
+     * @return string|null
+     */
+    private function nullableDateTime(int $index, array $deposit, string $field): ?string
+    {
+        $value = $this->nullableString($index, $deposit, $field);
+        if ($value === null) {
+            return null;
+        }
+
+        try {
+            return Chronos::parse($value)
+                ->setTimezone('UTC')
+                ->toDateTimeString();
+        } catch (DateMalformedStringException) {
+            throw new InvalidUploadException(
+                $index,
+                sprintf('The %s field shall be a valid date and time.', $field),
+            );
+        }
     }
 }

@@ -85,6 +85,8 @@ class SubmitControllerTest extends TestCase
         $this->assertSame('Monazite', $stored[0]['commodity']);
         $this->assertSame(5, (int)$stored[0]['rigs']);
         $this->assertSame('Fixture Commander', $stored[0]['attribution']);
+        $this->assertSame('2026-12-18 09:20:30', $stored[0]['depleted_at']);
+        $this->assertSame('2026-12-19 10:21:31', $stored[0]['source_updated_at']);
         $this->assertSame(
             $deposit,
             json_decode(
@@ -145,5 +147,45 @@ class SubmitControllerTest extends TestCase
             . '"message":"An upload shall contain at most 50 deposits."}}',
             (string)$this->_response->getBody(),
         );
+    }
+
+    public function testUploadRejectsMalformedDateTimeWithoutPartialWrite(): void
+    {
+        $payload = [
+            'access_key' => self::PLUGIN_KEY,
+            'deposits' => [
+                [
+                    'id' => 1,
+                    'system' => 'Test System',
+                    'body' => 'Test System 1',
+                    'commander' => 'Fixture Commander',
+                ],
+                [
+                    'id' => 2,
+                    'system' => 'Test System',
+                    'body' => 'Test System 2',
+                    'commander' => 'Fixture Commander',
+                    'marked_at' => 'not-a-date',
+                ],
+            ],
+        ];
+        $this->requestAsJson();
+        $this->post('/submit', (string)json_encode($payload, JSON_THROW_ON_ERROR));
+
+        $this->assertResponseCode(400);
+        $this->assertJsonStringEqualsJsonString(
+            '{"error":{"code":"invalid_deposit",'
+            . '"message":"The marked_at field shall be a valid date and time.",'
+            . '"index":1}}',
+            (string)$this->_response->getBody(),
+        );
+
+        $deposits = ConnectionManager::get('test')
+            ->selectQuery()
+            ->select(['id'])
+            ->from('deposits')
+            ->execute()
+            ->fetchAll('assoc');
+        $this->assertSame([], $deposits);
     }
 }
