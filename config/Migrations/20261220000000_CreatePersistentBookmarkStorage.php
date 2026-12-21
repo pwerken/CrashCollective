@@ -5,6 +5,11 @@ use Migrations\BaseMigration;
 
 class CreatePersistentBookmarkStorage extends BaseMigration
 {
+    /**
+     * Create the milestone 1 persistent storage.
+     *
+     * @return void
+     */
     public function change(): void
     {
         $this->table('accounts')
@@ -36,7 +41,6 @@ class CreatePersistentBookmarkStorage extends BaseMigration
         $this->table('deposits')
             ->addColumn('deposit_type', 'string', ['limit' => 16])
             ->addColumn('account_id', 'integer', ['null' => true])
-            ->addColumn('crash_id', 'integer', ['null' => true])
             ->addColumn('plugin_deposit_id', 'integer', ['null' => true])
             ->addColumn('body_record_id', 'integer')
             ->addColumn('location_key', 'integer')
@@ -64,7 +68,6 @@ class CreatePersistentBookmarkStorage extends BaseMigration
                 ['unique' => true, 'name' => 'deposits_account_plugin_unique'],
             )
             ->addIndex(['body_record_id'], ['name' => 'deposits_body_lookup'])
-            ->addIndex(['crash_id'], ['name' => 'deposits_crash_lookup'])
             ->addForeignKey('account_id', 'accounts', 'id', ['delete' => 'CASCADE'])
             ->addForeignKey('body_record_id', 'bodies', 'id', ['delete' => 'RESTRICT'])
             ->create();

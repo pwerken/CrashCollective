@@ -107,7 +107,6 @@ final class RhinoSpotterUploadService
                 $source = $depositTable->newEntity($sourceValues + [
                     'deposit_type' => 'source',
                     'account_id' => $account->id,
-                    'crash_id' => null,
                     'plugin_deposit_id' => $deposit['id'] ?? null,
                     'received_at' => $receivedAt,
                     'payload_snapshot' => json_encode(

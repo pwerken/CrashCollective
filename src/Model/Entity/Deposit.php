@@ -9,7 +9,6 @@ use Cake\ORM\Entity;
  * @property int $id
  * @property string $deposit_type
  * @property int|null $account_id
- * @property int|null $crash_id
  * @property int|null $plugin_deposit_id
  * @property int $body_record_id
  * @property int $location
