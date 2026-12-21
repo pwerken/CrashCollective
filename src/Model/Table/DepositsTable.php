@@ -201,7 +201,6 @@ class DepositsTable extends Table
 
         $filters = [
             'Bodies.system_address' => $system_address,
-            'Bodies.system' => $system_name,
             'Bodies.body_id' => $body_id,
             'Deposits.location' => $location_key,
             'Deposits.material' => $commodity,
@@ -213,10 +212,22 @@ class DepositsTable extends Table
                 $query->where([$field => $value]);
             }
         }
+        if ($system_name !== null) {
+            $query->where(['Bodies.system LIKE' => '%' . $this->escapeLike($system_name) . '%']);
+        }
         if ($rigs !== null) {
             $query->where(['Deposits.rigs >=' => $rigs]);
         }
 
         return $query;
+    }
+
+    /**
+     * @param string $value Search text.
+     * @return string
+     */
+    private function escapeLike(string $value): string
+    {
+        return str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $value);
     }
 }

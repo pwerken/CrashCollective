@@ -117,6 +117,10 @@ button:disabled {
   font: inherit;
 }
 
+.filters option:disabled {
+  color: #64748b;
+}
+
 .filters button {
   margin-left: 0;
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 
 type Bookmark = {
   id: number;
@@ -32,6 +32,7 @@ const bookmarks = ref<Bookmark[]>([]);
 const loading = ref(true);
 const error = ref('');
 const systemOptions = ref<string[]>([]);
+const availableCommodities = ref<Set<string>>(new Set());
 const commodityOptions = [
   'Alexandrite',
   'Bastnasite',
@@ -79,6 +80,8 @@ const filters = ref({
   amount: '',
   rigs: '',
 });
+let filterTimer: ReturnType<typeof setTimeout> | undefined;
+let requestId = 0;
 
 const bookmarkGroups = computed(() => {
   const groups = new Map<string, {
@@ -110,6 +113,7 @@ const bookmarkGroups = computed(() => {
 });
 
 async function loadSynchronization(): Promise<void> {
+  const currentRequest = ++requestId;
   loading.value = true;
   error.value = '';
 
@@ -142,18 +146,39 @@ async function loadSynchronization(): Promise<void> {
       cursor = result.meta.next_cursor;
     } while (cursor !== null);
 
+    if (currentRequest !== requestId) {
+      return;
+    }
+
     bookmarks.value = loaded;
     if (Object.values(filters.value).every(value => value === '')) {
       systemOptions.value = [...new Set(loaded.map(bookmark => bookmark.system_name))]
         .sort((left, right) => left.localeCompare(right));
+      availableCommodities.value = new Set(
+        loaded
+          .map(bookmark => bookmark.material)
+          .filter((value): value is string => value !== null),
+      );
     }
   } catch (cause) {
+    if (currentRequest !== requestId) {
+      return;
+    }
     error.value = cause instanceof Error
       ? cause.message
       : 'The synchronization list could not be loaded.';
   } finally {
-    loading.value = false;
+    if (currentRequest === requestId) {
+      loading.value = false;
+    }
   }
+}
+
+function scheduleSynchronization(): void {
+  clearTimeout(filterTimer);
+  filterTimer = setTimeout(() => {
+    void loadSynchronization();
+  }, 250);
 }
 
 function formatDate(value: string): string {
@@ -164,6 +189,8 @@ function formatDate(value: string): string {
 }
 
 onMounted(loadSynchronization);
+watch(filters, scheduleSynchronization, { deep: true });
+onUnmounted(() => clearTimeout(filterTimer));
 </script>
 
 <template>
@@ -183,7 +210,7 @@ onMounted(loadSynchronization);
         </button>
       </div>
 
-      <form class="filters" @submit.prevent="loadSynchronization">
+      <form class="filters" @submit.prevent>
         <label>
           System
           <input
@@ -200,7 +227,12 @@ onMounted(loadSynchronization);
           Commodity
           <select v-model="filters.commodity">
             <option value=""></option>
-            <option v-for="commodity in commodityOptions" :key="commodity" :value="commodity">
+            <option
+              v-for="commodity in commodityOptions"
+              :key="commodity"
+              :value="commodity"
+              :disabled="!availableCommodities.has(commodity)"
+            >
               {{ commodity }}
             </option>
           </select>
@@ -233,7 +265,6 @@ onMounted(loadSynchronization);
             </option>
           </select>
         </label>
-        <button type="submit" :disabled="loading">Search</button>
       </form>
 
       <p v-if="error" class="error" role="alert">{{ error }}</p>

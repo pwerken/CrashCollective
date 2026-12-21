@@ -203,6 +203,16 @@ class BookmarksControllerTest extends TestCase
         $this->assertSame(5, $body['data'][0]['rigs']);
     }
 
+    public function testSystemFilterMatchesTextAsItIsTyped(): void
+    {
+        $this->get('/api/v1/bookmarks?' . http_build_query([
+            'system_name' => 'Browser',
+        ]));
+
+        $this->assertResponseOk();
+        $this->assertCount(25, $this->responseBody()['data']);
+    }
+
     public function testCollectionDoesNotReturnAnotherAccountsMatchingBookmark(): void
     {
         $this->get('/api/v1/bookmarks?' . http_build_query([
