@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Model\Table;
 
 use App\Model\Entity\PluginFeedEvent;
+use App\Model\Exception\InvalidFeedCursorException;
 use Cake\ORM\Table;
 use Cake\ORM\TableRegistry;
 use LogicException;
@@ -179,6 +180,12 @@ class PluginFeedEventsTable extends Table
         int $after,
         bool $includeDeleted = false,
     ): array {
+        if ($after > $this->currentRevision($accountId)) {
+            throw new InvalidFeedCursorException(
+                'The after field shall not exceed the current revision.',
+            );
+        }
+
         $events = $this->find()
             ->select(['revision', 'change_type', 'payload_snapshot'])
             ->where([

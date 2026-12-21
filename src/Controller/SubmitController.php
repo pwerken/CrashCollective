@@ -5,7 +5,6 @@ namespace App\Controller;
 
 use App\Model\Exception\InvalidFeedCursorException;
 use App\Model\Exception\InvalidUploadException;
-use App\Model\Service\PluginDownloadFeed;
 use App\Model\Service\RhinoSpotterUploadService;
 use Cake\Core\Configure;
 use Cake\Http\Response;
@@ -58,8 +57,8 @@ class SubmitController extends AppController
             }
 
             try {
-                $body = (new PluginDownloadFeed())->pageAfter(
-                    $account,
+                $page = $this->fetchTable('PluginFeedEvents')->pageAfter(
+                    (int)$account->id,
                     $after,
                     $this->supportsDeleted(),
                 );
@@ -67,7 +66,11 @@ class SubmitController extends AppController
                 return $this->invalidCursorResponse($exception->getMessage());
             }
 
-            return $this->jsonResponse(200, $body);
+            return $this->jsonResponse(200, [
+                'rev' => $page['revision'],
+                'deposits' => $page['deposits'],
+                'more' => $page['more'],
+            ]);
         }
 
         try {
