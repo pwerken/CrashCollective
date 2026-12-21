@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace App\Model\Table;
 
-use App\Model\Entity\Deposit;
 use App\Model\Entity\PluginFeedEvent;
 use Cake\ORM\Table;
 use Cake\ORM\TableRegistry;
@@ -47,17 +46,20 @@ class PluginFeedEventsTable extends Table
     }
 
     /**
-     * Store the latest state of a source deposit in its account feed.
+     * Store the latest payload for one server deposit in its account feed.
      *
      * @param int $accountId Account ID.
-     * @param \App\Model\Entity\Deposit $deposit Stored source deposit.
+     * @param int $serverId Stable server deposit ID.
+     * @param array<string, mixed> $payload Persisted event payload.
      * @return \App\Model\Entity\PluginFeedEvent
      */
-    public function upsert(int $accountId, Deposit $deposit): PluginFeedEvent
-    {
+    public function upsert(
+        int $accountId,
+        int $serverId,
+        array $payload,
+    ): PluginFeedEvent {
         $saved = $this->getConnection()->transactional(
-            function () use ($accountId, $deposit): PluginFeedEvent {
-                $payload = $this->downloadPayload($deposit);
+            function () use ($accountId, $serverId, $payload): PluginFeedEvent {
                 $values = [
                     'revision' => $this->nextRevision($accountId),
                     'change_type' => 'upsert',
@@ -68,7 +70,7 @@ class PluginFeedEventsTable extends Table
                 ];
                 $event = $this->findOrCreate([
                     'account_id' => $accountId,
-                    'server_id' => $deposit->id,
+                    'server_id' => $serverId,
                 ], $values);
                 $this->patchEntity($event, $values);
 
@@ -174,28 +176,5 @@ class PluginFeedEventsTable extends Table
             )),
             'more' => $more,
         ];
-    }
-
-    /**
-     * Build the RhinoSpotter download shape from a stored source row.
-     *
-     * @param \App\Model\Entity\Deposit $deposit Stored source deposit.
-     * @return array<string, mixed>
-     */
-    public function downloadPayload(Deposit $deposit): array
-    {
-        $payload = json_decode(
-            (string)$deposit->payload_snapshot,
-            true,
-            flags: JSON_THROW_ON_ERROR,
-        );
-        if (!is_array($payload)) {
-            throw new LogicException('A source deposit payload is not an object.');
-        }
-
-        $payload['id'] = (int)$deposit->id;
-        $payload['spotted_by'] = $deposit->commander;
-
-        return $payload;
     }
 }

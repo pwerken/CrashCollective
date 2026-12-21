@@ -10,10 +10,10 @@ use Cake\ORM\TableRegistry;
 use LogicException;
 
 /**
- * Builds one account's paged RhinoSpotter download feed.
+ * Coordinates one account's paged RhinoSpotter download feed.
  *
- * The feed owns cursor rules, accessible source and crash rows, page limits,
- * and feature-aware tombstone handling. ORM tables persist its events.
+ * The service owns cursor rules and response translation. The ORM table
+ * queries its persisted events.
  */
 final class PluginDownloadFeed
 {

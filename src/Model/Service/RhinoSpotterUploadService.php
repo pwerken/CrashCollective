@@ -40,7 +40,7 @@ final class RhinoSpotterUploadService
         return [
             'rev' => $feedEvents->currentRevision((int)$account->id),
             'deposits' => array_values(array_map(
-                $feedEvents->downloadPayload(...),
+                $this->downloadPayload(...),
                 $storedSources,
             )),
             'more' => false,
@@ -175,7 +175,11 @@ final class RhinoSpotterUploadService
                         throw new LogicException('DepositsTable saved an unexpected entity.');
                     }
                     if ($changed) {
-                        $feedEvents->upsert((int)$saved->account_id, $saved);
+                        $feedEvents->upsert(
+                            (int)$saved->account_id,
+                            (int)$saved->id,
+                            $this->downloadPayload($saved),
+                        );
                     }
                     $storedSources[(int)$saved->id] = $saved;
                     unset($changed);
@@ -184,6 +188,29 @@ final class RhinoSpotterUploadService
         );
 
         return array_values($storedSources);
+    }
+
+    /**
+     * Build the RhinoSpotter download shape from a stored source row.
+     *
+     * @param \App\Model\Entity\Deposit $deposit Stored source deposit.
+     * @return array<string, mixed>
+     */
+    private function downloadPayload(Deposit $deposit): array
+    {
+        $payload = json_decode(
+            (string)$deposit->payload_snapshot,
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+        if (!is_array($payload)) {
+            throw new LogicException('A source deposit payload is not an object.');
+        }
+
+        $payload['id'] = (int)$deposit->id;
+        $payload['spotted_by'] = $deposit->commander;
+
+        return $payload;
     }
 
     /**
