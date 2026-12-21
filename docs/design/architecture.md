@@ -30,6 +30,43 @@ The application owns account and identity data, crash membership and permissions
 
 The plugin API and website should use the same authorization and domain rules. In particular, plugin authentication identifies the commander independently of display attribution, and crash membership determines which shared bookmarks are available to a player.
 
+## Code organization
+
+Use CakePHP conventions first. Do not add application classes for behavior that CakePHP provides through controllers, ORM tables and entities, middleware, validation, request and response handling, or migrations.
+
+Use these class roles:
+
+- Controllers own HTTP translation for one route boundary. They read request data, call one application use case, and translate its result to a response. They do not own synchronization, membership, sharing, or key lifecycle rules.
+- Table classes own persistence queries, ORM associations, validation, and model events. They do not decide access policy or coordinate product workflows.
+- Entity classes represent persisted data. They contain no workflow orchestration and no external integration access.
+- Use-case classes coordinate one product workflow. They own transaction boundaries and call tables, policies, and integrations. Name them for the workflow, for example `CrashJoinService` or `PluginKeyManager`.
+- Policy classes decide repeatable domain rules. They do not read requests, use the ORM directly, or return HTTP responses.
+- Integration classes isolate external protocols and services. Keep RhinoSpotter and Frontier wire details inside their integration boundaries.
+- Startup classes prepare or verify process requirements. They do not contain domain workflows.
+
+Keep code that shares a transaction in one use-case operation. Do not split one lifecycle decision across controllers or model events.
+
+The milestones create responsibilities in these namespaces:
+
+| Namespace | Responsibility | First planned milestones |
+| --- | --- | --- |
+| `App\Synchronization` | RhinoSpotter upload, download, matching, ordering, feed events, retention, and sharing updates | 1-3 and 5 |
+| `App\Browsing` | Authorized bookmark search and explicit source removal | 4 |
+| `App\Crash` | Membership, ownership, joining, sharing, access changes, and attribution | 5 |
+| `App\Account` | Browser sessions, Frontier identity, and plugin-key lifecycle | 6 |
+| `App\Api` | Browser API contract, pagination, and problem translation | 4 and 6 |
+| `App\Startup` | Container and migration startup coordination | 1 and 7 |
+
+Domain model classes under `App\Model` follow the table names and relationships in [data-model.md](data-model.md).
+
+### Placeholder classes
+
+A placeholder class reserves a role before its milestone starts. Its class documentation shall state what the class owns and what stays outside its boundary. A placeholder shall not contain methods, constructor dependencies, framework wiring, or behavior until its milestone starts.
+
+Do not use a placeholder class from production code until its behavior, tests, and required dependencies are part of the current milestone. Remove or merge a placeholder when design work shows that the framework or an existing class already owns its role.
+
+Deployment files, migrations, API contract files, Vue components, and test fixtures are not represented by PHP placeholder classes. Keep those concerns in their project-native locations.
+
 ## Deployment boundary
 
 The container must not be the only home for persistent data. The host bind mount holds the SQLite database and other durable data. Database credentials, external-service secrets, and the key-encryption secret are supplied through environment variables rather than committed to the repository.
