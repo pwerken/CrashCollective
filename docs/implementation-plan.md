@@ -11,7 +11,7 @@ The container deployment in milestone 7 is the first public release. Milestones 
 ## Implementation progress
 
 - Current milestone: 3. Download protocol completion.
-- Next target: 3.1 Paged feed.
+- Next target: 3.2 Multiple installations.
 - [x] Keep the initial development account and key outside source control.
 - [ ] Publish the browser API contract as an OpenAPI document before implementing real account behavior in milestone 6. Define request and response schemas, validation errors, authentication, and status codes from the [REST API design](design/rest-api-design.md).
 
@@ -49,7 +49,7 @@ This milestone delivers a demoable upload and download loop for one development 
 
 ## 3. Download protocol completion
 
-1. [ ] **Paged feed:** Add cursor `0`, pagination, `more`, and reload support for the per-commander feed.
+1. [x] **Paged feed:** Add cursor `0`, pagination, `more`, and reload support for the per-commander feed.
    **Check:** Protocol tests cover empty probes and page boundaries without skipped changes.
 2. [ ] **Multiple installations:** Keep independent cursors and stable row IDs across uploads and updates.
    **Check:** Two installations with independent cursors receive the same required state.

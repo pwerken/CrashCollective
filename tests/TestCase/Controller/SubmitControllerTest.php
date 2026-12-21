@@ -564,6 +564,74 @@ class SubmitControllerTest extends TestCase
         $this->assertSame($firstPage['deposits'], $retriedPage['deposits']);
     }
 
+    public function testEmptyProbeDefaultsToInitialCursor(): void
+    {
+        $this->requestAsJson();
+        $this->post('/submit', (string)json_encode([
+            'access_key' => self::PLUGIN_KEY,
+            'deposits' => [],
+        ], JSON_THROW_ON_ERROR));
+
+        $this->assertResponseOk();
+        $this->assertJsonStringEqualsJsonString(
+            '{"rev":0,"deposits":[],"more":false}',
+            (string)$this->_response->getBody(),
+        );
+    }
+
+    public function testProbeKeepsMoreFalseAtExactPageBoundary(): void
+    {
+        $deposits = $this->numberedFixtureDeposits(50);
+        $this->upload($deposits);
+        $this->assertResponseOk();
+
+        $page = $this->probe(0);
+
+        $this->assertSame(50, $page['rev']);
+        $this->assertCount(50, $page['deposits']);
+        $this->assertFalse($page['more']);
+    }
+
+    public function testReloadReturnsCurrentStateAcrossPageBoundaries(): void
+    {
+        $deposits = $this->numberedFixtureDeposits(51);
+        $this->upload(array_slice($deposits, 0, 50));
+        $this->assertResponseOk();
+        $this->upload([end($deposits)]);
+        $this->assertResponseOk();
+
+        $updated = $deposits[0];
+        $updated['amount'] = 'Very high';
+        $updated['updated_at'] = '2026-12-21T12:00:00+00:00';
+        $this->upload([$updated]);
+        $this->assertResponseOk();
+        $updateResponse = json_decode(
+            (string)$this->_response->getBody(),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+        $updatedServerId = $updateResponse['deposits'][0]['id'];
+
+        $firstPage = $this->probe(0);
+        $secondPage = $this->probe($firstPage['rev']);
+
+        $this->assertCount(50, $firstPage['deposits']);
+        $this->assertTrue($firstPage['more']);
+        $this->assertCount(1, $secondPage['deposits']);
+        $this->assertFalse($secondPage['more']);
+        $this->assertSame(52, $secondPage['rev']);
+
+        $reloaded = array_merge($firstPage['deposits'], $secondPage['deposits']);
+        $this->assertCount(51, $reloaded);
+        $this->assertCount(51, array_unique(array_column($reloaded, 'id')));
+        $updatedRow = array_values(array_filter(
+            $reloaded,
+            static fn(array $row): bool => $row['id'] === $updatedServerId,
+        ));
+        $this->assertCount(1, $updatedRow);
+        $this->assertSame('Very high', $updatedRow[0]['amount']);
+    }
+
     public function testInvalidAccessKeyCannotUpload(): void
     {
         $this->post('/submit', [
@@ -1143,6 +1211,25 @@ class SubmitControllerTest extends TestCase
         $this->assertNotFalse($fixture);
 
         return json_decode($fixture, true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * Build unique compatibility deposits for paging tests.
+     *
+     * @param int $count Number of deposits.
+     * @return list<array<string, mixed>>
+     */
+    private function numberedFixtureDeposits(int $count): array
+    {
+        $template = $this->fixtureDeposit();
+        $deposits = [];
+        for ($id = 1; $id <= $count; $id++) {
+            $deposit = $template;
+            $deposit['id'] = $id;
+            $deposits[] = $deposit;
+        }
+
+        return $deposits;
     }
 
     /**
