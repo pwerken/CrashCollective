@@ -56,7 +56,7 @@ This milestone delivers a demoable upload and download loop for one development 
 2. [ ] **Multiple installations:** Keep independent cursors and stable row IDs across uploads and updates.
    **Check:** Two installations with independent cursors receive the same required state.
 3. [ ] **Delete feed state:** Emit tombstones when a source row becomes unavailable.
-   **Check:** A removed source row produces a deletion event.
+   **Check:** A removed source row produces a deletion event. Clients that request the `deleted` feature receive it. Older clients skip it and advance their cursor past it.
 4. [ ] **Feed retention:** Retain compact tombstones indefinitely and compact superseded active change events.
    **Check:** A delayed cursor receives required tombstones after compaction.
 
