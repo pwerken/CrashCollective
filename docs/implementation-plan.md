@@ -13,7 +13,7 @@ The container deployment in milestone 7 is the first public release. Milestones 
 - Current milestone: 4. Private bookmark browsing.
 - Next target: 4.3 Source removal.
 - [x] Keep the initial development account and key outside source control.
-- [ ] Publish the browser API contract as an OpenAPI document before implementing real account behavior in milestone 6. Define request and response schemas, validation errors, authentication, and status codes from the [REST API design](design/rest-api-design.md).
+- [x] Publish the browser API contract as an OpenAPI document before implementing real account behavior in milestone 6. Define request and response schemas, validation errors, authentication, and status codes from the [REST API design](design/rest-api-design.md).
 
 Mark a target complete only after its check passes. Mark a milestone complete only after its exit check passes. Update the current milestone and next target as work progresses.
 

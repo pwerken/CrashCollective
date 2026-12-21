@@ -24,6 +24,14 @@ return function (RouteBuilder $routes): void {
         });
     });
 
+    $routes->get('/api/openapi.json', [
+        'controller' => 'ApiDocs',
+        'action' => 'schema',
+    ]);
+    $routes->get('/api/docs', [
+        'controller' => 'ApiDocs',
+        'action' => 'index',
+    ]);
     $routes->post('/submit', ['controller' => 'Submit', 'action' => 'submit']);
     $routes->get('/', ['controller' => 'Spa', 'action' => 'index']);
 };

@@ -32,6 +32,33 @@ class ApplicationShellTest extends TestCase
         );
     }
 
+    public function testOpenApiDocumentIsServed(): void
+    {
+        $this->get('/api/openapi.json');
+
+        $this->assertResponseOk();
+        $this->assertContentType('application/json');
+        $schema = json_decode(
+            (string)$this->_response->getBody(),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+        $this->assertSame('3.1.0', $schema['openapi']);
+        $this->assertArrayHasKey('/bookmarks', $schema['paths']);
+        $this->assertArrayHasKey('/bookmarks/{depositId}', $schema['paths']);
+    }
+
+    public function testSwaggerUiUsesTheLocalOpenApiDocument(): void
+    {
+        $this->get('/api/docs');
+
+        $this->assertResponseOk();
+        $this->assertContentType('text/html');
+        $this->assertResponseContains('/api/openapi.json');
+        $this->assertResponseContains('/assets/swagger-ui.css');
+        $this->assertResponseContains('/assets/swagger-ui-bundle.js');
+    }
+
     public function testSynchronizationListReportsMissingDevelopmentAccount(): void
     {
         $configured = Configure::read('CrashCollective.developmentAccountEmail');

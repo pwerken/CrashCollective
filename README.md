@@ -48,6 +48,9 @@ Open `http://localhost:8765`. The browser API smoke endpoint is
 `http://localhost:8765/api/v1/smoke`. RhinoSpotter uploads use
 `http://localhost:8765/submit`.
 
+Open the local Swagger UI at `http://localhost:8765/api/docs`. The OpenAPI
+document is available at `http://localhost:8765/api/openapi.json`.
+
 ## Test
 
 ```bash
