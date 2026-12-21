@@ -90,6 +90,36 @@ button:disabled {
   opacity: 0.65;
 }
 
+.filters {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) auto;
+  gap: 1rem;
+  align-items: end;
+  margin: 0 0 2rem;
+}
+
+.filters label {
+  display: grid;
+  gap: 0.4rem;
+  color: #cbd5e1;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.filters input {
+  min-width: 0;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid rgb(148 163 184 / 36%);
+  border-radius: 0.5rem;
+  color: #f1f5f9;
+  background: rgb(15 23 42 / 90%);
+  font: inherit;
+}
+
+.filters button {
+  margin-left: 0;
+}
+
 .error {
   color: #fca5a5;
 }
@@ -100,6 +130,17 @@ button:disabled {
 
 .table-wrap {
   overflow-x: auto;
+}
+
+.bookmark-groups {
+  display: grid;
+  gap: 2rem;
+}
+
+.bookmark-group h2 {
+  margin: 0 0 0.5rem;
+  color: #e2e8f0;
+  font-size: 1rem;
 }
 
 table {
@@ -120,4 +161,16 @@ th {
   font-size: 0.8rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+}
+
+@media (max-width: 70rem) {
+  .filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 38rem) {
+  .filters {
+    grid-template-columns: 1fr;
+  }
 }

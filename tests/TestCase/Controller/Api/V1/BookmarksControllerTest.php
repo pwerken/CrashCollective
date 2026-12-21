@@ -47,6 +47,36 @@ class BookmarksControllerTest extends TestCase
         }
         $this->createDeposit($otherAccountId, $bodyId, 1);
         $this->createDeposit($accountId, $bodyId, 999, removed: true);
+        $connection->update('deposits', [
+            'material' => 'Monazite',
+            'rigs' => 5,
+            'location' => 5,
+        ], [
+            'account_id' => $accountId,
+            'plugin_deposit_id' => 5,
+        ]);
+        $connection->update('deposits', [
+            'material' => 'Monazite',
+            'rigs' => 3,
+        ], [
+            'account_id' => $accountId,
+            'plugin_deposit_id' => 6,
+        ]);
+        $connection->update('deposits', [
+            'material' => 'Bromellite',
+            'rigs' => 5,
+        ], [
+            'account_id' => $accountId,
+            'plugin_deposit_id' => 7,
+        ]);
+        $connection->update('deposits', [
+            'material' => 'Monazite',
+            'rigs' => 5,
+            'location' => 5,
+        ], [
+            'account_id' => $otherAccountId,
+            'plugin_deposit_id' => 1,
+        ]);
     }
 
     protected function tearDown(): void
@@ -114,11 +144,9 @@ class BookmarksControllerTest extends TestCase
             $this->assertValidationProblem('limit');
         }
 
-        $this->get('/api/v1/bookmarks?' . http_build_query([
-            'scope' => 'personal',
-        ]));
+        $this->get('/api/v1/bookmarks?' . http_build_query(['unexpected' => 'x']));
 
-        $this->assertValidationProblem('scope');
+        $this->assertValidationProblem('unexpected');
     }
 
     public function testCollectionRejectsMalformedCursor(): void
@@ -138,6 +166,84 @@ class BookmarksControllerTest extends TestCase
         $body = $this->responseBody();
         $this->assertCount(1, $body['data']);
         $this->assertIsString($body['meta']['next_cursor']);
+    }
+
+    public function testCollectionCombinesEverySelectedFilterWithAnd(): void
+    {
+        $this->get('/api/v1/bookmarks?' . http_build_query([
+            'scope' => 'personal',
+            'system_address' => '123456',
+            'system_name' => 'Browser System',
+            'body_id' => '7',
+            'location_key' => '5',
+            'commodity' => 'Monazite',
+            'rigs' => '5',
+        ]));
+
+        $this->assertResponseOk();
+        $body = $this->responseBody();
+        $this->assertCount(1, $body['data']);
+        $this->assertSame(5, $body['data'][0]['location_key']);
+        $this->assertSame('Monazite', $body['data'][0]['material']);
+        $this->assertSame(5, $body['data'][0]['rigs']);
+    }
+
+    public function testCollectionDoesNotReturnAnotherAccountsMatchingBookmark(): void
+    {
+        $this->get('/api/v1/bookmarks?' . http_build_query([
+            'system_address' => '123456',
+            'location_key' => '5',
+            'commodity' => 'Monazite',
+            'rigs' => '5',
+        ]));
+
+        $this->assertResponseOk();
+        $body = $this->responseBody();
+        $this->assertCount(1, $body['data']);
+        $this->assertSame(
+            $this->accountId(self::ACCOUNT_EMAIL),
+            (int)ConnectionManager::get('test')->selectQuery()
+                ->select(['account_id'])
+                ->from('deposits')
+                ->where(['id' => $body['data'][0]['id']])
+                ->execute()
+                ->fetch('assoc')['account_id'],
+        );
+    }
+
+    public function testCollectionValidatesFilterValues(): void
+    {
+        $invalidFilters = [
+            'scope' => 'owner',
+            'crash_id' => '0',
+            'system_address' => '-1',
+            'system_name' => '',
+            'body_id' => '1.5',
+            'location_key' => '-1',
+            'commodity' => '',
+            'rigs' => 'many',
+        ];
+
+        foreach ($invalidFilters as $field => $value) {
+            $this->get('/api/v1/bookmarks?' . http_build_query([$field => $value]));
+
+            $this->assertValidationProblem($field);
+        }
+    }
+
+    public function testCollectionScopesCrashBookmarksToNoCurrentRecords(): void
+    {
+        $this->get('/api/v1/bookmarks?' . http_build_query(['scope' => 'crash']));
+
+        $this->assertResponseOk();
+        $body = $this->responseBody();
+        $this->assertSame([], $body['data']);
+        $this->assertNull($body['meta']['next_cursor']);
+
+        $this->get('/api/v1/bookmarks?' . http_build_query(['crash_id' => '1']));
+
+        $this->assertResponseOk();
+        $this->assertSame([], $this->responseBody()['data']);
     }
 
     public function testViewReturnsOnlyAnOwnedBookmark(): void

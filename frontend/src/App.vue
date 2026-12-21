@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 
 type Bookmark = {
   id: number;
   deposit_type: string;
+  system_address: number | null;
   system_name: string;
+  body_id: number | null;
   body_name: string;
   location_key: number;
   material: string | null;
@@ -26,6 +28,42 @@ type ProblemResponse = {
 const bookmarks = ref<Bookmark[]>([]);
 const loading = ref(true);
 const error = ref('');
+const filters = ref({
+  system_name: '',
+  body_id: '',
+  location_key: '',
+  commodity: '',
+  rigs: '',
+});
+
+const bookmarkGroups = computed(() => {
+  const groups = new Map<string, {
+    key: string;
+    system: string;
+    body: string;
+    location: number;
+    bookmarks: Bookmark[];
+  }>();
+
+  for (const bookmark of bookmarks.value) {
+    const key = [
+      bookmark.system_address ?? bookmark.system_name,
+      bookmark.body_id ?? bookmark.body_name,
+      bookmark.location_key,
+    ].join(':');
+    const group = groups.get(key) ?? {
+      key,
+      system: bookmark.system_name,
+      body: bookmark.body_name,
+      location: bookmark.location_key,
+      bookmarks: [],
+    };
+    group.bookmarks.push(bookmark);
+    groups.set(key, group);
+  }
+
+  return [...groups.values()];
+});
 
 async function loadSynchronization(): Promise<void> {
   loading.value = true;
@@ -35,9 +73,16 @@ async function loadSynchronization(): Promise<void> {
     const loaded: Bookmark[] = [];
     let cursor: string | null = null;
     do {
-      const suffix = cursor === null
-        ? ''
-        : `?cursor=${encodeURIComponent(cursor)}`;
+      const query = new URLSearchParams();
+      for (const [field, value] of Object.entries(filters.value)) {
+        if (value !== '') {
+          query.set(field, value);
+        }
+      }
+      if (cursor !== null) {
+        query.set('cursor', cursor);
+      }
+      const suffix = query.size === 0 ? '' : `?${query.toString()}`;
       const response = await fetch(`/api/v1/bookmarks${suffix}`, {
         headers: { Accept: 'application/json' },
       });
@@ -90,34 +135,60 @@ onMounted(loadSynchronization);
         </button>
       </div>
 
+      <form class="filters" @submit.prevent="loadSynchronization">
+        <label>
+          System
+          <input v-model.trim="filters.system_name" type="text" maxlength="255">
+        </label>
+        <label>
+          Body ID
+          <input v-model="filters.body_id" type="number" min="1" inputmode="numeric">
+        </label>
+        <label>
+          Location
+          <input v-model="filters.location_key" type="number" min="0" inputmode="numeric">
+        </label>
+        <label>
+          Commodity
+          <input v-model.trim="filters.commodity" type="text" maxlength="255">
+        </label>
+        <label>
+          Rigs
+          <input v-model="filters.rigs" type="number" min="0" inputmode="numeric">
+        </label>
+        <button type="submit" :disabled="loading">Search</button>
+      </form>
+
       <p v-if="error" class="error" role="alert">{{ error }}</p>
       <p v-else-if="loading" class="muted">Loading synchronized bookmarks...</p>
       <p v-else-if="bookmarks.length === 0" class="muted">
-        Upload a bookmark from RhinoSpotter to see it here.
+        No synchronized bookmarks match the selected filters.
       </p>
-      <div v-else class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>System</th>
-              <th>Body</th>
-              <th>Location</th>
-              <th>Material</th>
-              <th>Commander</th>
-              <th>Received</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="bookmark in bookmarks" :key="bookmark.id">
-              <td>{{ bookmark.system_name }}</td>
-              <td>{{ bookmark.body_name }}</td>
-              <td>{{ bookmark.location_key || 'Unassigned' }}</td>
-              <td>{{ bookmark.material || 'Unknown' }}</td>
-              <td>{{ bookmark.commander }}</td>
-              <td>{{ formatDate(bookmark.received_at) }}</td>
-            </tr>
-          </tbody>
-        </table>
+      <div v-else class="bookmark-groups">
+        <section v-for="group in bookmarkGroups" :key="group.key" class="bookmark-group">
+          <h2>
+            {{ group.system }} / {{ group.body }} /
+            {{ group.location ? `Location ${group.location}` : 'Unassigned' }}
+          </h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Material</th>
+                  <th>Commander</th>
+                  <th>Received</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="bookmark in group.bookmarks" :key="bookmark.id">
+                  <td>{{ bookmark.material || 'Unknown' }}</td>
+                  <td>{{ bookmark.commander }}</td>
+                  <td>{{ formatDate(bookmark.received_at) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
       </div>
     </section>
   </main>

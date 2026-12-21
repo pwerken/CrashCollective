@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Model\Table;
 
 use App\Model\Entity\Deposit;
+use Cake\ORM\Query\SelectQuery;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
@@ -153,5 +154,61 @@ class DepositsTable extends Table
             ->orderBy(['Deposits.id' => 'ASC'])
             ->all()
             ->toList();
+    }
+
+    /**
+     * Find active bookmarks visible to one account with AND-combined filters.
+     *
+     * @param \Cake\ORM\Query\SelectQuery $query Query to modify.
+     * @param int $account_id Authenticated account ID.
+     * @param string $scope Requested browser scope.
+     * @param int|null $crash_id Crash ID filter.
+     * @param int|null $system_address System address filter.
+     * @param string|null $system_name System name filter.
+     * @param int|null $body_id Body ID filter.
+     * @param int|null $location_key Location key filter.
+     * @param string|null $commodity Commodity filter.
+     * @param int|null $rigs Rig count filter.
+     * @return \Cake\ORM\Query\SelectQuery
+     */
+    public function findBrowser(
+        SelectQuery $query,
+        int $account_id,
+        string $scope = 'all',
+        ?int $crash_id = null,
+        ?int $system_address = null,
+        ?string $system_name = null,
+        ?int $body_id = null,
+        ?int $location_key = null,
+        ?string $commodity = null,
+        ?int $rigs = null,
+    ): SelectQuery {
+        $query
+            ->contain(['Bodies'])
+            ->where([
+                'Deposits.account_id' => $account_id,
+                'Deposits.deposit_type' => 'source',
+                'Deposits.removed_at IS' => null,
+            ]);
+
+        if ($scope === 'crash' || $crash_id !== null) {
+            return $query->where(['1 = 0']);
+        }
+
+        $filters = [
+            'Bodies.system_address' => $system_address,
+            'Bodies.system' => $system_name,
+            'Bodies.body_id' => $body_id,
+            'Deposits.location' => $location_key,
+            'Deposits.material' => $commodity,
+            'Deposits.rigs' => $rigs,
+        ];
+        foreach ($filters as $field => $value) {
+            if ($value !== null) {
+                $query->where([$field => $value]);
+            }
+        }
+
+        return $query;
     }
 }

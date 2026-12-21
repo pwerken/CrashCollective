@@ -26,24 +26,35 @@ final class BookmarkBrowser
      * @param \App\Model\Entity\Account $account Authorized account.
      * @param string|null $cursor Opaque cursor from the previous page.
      * @param int $limit Maximum number of records.
+     * @param array{
+     *     scope?: string,
+     *     crash_id?: int,
+     *     system_address?: int,
+     *     system_name?: string,
+     *     body_id?: int,
+     *     location_key?: int,
+     *     commodity?: string,
+     *     rigs?: int
+     * } $filters Browser filters.
      * @return array{
      *     data: list<array<string, bool|float|int|string|null>>,
      *     next_cursor: string|null
      * }
      * @throws \App\Model\Exception\InvalidBookmarkCursorException
      */
-    public function page(Account $account, ?string $cursor, int $limit): array
-    {
+    public function page(
+        Account $account,
+        ?string $cursor,
+        int $limit,
+        array $filters = [],
+    ): array {
         $afterId = $cursor === null ? 0 : $this->decodeCursor($cursor);
 
         /** @var \App\Model\Table\DepositsTable $deposits */
         $deposits = TableRegistry::getTableLocator()->get('Deposits');
-        $page = $deposits->find()
-            ->contain(['Bodies'])
+        $finderOptions = $filters + ['account_id' => (int)$account->id];
+        $page = $deposits->find('browser', ...$finderOptions)
             ->where([
-                'Deposits.account_id' => $account->id,
-                'Deposits.deposit_type' => 'source',
-                'Deposits.removed_at IS' => null,
                 'Deposits.id >' => $afterId,
             ])
             ->orderBy(['Deposits.id' => 'ASC'])
@@ -77,13 +88,9 @@ final class BookmarkBrowser
     {
         /** @var \App\Model\Table\DepositsTable $deposits */
         $deposits = TableRegistry::getTableLocator()->get('Deposits');
-        $deposit = $deposits->find()
-            ->contain(['Bodies'])
+        $deposit = $deposits->find('browser', account_id: (int)$account->id)
             ->where([
                 'Deposits.id' => $depositId,
-                'Deposits.account_id' => $account->id,
-                'Deposits.deposit_type' => 'source',
-                'Deposits.removed_at IS' => null,
             ])
             ->first();
 

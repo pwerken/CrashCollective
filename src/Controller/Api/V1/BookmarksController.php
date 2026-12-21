@@ -46,6 +46,7 @@ class BookmarksController extends AppController
                 $account,
                 $cursor === null ? null : (string)$cursor,
                 $limit,
+                $this->filters(),
             );
         } catch (InvalidBookmarkCursorException $exception) {
             return $this->validationProblem([[
@@ -106,8 +107,20 @@ class BookmarksController extends AppController
     private function paginationErrors(): array
     {
         $errors = [];
+        $supported = [
+            'limit',
+            'cursor',
+            'scope',
+            'crash_id',
+            'system_address',
+            'system_name',
+            'body_id',
+            'location_key',
+            'commodity',
+            'rigs',
+        ];
         foreach (array_keys($this->request->getQueryParams()) as $field) {
-            if (!in_array($field, ['limit', 'cursor'], true)) {
+            if (!in_array($field, $supported, true)) {
                 $errors[] = [
                     'field' => $field,
                     'code' => 'unknown',
@@ -141,7 +154,95 @@ class BookmarksController extends AppController
             ];
         }
 
+        $scope = $this->request->getQuery('scope');
+        if (
+            $scope !== null
+            && (!is_string($scope) || !in_array($scope, ['all', 'personal', 'crash'], true))
+        ) {
+            $errors[] = [
+                'field' => 'scope',
+                'code' => 'invalid',
+                'message' => 'The scope shall be all, personal, or crash.',
+            ];
+        }
+
+        foreach (['crash_id', 'body_id'] as $field) {
+            $this->validateIntegerQuery($errors, $field, 1);
+        }
+        $this->validateIntegerQuery($errors, 'system_address', 1);
+        $this->validateIntegerQuery($errors, 'location_key', 0);
+        $this->validateIntegerQuery($errors, 'rigs', 0);
+
+        foreach (['system_name', 'commodity'] as $field) {
+            $value = $this->request->getQuery($field);
+            if (
+                $value !== null
+                && (!is_string($value) || $value === '' || mb_strlen($value) > 255)
+            ) {
+                $errors[] = [
+                    'field' => $field,
+                    'code' => 'invalid',
+                    'message' => "The {$field} field shall contain 1 to 255 characters.",
+                ];
+            }
+        }
+
         return $errors;
+    }
+
+    /**
+     * @param list<array{field: string, code: string, message: string}> $errors Validation errors.
+     * @param string $field Query field.
+     * @param int $minimum Minimum value.
+     * @return void
+     */
+    private function validateIntegerQuery(array &$errors, string $field, int $minimum): void
+    {
+        $value = $this->request->getQuery($field);
+        if (
+            $value !== null
+            && (
+                !is_string($value)
+                || preg_match('/\A[0-9]+\z/', $value) !== 1
+                || (int)$value < $minimum
+            )
+        ) {
+            $errors[] = [
+                'field' => $field,
+                'code' => 'invalid',
+                'message' => "The {$field} field shall be an integer of at least {$minimum}.",
+            ];
+        }
+    }
+
+    /**
+     * @return array<string, int|string>
+     */
+    private function filters(): array
+    {
+        $filters = [];
+        foreach (
+            [
+            'crash_id',
+            'system_address',
+            'body_id',
+            'location_key',
+            'rigs',
+            ] as $field
+        ) {
+            $value = $this->request->getQuery($field);
+            if (is_string($value)) {
+                $filters[$field] = (int)$value;
+            }
+        }
+        foreach (['scope', 'system_name', 'commodity'] as $field) {
+            $value = $this->request->getQuery($field);
+            if (is_string($value)) {
+                $filters[$field] = $value;
+            }
+        }
+
+        return $filters;
     }
 
     /**
