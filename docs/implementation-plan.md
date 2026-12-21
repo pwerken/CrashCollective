@@ -36,18 +36,16 @@ This milestone delivers a demoable upload and download loop for one development 
 
 - [x] **Exit check:** one development account can upload a RhinoSpotter fixture, restart the source application, retain the bookmark, and redownload it with a stable ID and retry-safe cursor.
 
-## 2. Bookmark upload compatibility and matching
+## 2. Bookmark upload compatibility
 
 1. [ ] **Compatibility fixtures:** Expand RhinoSpotter fixtures to cover the uploaded values and unknown fields used by the current plugin protocol.
    **Check:** Fixtures retain all supported and unknown uploaded data.
 2. [ ] **Location identity:** Add system, body, and numbered-location identity. Separate the source bookmark from later crash-owned copies.
    **Check:** Source identity tests preserve the required matching fields.
-3. [ ] **RhinoSpotter matching:** Apply RhinoSpotter 8.5.0 matching, including the 120 m threshold and radius or coordinate fallback.
-   **Check:** Matching tests cover the required threshold and fallback cases.
-4. [ ] **Update ordering:** Prevent older source state from overwriting newer stored data after retries or delayed requests.
+3. [ ] **Update ordering:** Prevent older source state from overwriting newer stored data after retries or delayed requests.
    **Check:** Out-of-order upload tests retain the newest stored state.
 
-- [ ] **Exit check:** current RhinoSpotter compatibility and matching fixtures pass. Repeated and out-of-order uploads remain idempotent and preserve source data.
+- [ ] **Exit check:** current RhinoSpotter compatibility fixtures pass. Repeated and out-of-order uploads remain idempotent and preserve source data.
 
 ## 3. Download protocol completion
 
@@ -81,16 +79,18 @@ This milestone delivers a demoable upload and download loop for one development 
    **Check:** Ownership remains unique, and deletion fails while other members remain.
 3. [ ] **Join flows:** Add authenticated public discovery, direct links or codes, token expiry, use limits, revocation, immediate joining, and moderator approval. Do not add invitations or account search.
    **Check:** Tests cover discovery and each token or approval lifecycle.
-4. [ ] **Crash bookmark copies:** Create per-crash copies and add private-by-default share-everything and include rules for existing and future bookmarks.
+4. [ ] **RhinoSpotter matching and merging:** Apply RhinoSpotter 8.5.0 matching, including the 120 m threshold and radius or coordinate fallback. Merge matching shared bookmarks into crash-owned copies.
+   **Check:** Matching tests cover the required threshold and fallback cases and create the expected crash-owned copies.
+5. [ ] **Crash bookmark copies:** Create per-crash copies and add private-by-default share-everything and include rules for existing and future bookmarks.
    **Check:** Sharing changes affect the intended crash and no other crash.
-5. [ ] **Crash browsing and download:** Add shared crash search and return accessible source and crash rows separately in the download feed.
+6. [ ] **Crash browsing and download:** Add shared crash search and return accessible source and crash rows separately in the download feed.
    **Check:** A member can browse and download shared crash bookmarks without seeing another crash's data.
-6. [ ] **Access removals:** Emit deleted tombstones after membership or share-rule changes, then re-upsert accessible matching rows where needed.
+7. [ ] **Access removals:** Emit deleted tombstones after membership or share-rule changes, then re-upsert accessible matching rows where needed.
    **Check:** Tests cover overlapping personal and crash access without incorrect permanent deletion.
-7. [ ] **Attribution:** Add account-wide and per-crash attribution preferences while preserving string attribution on crash records.
+8. [ ] **Attribution:** Add account-wide and per-crash attribution preferences while preserving string attribution on crash records.
    **Check:** Attribution and source-removal tests preserve the expected crash records.
 
-- [ ] **Exit check:** multiple development identities can join a crash, share selected bookmarks, browse shared data, and receive correct additions, tombstones, and re-upserts. Permission, token-concurrency, and cross-crash isolation tests pass.
+- [ ] **Exit check:** multiple development identities can join a crash, match and share selected bookmarks, browse shared data, and receive correct additions, tombstones, and re-upserts. Permission, token-concurrency, matching, and cross-crash isolation tests pass.
 
 ## 6. Frontier accounts and plugin credentials
 
