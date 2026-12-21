@@ -52,32 +52,32 @@ class PluginFeedEventsTable extends Table
      * Store the latest payload for one server deposit in its account feed.
      *
      * @param int $accountId Account ID.
-     * @param int $serverId Stable server deposit ID.
+     * @param int $depositId Stable deposit ID.
      * @param array<string, mixed> $payload Persisted event payload.
      * @return \App\Model\Entity\PluginFeedEvent
      */
     public function upsert(
         int $accountId,
-        int $serverId,
+        int $depositId,
         array $payload,
     ): PluginFeedEvent {
-        return $this->publish($accountId, $serverId, 'upsert', $payload);
+        return $this->publish($accountId, $depositId, 'upsert', $payload);
     }
 
     /**
      * Store the compact tombstone for one unavailable server deposit.
      *
      * @param int $accountId Account ID.
-     * @param int $serverId Stable server deposit ID.
+     * @param int $depositId Stable deposit ID.
      * @return \App\Model\Entity\PluginFeedEvent
      */
-    public function deleted(int $accountId, int $serverId): PluginFeedEvent
+    public function deleted(int $accountId, int $depositId): PluginFeedEvent
     {
         return $this->publish(
             $accountId,
-            $serverId,
+            $depositId,
             'deleted',
-            ['id' => $serverId, 'deleted' => true],
+            ['id' => $depositId, 'deleted' => true],
         );
     }
 
@@ -85,21 +85,21 @@ class PluginFeedEventsTable extends Table
      * Store the latest event for one server deposit.
      *
      * @param int $accountId Account ID.
-     * @param int $serverId Stable server deposit ID.
+     * @param int $depositId Stable deposit ID.
      * @param string $changeType Event change type.
      * @param array<string, mixed> $payload Persisted event payload.
      * @return \App\Model\Entity\PluginFeedEvent
      */
     private function publish(
         int $accountId,
-        int $serverId,
+        int $depositId,
         string $changeType,
         array $payload,
     ): PluginFeedEvent {
         $saved = $this->getConnection()->transactional(
             function () use (
                 $accountId,
-                $serverId,
+                $depositId,
                 $changeType,
                 $payload,
             ): PluginFeedEvent {
@@ -113,7 +113,7 @@ class PluginFeedEventsTable extends Table
                 ];
                 $event = $this->findOrCreate([
                     'account_id' => $accountId,
-                    'server_id' => $serverId,
+                    'deposit_id' => $depositId,
                 ], $values);
                 $this->patchEntity($event, $values);
 

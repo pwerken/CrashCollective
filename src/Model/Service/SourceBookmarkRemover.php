@@ -19,10 +19,10 @@ final class SourceBookmarkRemover
      * Remove one active source bookmark owned by the authenticated account.
      *
      * @param \App\Model\Entity\Account $account Authenticated account.
-     * @param int $serverId Stable source deposit ID.
+     * @param int $depositId Stable source deposit ID.
      * @return bool Whether the source was removed.
      */
-    public function remove(Account $account, int $serverId): bool
+    public function remove(Account $account, int $depositId): bool
     {
         /** @var \App\Model\Table\DepositsTable $deposits */
         $deposits = TableRegistry::getTableLocator()->get('Deposits');
@@ -30,10 +30,10 @@ final class SourceBookmarkRemover
         $feedEvents = TableRegistry::getTableLocator()->get('PluginFeedEvents');
 
         return $deposits->getConnection()->transactional(
-            function () use ($account, $serverId, $deposits, $feedEvents): bool {
+            function () use ($account, $depositId, $deposits, $feedEvents): bool {
                 $deposit = $deposits->find()
                     ->where([
-                        'id' => $serverId,
+                        'id' => $depositId,
                         'account_id' => $account->id,
                         'deposit_type' => 'source',
                         'removed_at IS' => null,
@@ -45,7 +45,7 @@ final class SourceBookmarkRemover
                 $deposit->removed_at = Chronos::now();
                 $deposits->saveOrFail($deposit);
 
-                $feedEvents->deleted((int)$account->id, $serverId);
+                $feedEvents->deleted((int)$account->id, $depositId);
 
                 return true;
             },

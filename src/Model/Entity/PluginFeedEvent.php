@@ -9,7 +9,7 @@ use Cake\ORM\Entity;
  * @property int $id
  * @property int $account_id
  * @property int $revision
- * @property int $server_id
+ * @property int $deposit_id
  * @property string $change_type
  * @property string $payload_snapshot
  * @property \Cake\Chronos\Chronos $created_at

@@ -29,7 +29,7 @@ Responses should use the existing shape:
 - Treat an empty `deposits` array as a download probe. If `after` is omitted, use cursor `0`. Reject negative, non-integer, and future cursors.
 - Return the current upload's source rows in its successful response. Return each row with its stable server ID as `id` and its display attribution as `spotted_by`.
 - Record a change event in the same transaction as each new or changed source row. An exact upload retry shall not create another event. Each account has an independent revision sequence.
-- On a probe, return source change events after `after` in revision order. Return at most 50 events. Keep only the latest event for each server deposit ID. When `more` is true, set `rev` to the last returned event revision. Otherwise set `rev` to the last returned event revision, or preserve `after` when no events were returned.
+- On a probe, return source change events after `after` in revision order. Return at most 50 events. Keep only the latest event for each stable deposit ID. When `more` is true, set `rev` to the last returned event revision. Otherwise set `rev` to the last returned event revision, or preserve `after` when no events were returned.
 - Create feed events in the same transaction as every source deposit change. Do not create missing events during a download probe.
 - Include the `deposits.id` integer and `spotted_by` on downloadable deposits. IDs must be unique across the server, stable for the lifetime of a deposit row, and never reused.
 - Return deletion tombstones with the same `id` and `"deleted": true` when that deposit row is no longer available to the commander, including after leaving or being removed from a crash. Tombstone each inaccessible row even if a matching row remains accessible.

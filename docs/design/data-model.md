@@ -147,7 +147,7 @@ erDiagram
     ACCOUNTS o|--o{ CRASH_LOCATION_COMMODITY_CONTRIBUTIONS : contributor
 ```
 
-Each deposit belongs to either an account as a source deposit or a crash as a crash deposit, not both. `PLUGIN_FEED_EVENTS.server_id` is not a foreign key to `DEPOSITS`; it preserves deletion tombstones. `QUEUE_JOBS` is operational and has no domain-table relationship, so it is not shown.
+Each deposit belongs to either an account as a source deposit or a crash as a crash deposit, not both. `PLUGIN_FEED_EVENTS.deposit_id` is not a foreign key to `DEPOSITS`; it preserves deletion tombstones. `QUEUE_JOBS` is operational and has no domain-table relationship, so it is not shown.
 
 ## Identity and plugin access
 
@@ -207,8 +207,8 @@ Each deposit belongs to either an account as a source deposit or a crash as a cr
 
 ### `plugin_feed_events`
 
-- Fields: `id`, `account_id`, `revision`, `server_id`, `change_type`, `payload_snapshot`, `created_at`
-- Constraints: unique `(account_id, revision)`; `server_id` is the corresponding `deposits.id` value, not a foreign key, so tombstones remain after source rows are removed. `change_type` is `upsert` or `deleted`. The payload contains the deposit or deletion tombstone. Keep only the latest event for each `(account_id, server_id)`. A current deletion event remains until a later upsert replaces it.
+- Fields: `id`, `account_id`, `revision`, `deposit_id`, `change_type`, `payload_snapshot`, `created_at`
+- Constraints: unique `(account_id, revision)`; `deposit_id` is the corresponding `deposits.id` value, not a foreign key, so tombstones remain after source rows are removed. `change_type` is `upsert` or `deleted`. The payload contains the deposit or deletion tombstone. Keep only the latest event for each `(account_id, deposit_id)`. A current deletion event remains until a later upsert replaces it.
 
 Return each accessible source or crash row as its own downloaded deposit; do not aggregate matching rows server-side. RhinoSpotter merges matching deposits locally. Serialize `commander` as `spotted_by`.
 

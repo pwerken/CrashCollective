@@ -207,12 +207,12 @@ class SubmitControllerTest extends TestCase
 
         foreach ($deposits as $index => $deposit) {
             $returned = $response['deposits'][$index];
-            $serverId = $returned['id'];
-            $this->assertIsInt($serverId);
+            $depositId = $returned['id'];
+            $this->assertIsInt($depositId);
             $this->assertSame(
                 array_replace(
                     $deposit,
-                    ['id' => $serverId, 'spotted_by' => $deposit['commander']],
+                    ['id' => $depositId, 'spotted_by' => $deposit['commander']],
                 ),
                 $returned,
             );
@@ -342,14 +342,14 @@ class SubmitControllerTest extends TestCase
 
         $events = ConnectionManager::get('test')
             ->selectQuery()
-            ->select(['revision', 'server_id'])
+            ->select(['revision', 'deposit_id'])
             ->from('plugin_feed_events')
             ->where(['account_id' => $this->developmentAccountId()])
             ->execute()
             ->fetchAll('assoc');
         $this->assertCount(1, $events);
         $this->assertSame(2, (int)$events[0]['revision']);
-        $this->assertSame($serverDepositId, (int)$events[0]['server_id']);
+        $this->assertSame($serverDepositId, (int)$events[0]['deposit_id']);
 
         $account = ConnectionManager::get('test')
             ->selectQuery()
@@ -643,11 +643,11 @@ class SubmitControllerTest extends TestCase
             true,
             flags: JSON_THROW_ON_ERROR,
         );
-        $serverId = $initialUpload['deposits'][0]['id'];
+        $depositId = $initialUpload['deposits'][0]['id'];
 
         $firstInstallation = $this->probe(0);
         $this->assertSame(1, $firstInstallation['rev']);
-        $this->assertSame($serverId, $firstInstallation['deposits'][0]['id']);
+        $this->assertSame($depositId, $firstInstallation['deposits'][0]['id']);
 
         $deposit['amount'] = 'Very high';
         $deposit['updated_at'] = '2026-12-21T12:00:00+00:00';
@@ -658,12 +658,12 @@ class SubmitControllerTest extends TestCase
             true,
             flags: JSON_THROW_ON_ERROR,
         );
-        $this->assertSame($serverId, $updatedUpload['deposits'][0]['id']);
+        $this->assertSame($depositId, $updatedUpload['deposits'][0]['id']);
 
         $firstInstallationUpdate = $this->probe($firstInstallation['rev']);
         $this->assertSame(2, $firstInstallationUpdate['rev']);
         $this->assertCount(1, $firstInstallationUpdate['deposits']);
-        $this->assertSame($serverId, $firstInstallationUpdate['deposits'][0]['id']);
+        $this->assertSame($depositId, $firstInstallationUpdate['deposits'][0]['id']);
         $this->assertSame('Very high', $firstInstallationUpdate['deposits'][0]['amount']);
 
         $secondInstallation = $this->probe(0);
@@ -688,20 +688,20 @@ class SubmitControllerTest extends TestCase
             true,
             flags: JSON_THROW_ON_ERROR,
         );
-        $serverId = $upload['deposits'][0]['id'];
+        $depositId = $upload['deposits'][0]['id'];
 
         $account = $this->getTableLocator()
             ->get('Accounts')
             ->findByPluginKey(self::PLUGIN_KEY);
         $this->assertNotNull($account);
-        $this->assertTrue((new SourceBookmarkRemover())->remove($account, $serverId));
-        $this->assertFalse((new SourceBookmarkRemover())->remove($account, $serverId));
+        $this->assertTrue((new SourceBookmarkRemover())->remove($account, $depositId));
+        $this->assertFalse((new SourceBookmarkRemover())->remove($account, $depositId));
 
         $stored = ConnectionManager::get('test')
             ->selectQuery()
             ->select(['removed_at'])
             ->from('deposits')
-            ->where(['id' => $serverId])
+            ->where(['id' => $depositId])
             ->execute()
             ->fetch('assoc');
         $this->assertIsArray($stored);
@@ -711,14 +711,14 @@ class SubmitControllerTest extends TestCase
             ->selectQuery()
             ->select(['revision', 'change_type', 'payload_snapshot'])
             ->from('plugin_feed_events')
-            ->where(['server_id' => $serverId])
+            ->where(['deposit_id' => $depositId])
             ->execute()
             ->fetch('assoc');
         $this->assertIsArray($event);
         $this->assertSame(2, (int)$event['revision']);
         $this->assertSame('deleted', $event['change_type']);
         $this->assertSame(
-            ['id' => $serverId, 'deleted' => true],
+            ['id' => $depositId, 'deleted' => true],
             json_decode(
                 (string)$event['payload_snapshot'],
                 true,
@@ -734,7 +734,7 @@ class SubmitControllerTest extends TestCase
         $deletedClient = $this->probeWithFeatures(1, ['deleted']);
         $this->assertSame(2, $deletedClient['rev']);
         $this->assertSame(
-            [['id' => $serverId, 'deleted' => true]],
+            [['id' => $depositId, 'deleted' => true]],
             $deletedClient['deposits'],
         );
         $this->assertFalse($deletedClient['more']);
@@ -750,7 +750,7 @@ class SubmitControllerTest extends TestCase
             true,
             flags: JSON_THROW_ON_ERROR,
         );
-        $serverId = $upload['deposits'][0]['id'];
+        $depositId = $upload['deposits'][0]['id'];
 
         $deposit['amount'] = 'Very high';
         $deposit['updated_at'] = '2026-12-21T12:00:00+00:00';
@@ -761,7 +761,7 @@ class SubmitControllerTest extends TestCase
             ->selectQuery()
             ->select(['revision', 'change_type'])
             ->from('plugin_feed_events')
-            ->where(['server_id' => $serverId])
+            ->where(['deposit_id' => $depositId])
             ->execute()
             ->fetchAll('assoc');
         $this->assertCount(1, $activeEvents);
@@ -772,7 +772,7 @@ class SubmitControllerTest extends TestCase
             ->get('Accounts')
             ->findByPluginKey(self::PLUGIN_KEY);
         $this->assertNotNull($account);
-        $this->assertTrue((new SourceBookmarkRemover())->remove($account, $serverId));
+        $this->assertTrue((new SourceBookmarkRemover())->remove($account, $depositId));
 
         $deposit['amount'] = 'Medium';
         $deposit['updated_at'] = '2026-12-21T13:00:00+00:00';
@@ -783,7 +783,7 @@ class SubmitControllerTest extends TestCase
             ->selectQuery()
             ->select(['revision', 'change_type', 'payload_snapshot'])
             ->from('plugin_feed_events')
-            ->where(['server_id' => $serverId])
+            ->where(['deposit_id' => $depositId])
             ->orderBy(['revision' => 'ASC'])
             ->execute()
             ->fetchAll('assoc');
@@ -794,7 +794,7 @@ class SubmitControllerTest extends TestCase
         $delayedClient = $this->probeWithFeatures(2, ['deleted']);
         $this->assertSame(4, $delayedClient['rev']);
         $this->assertCount(1, $delayedClient['deposits']);
-        $this->assertSame($serverId, $delayedClient['deposits'][0]['id']);
+        $this->assertSame($depositId, $delayedClient['deposits'][0]['id']);
         $this->assertSame('Medium', $delayedClient['deposits'][0]['amount']);
     }
 

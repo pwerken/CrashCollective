@@ -87,7 +87,7 @@ class CreateInitialSchema extends BaseMigration
         $this->table('plugin_feed_events')
             ->addColumn('account_id', 'integer')
             ->addColumn('revision', 'integer')
-            ->addColumn('server_id', 'integer')
+            ->addColumn('deposit_id', 'integer')
             ->addColumn('change_type', 'string', ['limit' => 16])
             ->addColumn('payload_snapshot', 'text')
             ->addColumn('created_at', 'datetime')
@@ -96,10 +96,10 @@ class CreateInitialSchema extends BaseMigration
                 ['unique' => true, 'name' => 'plugin_feed_events_account_revision_unique'],
             )
             ->addIndex(
-                ['account_id', 'server_id'],
+                ['account_id', 'deposit_id'],
                 [
                     'unique' => true,
-                    'name' => 'plugin_feed_events_account_server_unique',
+                    'name' => 'plugin_feed_events_account_deposit_unique',
                 ],
             )
             ->addForeignKey('account_id', 'accounts', 'id', ['delete' => 'CASCADE'])
