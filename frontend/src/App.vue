@@ -32,7 +32,46 @@ const bookmarks = ref<Bookmark[]>([]);
 const loading = ref(true);
 const error = ref('');
 const systemOptions = ref<string[]>([]);
-const commodityOptions = ref<string[]>([]);
+const commodityOptions = [
+  'Alexandrite',
+  'Bastnasite',
+  'Bromellite',
+  'Copper',
+  'Deuterium',
+  'Diamond',
+  'Gold',
+  'Grandidierite',
+  'Haematite',
+  'Helium',
+  'Helium-3',
+  'Iridium',
+  'Jadeite',
+  'Lithium',
+  'Low Temp Diamonds',
+  'Magnesite',
+  'Methanol Monohydrate Crystals',
+  'Monazite',
+  'Olivine',
+  'Osmium',
+  'Palladium',
+  'Periclase Dunite',
+  'Platinum',
+  'Quartz Pyroxenite',
+  'Rhodplumsite',
+  'Ruby',
+  'Samarium',
+  'Sapphire',
+  'Serendibite',
+  'Silver',
+  'Tantalum',
+  'Thorium',
+  'Thortveitite',
+  'Titanium',
+  'Tritium',
+  'Uraninite',
+  'Uranium',
+  'Water',
+] as const;
 const filters = ref({
   system_name: '',
   commodity: '',
@@ -107,11 +146,6 @@ async function loadSynchronization(): Promise<void> {
     if (Object.values(filters.value).every(value => value === '')) {
       systemOptions.value = [...new Set(loaded.map(bookmark => bookmark.system_name))]
         .sort((left, right) => left.localeCompare(right));
-      commodityOptions.value = [...new Set(
-        loaded
-          .map(bookmark => bookmark.material)
-          .filter((value): value is string => value !== null),
-      )].sort((left, right) => left.localeCompare(right));
     }
   } catch (cause) {
     error.value = cause instanceof Error
