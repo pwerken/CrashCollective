@@ -7,7 +7,6 @@ use App\Model\Entity\Account;
 use App\Model\Entity\Body;
 use App\Model\Entity\Deposit;
 use App\Model\Exception\InvalidDateTimeException;
-use App\Model\Table\AccountsTable;
 use App\Model\Table\BodiesTable;
 use App\Model\Table\DepositsTable;
 use App\Model\Table\PluginFeedEventsTable;
@@ -58,8 +57,8 @@ class SubmitController extends AppController
             ]);
         }
 
-        $feedEvents = $this->pluginFeedEventsTable();
-        $depositsTable = $this->depositsTable();
+        $feedEvents = $this->fetchTable('PluginFeedEvents');
+        $depositsTable = $this->fetchTable('Deposits');
 
         if ($deposits === []) {
             return $this->downloadChanges(
@@ -71,7 +70,7 @@ class SubmitController extends AppController
         }
 
         try {
-            $bodiesTable = $this->bodiesTable();
+            $bodiesTable = $this->fetchTable('Bodies');
             $entities = $this->depositEntities(
                 $account,
                 $deposits,
@@ -364,61 +363,9 @@ class SubmitController extends AppController
             return null;
         }
 
-        return $this->accountsTable()->findByPluginKeyDigest(
+        return $this->fetchTable('Accounts')->findByPluginKeyDigest(
             PluginKeyDigest::hash($accessKey),
         );
-    }
-
-    /**
-     * @return \App\Model\Table\AccountsTable
-     */
-    private function accountsTable(): AccountsTable
-    {
-        $table = $this->fetchTable('Accounts');
-        if (!$table instanceof AccountsTable) {
-            throw new LogicException('The Accounts model table is not configured.');
-        }
-
-        return $table;
-    }
-
-    /**
-     * @return \App\Model\Table\BodiesTable
-     */
-    private function bodiesTable(): BodiesTable
-    {
-        $table = $this->fetchTable('Bodies');
-        if (!$table instanceof BodiesTable) {
-            throw new LogicException('The Bodies model table is not configured.');
-        }
-
-        return $table;
-    }
-
-    /**
-     * @return \App\Model\Table\DepositsTable
-     */
-    private function depositsTable(): DepositsTable
-    {
-        $table = $this->fetchTable('Deposits');
-        if (!$table instanceof DepositsTable) {
-            throw new LogicException('The Deposits model table is not configured.');
-        }
-
-        return $table;
-    }
-
-    /**
-     * @return \App\Model\Table\PluginFeedEventsTable
-     */
-    private function pluginFeedEventsTable(): PluginFeedEventsTable
-    {
-        $table = $this->fetchTable('PluginFeedEvents');
-        if (!$table instanceof PluginFeedEventsTable) {
-            throw new LogicException('The PluginFeedEvents model table is not configured.');
-        }
-
-        return $table;
     }
 
     /**
