@@ -25,7 +25,10 @@ class CreatePluginFeedEvents extends BaseMigration
             )
             ->addIndex(
                 ['account_id', 'server_id'],
-                ['name' => 'plugin_feed_events_account_server_lookup'],
+                [
+                    'unique' => true,
+                    'name' => 'plugin_feed_events_account_server_unique',
+                ],
             )
             ->addForeignKey('account_id', 'accounts', 'id', ['delete' => 'CASCADE'])
             ->create();

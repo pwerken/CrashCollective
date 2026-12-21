@@ -34,7 +34,7 @@ Responses should use the existing shape:
 - Include the `deposits.id` integer and `spotted_by` on downloadable deposits. IDs must be unique across the server, stable for the lifetime of a deposit row, and never reused.
 - Return deletion tombstones with the same `id` and `"deleted": true` when that deposit row is no longer available to the commander, including after leaving or being removed from a crash. Tombstone each inaccessible row even if a matching row remains accessible.
 - Since RhinoSpotter merges matching downloads locally and retains only one `server_id` on the merged bookmark, follow a tombstone with active upserts for any still-accessible matching rows. This lets the plugin restore the merged bookmark to active state.
-- Retain compact tombstones indefinitely because multiple plugin installations can share one access key but maintain independent cursors. Superseded update events may be compacted.
+- Retain the latest compact event for each server deposit. Keep a current tombstone until a later active upsert replaces it. Do not retain superseded tombstones or active upserts.
 - The plugin requests tombstones with `features: ["deleted"]`; do not rely on upload requests to communicate removals.
 - Send deletion tombstones only when a probe requests the `deleted` feature. For an older client that omits the feature, skip the tombstone but advance the response cursor past it so that the client cannot receive it later or remain stuck on the revision.
 

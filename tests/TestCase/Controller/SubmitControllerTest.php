@@ -740,7 +740,7 @@ class SubmitControllerTest extends TestCase
         $this->assertFalse($deletedClient['more']);
     }
 
-    public function testFeedCompactionRetainsTombstonesForDelayedCursors(): void
+    public function testFeedCompactionKeepsOneEventPerDeposit(): void
     {
         $deposit = $this->fixtureDeposit();
         $this->upload([$deposit]);
@@ -787,28 +787,15 @@ class SubmitControllerTest extends TestCase
             ->orderBy(['revision' => 'ASC'])
             ->execute()
             ->fetchAll('assoc');
-        $this->assertSame(
-            ['deleted', 'upsert'],
-            array_column($events, 'change_type'),
-        );
-        $this->assertSame(
-            [3, 4],
-            array_map(
-                static fn(array $event): int => (int)$event['revision'],
-                $events,
-            ),
-        );
+        $this->assertCount(1, $events);
+        $this->assertSame('upsert', $events[0]['change_type']);
+        $this->assertSame(4, (int)$events[0]['revision']);
 
         $delayedClient = $this->probeWithFeatures(2, ['deleted']);
         $this->assertSame(4, $delayedClient['rev']);
-        $this->assertCount(2, $delayedClient['deposits']);
-        $this->assertSame(
-            ['deleted' => true],
-            ['deleted' => $delayedClient['deposits'][0]['deleted']],
-        );
+        $this->assertCount(1, $delayedClient['deposits']);
         $this->assertSame($serverId, $delayedClient['deposits'][0]['id']);
-        $this->assertSame($serverId, $delayedClient['deposits'][1]['id']);
-        $this->assertSame('Medium', $delayedClient['deposits'][1]['amount']);
+        $this->assertSame('Medium', $delayedClient['deposits'][0]['amount']);
     }
 
     public function testInvalidAccessKeyCannotUpload(): void

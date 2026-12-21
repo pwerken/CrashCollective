@@ -208,7 +208,7 @@ Each deposit belongs to either an account as a source deposit or a crash as a cr
 ### `plugin_feed_events`
 
 - Fields: `id`, `account_id`, `revision`, `server_id`, `change_type`, `payload_snapshot`, `created_at`
-- Constraints: unique `(account_id, revision)`; `server_id` is the corresponding `deposits.id` value, not a foreign key, so tombstones remain after source rows are removed. `change_type` is `upsert` or `deleted`. The payload contains the deposit or deletion tombstone. Deletion rows retain the compact tombstone payload indefinitely. Superseded upsert rows may be compacted.
+- Constraints: unique `(account_id, revision)`; `server_id` is the corresponding `deposits.id` value, not a foreign key, so tombstones remain after source rows are removed. `change_type` is `upsert` or `deleted`. The payload contains the deposit or deletion tombstone. Keep only the latest event for each `(account_id, server_id)`. A current deletion event remains until a later upsert replaces it.
 
 Return each accessible source or crash row as its own downloaded deposit; do not aggregate matching rows server-side. RhinoSpotter merges matching deposits locally. Serialize `commander` as `spotted_by`.
 
