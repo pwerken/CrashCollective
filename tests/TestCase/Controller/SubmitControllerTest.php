@@ -945,8 +945,8 @@ class SubmitControllerTest extends TestCase
             ['location' => '3', 'message' => 'The location field shall be an integer.'],
             ['rigs' => 5.5, 'message' => 'The rigs field shall be an integer.'],
             [
-                'planet_radius' => 1500.5,
-                'message' => 'The planet_radius field shall be an integer.',
+                'planet_radius' => '1500.5',
+                'message' => 'The planet_radius field shall be a number.',
             ],
             ['latitude' => 91, 'message' => 'The latitude field shall be a number.'],
             ['depleted' => 1, 'message' => 'The depleted field shall be a boolean.'],

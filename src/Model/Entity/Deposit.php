@@ -16,7 +16,7 @@ use Cake\ORM\Entity;
  * @property float|null $latitude
  * @property float|null $longitude
  * @property float|null $heading
- * @property int|null $planet_radius
+ * @property float|null $planet_radius
  * @property string|null $material
  * @property int|null $rigs
  * @property string|null $amount

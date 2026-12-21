@@ -117,7 +117,7 @@ final class BookmarkBrowser
             'heading' => $deposit->heading === null ? null : (float)$deposit->heading,
             'planet_radius' => $deposit->planet_radius === null
                 ? null
-                : (int)$deposit->planet_radius,
+                : (float)$deposit->planet_radius,
             'material' => $deposit->material,
             'rigs' => $deposit->rigs === null ? null : (int)$deposit->rigs,
             'amount' => $deposit->amount,

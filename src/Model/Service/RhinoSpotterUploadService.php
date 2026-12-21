@@ -261,14 +261,7 @@ final class RhinoSpotterUploadService
         $this->validateRawNumber($index, $deposit, 'latitude', true, -90, 90);
         $this->validateRawNumber($index, $deposit, 'longitude', true, -180, 180);
         $this->validateRawNumber($index, $deposit, 'heading', true, 0, 360);
-        $this->validateRawInteger(
-            $index,
-            $deposit,
-            'planet_radius',
-            true,
-            0,
-            true,
-        );
+        $this->validateRawNumber($index, $deposit, 'planet_radius', true, 0);
 
         $stringFields = [
             'system',
@@ -302,7 +295,6 @@ final class RhinoSpotterUploadService
      * @param string $field Field name.
      * @param bool $nullable Whether null is accepted.
      * @param int|null $minimum Minimum value.
-     * @param bool $allowWholeFloat Whether a whole-number float is accepted.
      * @return void
      */
     private function validateRawInteger(
@@ -311,7 +303,6 @@ final class RhinoSpotterUploadService
         string $field,
         bool $nullable,
         ?int $minimum = null,
-        bool $allowWholeFloat = false,
     ): void {
         if (!array_key_exists($field, $deposit) || $deposit[$field] === null) {
             if ($nullable) {
@@ -322,9 +313,7 @@ final class RhinoSpotterUploadService
         }
 
         $value = $deposit[$field];
-        $validType = is_int($value)
-            || ($allowWholeFloat && is_float($value) && floor($value) === $value);
-        if (!$validType || ($minimum !== null && $value < $minimum)) {
+        if (!is_int($value) || ($minimum !== null && $value < $minimum)) {
             throw new InvalidUploadException($index, "The {$field} field shall be an integer.");
         }
     }
