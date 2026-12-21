@@ -632,6 +632,51 @@ class SubmitControllerTest extends TestCase
         $this->assertSame('Very high', $updatedRow[0]['amount']);
     }
 
+    public function testMultipleInstallationsKeepIndependentCursorsAndServerId(): void
+    {
+        $deposit = $this->fixtureDeposit();
+        $this->upload([$deposit]);
+        $this->assertResponseOk();
+        $initialUpload = json_decode(
+            (string)$this->_response->getBody(),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+        $serverId = $initialUpload['deposits'][0]['id'];
+
+        $firstInstallation = $this->probe(0);
+        $this->assertSame(1, $firstInstallation['rev']);
+        $this->assertSame($serverId, $firstInstallation['deposits'][0]['id']);
+
+        $deposit['amount'] = 'Very high';
+        $deposit['updated_at'] = '2026-12-21T12:00:00+00:00';
+        $this->upload([$deposit]);
+        $this->assertResponseOk();
+        $updatedUpload = json_decode(
+            (string)$this->_response->getBody(),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+        $this->assertSame($serverId, $updatedUpload['deposits'][0]['id']);
+
+        $firstInstallationUpdate = $this->probe($firstInstallation['rev']);
+        $this->assertSame(2, $firstInstallationUpdate['rev']);
+        $this->assertCount(1, $firstInstallationUpdate['deposits']);
+        $this->assertSame($serverId, $firstInstallationUpdate['deposits'][0]['id']);
+        $this->assertSame('Very high', $firstInstallationUpdate['deposits'][0]['amount']);
+
+        $secondInstallation = $this->probe(0);
+        $this->assertSame(2, $secondInstallation['rev']);
+        $this->assertCount(1, $secondInstallation['deposits']);
+        $this->assertSame(
+            $firstInstallationUpdate['deposits'],
+            $secondInstallation['deposits'],
+        );
+
+        $firstInstallationRetry = $this->probe(1);
+        $this->assertSame($firstInstallationUpdate, $firstInstallationRetry);
+    }
+
     public function testInvalidAccessKeyCannotUpload(): void
     {
         $this->post('/submit', [
