@@ -17,6 +17,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use Cake\Controller\Controller;
+use Cake\Http\Response;
 
 /**
  * Application Controller
@@ -48,5 +49,21 @@ class AppController extends Controller
          * see https://book.cakephp.org/5/en/controllers/components/form-protection.html
          */
         //$this->loadComponent('FormProtection');
+    }
+
+    /**
+     * Build a non-cacheable JSON response.
+     *
+     * @param int $status HTTP status.
+     * @param array<string, mixed> $body Response body.
+     * @return \Cake\Http\Response
+     */
+    protected function jsonResponse(int $status, array $body): Response
+    {
+        return $this->response
+            ->withStatus($status)
+            ->withType('application/json')
+            ->withHeader('Cache-Control', 'no-store')
+            ->withStringBody((string)json_encode($body, JSON_THROW_ON_ERROR));
     }
 }

@@ -350,19 +350,4 @@ class SubmitController extends AppController
         );
     }
 
-    /**
-     * Build a non-cacheable JSON response.
-     *
-     * @param int $status HTTP status.
-     * @param array<string, mixed> $body Response body.
-     * @return \Cake\Http\Response
-     */
-    private function jsonResponse(int $status, array $body): Response
-    {
-        return $this->response
-            ->withStatus($status)
-            ->withType('application/json')
-            ->withHeader('Cache-Control', 'no-store')
-            ->withStringBody((string)json_encode($body, JSON_THROW_ON_ERROR));
-    }
 }
