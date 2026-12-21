@@ -106,7 +106,8 @@ button:disabled {
   font-weight: 700;
 }
 
-.filters input {
+.filters input,
+.filters select {
   min-width: 0;
   padding: 0.65rem 0.75rem;
   border: 1px solid rgb(148 163 184 / 36%);

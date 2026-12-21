@@ -207,12 +207,14 @@ class DepositsTable extends Table
             'Deposits.material' => $commodity,
             'Deposits.density' => $density,
             'Deposits.amount' => $amount,
-            'Deposits.rigs' => $rigs,
         ];
         foreach ($filters as $field => $value) {
             if ($value !== null) {
                 $query->where([$field => $value]);
             }
+        }
+        if ($rigs !== null) {
+            $query->where(['Deposits.rigs >=' => $rigs]);
         }
 
         return $query;

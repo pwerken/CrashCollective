@@ -73,6 +73,15 @@ class BookmarksControllerTest extends TestCase
         ]);
         $connection->update('deposits', [
             'material' => 'Monazite',
+            'density' => 'High',
+            'amount' => 'Medium',
+            'rigs' => 6,
+        ], [
+            'account_id' => $accountId,
+            'plugin_deposit_id' => 8,
+        ]);
+        $connection->update('deposits', [
+            'material' => 'Monazite',
             'rigs' => 5,
             'location' => 5,
         ], [
@@ -217,19 +226,51 @@ class BookmarksControllerTest extends TestCase
         );
     }
 
+    public function testRigsFilterMatchesTheSelectedCountAndHigherCounts(): void
+    {
+        $this->get('/api/v1/bookmarks?' . http_build_query([
+            'commodity' => 'Monazite',
+            'density' => 'High',
+            'amount' => 'Medium',
+            'rigs' => '5',
+        ]));
+
+        $this->assertResponseOk();
+        $body = $this->responseBody();
+        $this->assertCount(2, $body['data']);
+        $this->assertSame([5, 6], array_map(
+            static fn(array $bookmark): int => $bookmark['rigs'],
+            $body['data'],
+        ));
+    }
+
+    public function testBlankFiltersDoNotRestrictResults(): void
+    {
+        $this->get('/api/v1/bookmarks?' . http_build_query([
+            'system_name' => '',
+            'commodity' => '',
+            'density' => '',
+            'amount' => '',
+            'rigs' => '',
+        ]));
+
+        $this->assertResponseOk();
+        $this->assertCount(25, $this->responseBody()['data']);
+    }
+
     public function testCollectionValidatesFilterValues(): void
     {
         $invalidFilters = [
             'scope' => 'owner',
             'crash_id' => '0',
             'system_address' => '-1',
-            'system_name' => '',
+            'system_name' => str_repeat('x', 256),
             'body_id' => '1.5',
             'location_key' => '-1',
-            'commodity' => '',
-            'density' => '',
-            'amount' => '',
-            'rigs' => 'many',
+            'commodity' => str_repeat('x', 256),
+            'density' => 'Unknown',
+            'amount' => 'Unknown',
+            'rigs' => '7',
         ];
 
         foreach ($invalidFilters as $field => $value) {

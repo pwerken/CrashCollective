@@ -173,13 +173,13 @@ class BookmarksController extends AppController
         }
         $this->validateIntegerQuery($errors, 'system_address', 1);
         $this->validateIntegerQuery($errors, 'location_key', 0);
-        $this->validateIntegerQuery($errors, 'rigs', 0);
+        $this->validateIntegerQuery($errors, 'rigs', 1, 6);
 
         foreach (['system_name', 'commodity', 'density', 'amount'] as $field) {
             $value = $this->request->getQuery($field);
             if (
                 $value !== null
-                && (!is_string($value) || $value === '' || mb_strlen($value) > 255)
+                && (!is_string($value) || mb_strlen($value) > 255)
             ) {
                 $errors[] = [
                     'field' => $field,
@@ -188,6 +188,13 @@ class BookmarksController extends AppController
                 ];
             }
         }
+        $this->validateChoiceQuery($errors, 'density', ['High', 'Medium', 'Low']);
+        $this->validateChoiceQuery($errors, 'amount', [
+            'High',
+            'Medium',
+            'Low',
+            'Depleted',
+        ]);
 
         return $errors;
     }
@@ -195,24 +202,54 @@ class BookmarksController extends AppController
     /**
      * @param list<array{field: string, code: string, message: string}> $errors Validation errors.
      * @param string $field Query field.
-     * @param int $minimum Minimum value.
+     * @param list<string> $choices Supported values.
      * @return void
      */
-    private function validateIntegerQuery(array &$errors, string $field, int $minimum): void
+    private function validateChoiceQuery(array &$errors, string $field, array $choices): void
     {
         $value = $this->request->getQuery($field);
+        if (is_string($value) && $value !== '' && !in_array($value, $choices, true)) {
+            $errors[] = [
+                'field' => $field,
+                'code' => 'invalid',
+                'message' => "The {$field} field has an unsupported value.",
+            ];
+        }
+    }
+
+    /**
+     * @param list<array{field: string, code: string, message: string}> $errors Validation errors.
+     * @param string $field Query field.
+     * @param int $minimum Minimum value.
+     * @param int|null $maximum Maximum value.
+     * @return void
+     */
+    private function validateIntegerQuery(
+        array &$errors,
+        string $field,
+        int $minimum,
+        ?int $maximum = null,
+    ): void {
+        $value = $this->request->getQuery($field);
+        if ($value === '') {
+            return;
+        }
         if (
             $value !== null
             && (
                 !is_string($value)
                 || preg_match('/\A[0-9]+\z/', $value) !== 1
                 || (int)$value < $minimum
+                || ($maximum !== null && (int)$value > $maximum)
             )
         ) {
+            $range = $maximum === null
+                ? "at least {$minimum}"
+                : "from {$minimum} through {$maximum}";
             $errors[] = [
                 'field' => $field,
                 'code' => 'invalid',
-                'message' => "The {$field} field shall be an integer of at least {$minimum}.",
+                'message' => "The {$field} field shall be an integer {$range}.",
             ];
         }
     }
@@ -233,13 +270,13 @@ class BookmarksController extends AppController
             ] as $field
         ) {
             $value = $this->request->getQuery($field);
-            if (is_string($value)) {
+            if (is_string($value) && $value !== '') {
                 $filters[$field] = (int)$value;
             }
         }
         foreach (['scope', 'system_name', 'commodity', 'density', 'amount'] as $field) {
             $value = $this->request->getQuery($field);
-            if (is_string($value)) {
+            if (is_string($value) && $value !== '') {
                 $filters[$field] = $value;
             }
         }

@@ -31,6 +31,8 @@ type ProblemResponse = {
 const bookmarks = ref<Bookmark[]>([]);
 const loading = ref(true);
 const error = ref('');
+const systemOptions = ref<string[]>([]);
+const commodityOptions = ref<string[]>([]);
 const filters = ref({
   system_name: '',
   commodity: '',
@@ -102,6 +104,15 @@ async function loadSynchronization(): Promise<void> {
     } while (cursor !== null);
 
     bookmarks.value = loaded;
+    if (Object.values(filters.value).every(value => value === '')) {
+      systemOptions.value = [...new Set(loaded.map(bookmark => bookmark.system_name))]
+        .sort((left, right) => left.localeCompare(right));
+      commodityOptions.value = [...new Set(
+        loaded
+          .map(bookmark => bookmark.material)
+          .filter((value): value is string => value !== null),
+      )].sort((left, right) => left.localeCompare(right));
+    }
   } catch (cause) {
     error.value = cause instanceof Error
       ? cause.message
@@ -141,23 +152,52 @@ onMounted(loadSynchronization);
       <form class="filters" @submit.prevent="loadSynchronization">
         <label>
           System
-          <input v-model.trim="filters.system_name" type="text" maxlength="255">
+          <input
+            v-model.trim="filters.system_name"
+            type="text"
+            list="system-options"
+            maxlength="255"
+          >
+          <datalist id="system-options">
+            <option v-for="system in systemOptions" :key="system" :value="system" />
+          </datalist>
         </label>
         <label>
           Commodity
-          <input v-model.trim="filters.commodity" type="text" maxlength="255">
+          <select v-model="filters.commodity">
+            <option value=""></option>
+            <option v-for="commodity in commodityOptions" :key="commodity" :value="commodity">
+              {{ commodity }}
+            </option>
+          </select>
         </label>
         <label>
           Density
-          <input v-model.trim="filters.density" type="text" maxlength="255">
+          <select v-model="filters.density">
+            <option value=""></option>
+            <option value="High">High</option>
+            <option value="Medium">Medium</option>
+            <option value="Low">Low</option>
+          </select>
         </label>
         <label>
           Amount
-          <input v-model.trim="filters.amount" type="text" maxlength="255">
+          <select v-model="filters.amount">
+            <option value=""></option>
+            <option value="High">High</option>
+            <option value="Medium">Medium</option>
+            <option value="Low">Low</option>
+            <option value="Depleted">Depleted</option>
+          </select>
         </label>
         <label>
           Rigs
-          <input v-model="filters.rigs" type="number" min="0" inputmode="numeric">
+          <select v-model="filters.rigs">
+            <option value=""></option>
+            <option v-for="rigs in 6" :key="rigs" :value="String(rigs)">
+              {{ rigs }} or more
+            </option>
+          </select>
         </label>
         <button type="submit" :disabled="loading">Search</button>
       </form>
