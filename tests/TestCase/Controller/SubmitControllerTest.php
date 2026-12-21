@@ -411,6 +411,25 @@ class SubmitControllerTest extends TestCase
         );
     }
 
+    public function testDevelopmentAccessKeyCannotUploadOutsideDebugMode(): void
+    {
+        Configure::write('CrashCollective.developmentAccountEmail', '');
+        Configure::write('CrashCollective.developmentCommanderDisplayName', '');
+        Configure::write('CrashCollective.developmentPluginKey', '');
+        Configure::write('debug', false);
+
+        $this->post('/submit', [
+            'access_key' => self::PLUGIN_KEY,
+            'deposits' => [],
+        ]);
+
+        $this->assertResponseCode(401);
+        $this->assertJsonStringEqualsJsonString(
+            '{"error":{"code":"invalid_access_key","message":"The access key is not valid."}}',
+            (string)$this->_response->getBody(),
+        );
+    }
+
     public function testValidAccessKeyRequiresDepositArray(): void
     {
         $this->post('/submit', [

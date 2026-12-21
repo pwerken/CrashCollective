@@ -7,6 +7,7 @@ use App\Model\Exception\InvalidFeedCursorException;
 use App\Model\Exception\InvalidUploadException;
 use App\Model\Service\PluginDownloadFeed;
 use App\Model\Service\RhinoSpotterUploadService;
+use Cake\Core\Configure;
 use Cake\Http\Response;
 
 class SubmitController extends AppController
@@ -18,16 +19,15 @@ class SubmitController extends AppController
      */
     public function submit(): Response
     {
+        if (!Configure::read('debug')) {
+            return $this->invalidAccessKeyResponse();
+        }
+
         $accessKey = $this->request->getData('access_key');
         $account = $this->fetchTable('Accounts')->findByPluginKey($accessKey);
 
         if ($account === null) {
-            return $this->jsonResponse(401, [
-                'error' => [
-                    'code' => 'invalid_access_key',
-                    'message' => 'The access key is not valid.',
-                ],
-            ]);
+            return $this->invalidAccessKeyResponse();
         }
 
         $deposits = $this->request->getData('deposits');
@@ -79,6 +79,21 @@ class SubmitController extends AppController
         }
 
         return $this->jsonResponse(200, $body);
+    }
+
+    /**
+     * Build the response for an unavailable plugin credential.
+     *
+     * @return \Cake\Http\Response
+     */
+    private function invalidAccessKeyResponse(): Response
+    {
+        return $this->jsonResponse(401, [
+            'error' => [
+                'code' => 'invalid_access_key',
+                'message' => 'The access key is not valid.',
+            ],
+        ]);
     }
 
     /**

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "a4616350a250fa8be1f6fd973a15536e",
+    "content-hash": "19085780992bef89516c372f0dac7b2f",
     "packages": [
         {
             "name": "cakephp/cakephp",
@@ -6319,7 +6319,7 @@
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {
-        "php": ">=8.2"
+        "php": ">=8.4.1"
     },
     "platform-dev": {},
     "plugin-api-version": "2.6.0"
