@@ -10,7 +10,6 @@ use App\Model\Exception\InvalidDateTimeException;
 use App\Model\Table\BodiesTable;
 use App\Model\Table\DepositsTable;
 use App\Model\Table\PluginFeedEventsTable;
-use App\Security\PluginKeyDigest;
 use App\Synchronization\InvalidUploadException;
 use Cake\Chronos\Chronos;
 use Cake\Datasource\EntityInterface;
@@ -27,7 +26,7 @@ class SubmitController extends AppController
     public function submit(): Response
     {
         $accessKey = $this->request->getData('access_key');
-        $account = $this->findAccount($accessKey);
+        $account = $this->fetchTable('Accounts')->findByPluginKey($accessKey);
 
         if ($account === null) {
             return $this->jsonResponse(401, [
@@ -348,23 +347,6 @@ class SubmitController extends AppController
         throw new InvalidUploadException(
             $index,
             sprintf('The %s field is not valid.', $field),
-        );
-    }
-
-    /**
-     * Find the account that owns a plugin key.
-     *
-     * @param mixed $accessKey Submitted plugin key.
-     * @return \App\Model\Entity\Account|null
-     */
-    private function findAccount(mixed $accessKey): ?Account
-    {
-        if (!is_string($accessKey) || $accessKey === '') {
-            return null;
-        }
-
-        return $this->fetchTable('Accounts')->findByPluginKeyDigest(
-            PluginKeyDigest::hash($accessKey),
         );
     }
 

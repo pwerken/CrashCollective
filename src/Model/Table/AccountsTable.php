@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Model\Table;
 
 use App\Model\Entity\Account;
+use App\Security\PluginKeyDigest;
 use Cake\ORM\Table;
 use LogicException;
 
@@ -31,16 +32,22 @@ class AccountsTable extends Table
     }
 
     /**
-     * Find the account that owns a plugin key digest.
+     * Find the account that owns a plugin key.
      *
-     * @param string $digest Plugin key digest.
+     * @param mixed $accessKey Submitted plugin key.
      * @return \App\Model\Entity\Account|null
      */
-    public function findByPluginKeyDigest(string $digest): ?Account
+    public function findByPluginKey(mixed $accessKey): ?Account
     {
+        if (!is_string($accessKey) || $accessKey === '') {
+            return null;
+        }
+
         return $this->find()
             ->select(['id'])
-            ->where(['plugin_key_digest' => $digest])
+            ->where([
+                'plugin_key_digest' => PluginKeyDigest::hash($accessKey),
+            ])
             ->first();
     }
 
