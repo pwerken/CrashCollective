@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Test\TestCase\Controller;
 
 use App\Security\PluginKeyDigest;
+use Cake\Chronos\Chronos;
 use Cake\Core\Configure;
 use Cake\Datasource\ConnectionManager;
 use Cake\TestSuite\IntegrationTestTrait;
@@ -21,6 +22,7 @@ class SubmitControllerTest extends TestCase
     private mixed $developmentCommander;
     private mixed $developmentPluginKey;
     private mixed $debug;
+    private mixed $testNow;
 
     protected function setUp(): void
     {
@@ -36,6 +38,7 @@ class SubmitControllerTest extends TestCase
             'CrashCollective.developmentPluginKey',
         );
         $this->debug = Configure::read('debug');
+        $this->testNow = Chronos::getTestNow();
         Configure::write('debug', true);
         Configure::write('CrashCollective.developmentAccountEmail', self::ACCOUNT_EMAIL);
         Configure::write(
@@ -77,6 +80,7 @@ class SubmitControllerTest extends TestCase
             $this->developmentPluginKey,
         );
         Configure::write('debug', $this->debug);
+        Chronos::setTestNow($this->testNow);
 
         parent::tearDown();
     }
@@ -404,6 +408,73 @@ class SubmitControllerTest extends TestCase
             ->from('plugin_feed_events')
             ->execute()
             ->fetchAll('assoc'));
+    }
+
+    public function testSourceUpdateTimestampOutranksReceiptOrder(): void
+    {
+        $deposit = $this->fixtureDeposit();
+        $deposit['updated_at'] = null;
+        $this->uploadAt('2026-12-21 10:00:00', [$deposit]);
+        $this->assertResponseOk();
+
+        $deposit['amount'] = 'Very high';
+        $deposit['updated_at'] = '2026-12-19T11:21:31+01:00';
+        $this->uploadAt('2026-12-21 10:01:00', [$deposit]);
+        $this->assertResponseOk();
+        $this->assertSame('Very high', $this->storedSourceValue('amount'));
+
+        $deposit['amount'] = 'Low';
+        $deposit['updated_at'] = null;
+        $this->uploadAt('2026-12-21 10:02:00', [$deposit]);
+        $this->assertResponseOk();
+        $this->assertSame('Very high', $this->storedSourceValue('amount'));
+        $this->assertSame(
+            '2026-12-19 10:21:31',
+            $this->storedSourceValue('updated_at'),
+        );
+    }
+
+    public function testEqualUpdateTimestampUsesLatestReceipt(): void
+    {
+        $deposit = $this->fixtureDeposit();
+        $this->uploadAt('2026-12-21 10:00:00', [$deposit]);
+        $this->assertResponseOk();
+
+        $deposit['amount'] = 'Very high';
+        $this->uploadAt('2026-12-21 10:02:00', [$deposit]);
+        $this->assertResponseOk();
+        $this->assertSame('Very high', $this->storedSourceValue('amount'));
+
+        $deposit['amount'] = 'Low';
+        $this->uploadAt('2026-12-21 10:01:00', [$deposit]);
+        $this->assertResponseOk();
+        $this->assertSame('Very high', $this->storedSourceValue('amount'));
+        $this->assertSame(
+            '2026-12-21 10:02:00',
+            $this->storedSourceValue('received_at'),
+        );
+    }
+
+    public function testNullUpdateTimestampsUseLatestReceipt(): void
+    {
+        $deposit = $this->fixtureDeposit();
+        $deposit['updated_at'] = null;
+        $this->uploadAt('2026-12-21 10:00:00', [$deposit]);
+        $this->assertResponseOk();
+
+        $deposit['amount'] = 'Very high';
+        $this->uploadAt('2026-12-21 10:02:00', [$deposit]);
+        $this->assertResponseOk();
+        $this->assertSame('Very high', $this->storedSourceValue('amount'));
+
+        $deposit['amount'] = 'Low';
+        $this->uploadAt('2026-12-21 10:01:00', [$deposit]);
+        $this->assertResponseOk();
+        $this->assertSame('Very high', $this->storedSourceValue('amount'));
+        $this->assertSame(
+            '2026-12-21 10:02:00',
+            $this->storedSourceValue('received_at'),
+        );
     }
 
     public function testProbeRejectsInvalidAndFutureCursors(): void
@@ -1025,6 +1096,39 @@ class SubmitControllerTest extends TestCase
             'access_key' => self::PLUGIN_KEY,
             'deposits' => $deposits,
         ], JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION));
+    }
+
+    /**
+     * Upload deposits at a deterministic server receipt time.
+     *
+     * @param string $receivedAt Server receipt time.
+     * @param list<array<string, mixed>> $deposits Deposits to upload.
+     * @return void
+     */
+    private function uploadAt(string $receivedAt, array $deposits): void
+    {
+        Chronos::setTestNow(Chronos::parse($receivedAt));
+        $this->upload($deposits);
+    }
+
+    /**
+     * Read one value from the fixture source row.
+     *
+     * @param string $field Stored field.
+     * @return mixed
+     */
+    private function storedSourceValue(string $field): mixed
+    {
+        $source = ConnectionManager::get('test')
+            ->selectQuery()
+            ->select([$field])
+            ->from('deposits')
+            ->where(['deposit_type' => 'source'])
+            ->execute()
+            ->fetch('assoc');
+        $this->assertIsArray($source);
+
+        return $source[$field];
     }
 
     /**

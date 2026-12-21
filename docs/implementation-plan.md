@@ -10,8 +10,8 @@ The container deployment in milestone 7 is the first public release. Milestones 
 
 ## Implementation progress
 
-- Current milestone: 2. Bookmark upload compatibility and matching.
-- Next target: 2.3 Update ordering.
+- Current milestone: 3. Download protocol completion.
+- Next target: 3.1 Paged feed.
 - [x] Keep the initial development account and key outside source control.
 - [ ] Publish the browser API contract as an OpenAPI document before implementing real account behavior in milestone 6. Define request and response schemas, validation errors, authentication, and status codes from the [REST API design](design/rest-api-design.md).
 
@@ -42,10 +42,10 @@ This milestone delivers a demoable upload and download loop for one development 
    **Check:** Fixtures retain all supported and unknown uploaded data.
 2. [x] **Location identity:** Add system, body, and numbered-location identity. Separate the source bookmark from later crash-owned copies.
    **Check:** Source identity tests preserve the required matching fields.
-3. [ ] **Update ordering:** Prevent older source state from overwriting newer stored data after retries or delayed requests.
+3. [x] **Update ordering:** Prevent older source state from overwriting newer stored data after retries or delayed requests.
    **Check:** Out-of-order upload tests retain the newest stored state.
 
-- [ ] **Exit check:** current RhinoSpotter compatibility fixtures pass. Repeated and out-of-order uploads remain idempotent and preserve source data.
+- [x] **Exit check:** current RhinoSpotter compatibility fixtures pass. Repeated and out-of-order uploads remain idempotent and preserve source data.
 
 ## 3. Download protocol completion
 
