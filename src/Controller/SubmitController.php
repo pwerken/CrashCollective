@@ -252,7 +252,7 @@ class SubmitController extends AppController
         $accountId = (int)$account->id;
         $feedEvents->getConnection()->transactional(
             function () use ($accountId, $deposits, $feedEvents): void {
-                $feedEvents->publishUntrackedSources(
+                $feedEvents->backfillMissingEvents(
                     $accountId,
                     $deposits->findActiveSourcesForAccount($accountId),
                 );

@@ -79,13 +79,13 @@ class PluginFeedEventsTable extends Table
     }
 
     /**
-     * Publish active source deposits that existed before the feed was introduced.
+     * Backfill events for active source deposits that are not tracked.
      *
      * @param int $accountId Account ID.
      * @param list<\App\Model\Entity\Deposit> $deposits Current source deposits.
      * @return void
      */
-    public function publishUntrackedSources(int $accountId, array $deposits): void
+    public function backfillMissingEvents(int $accountId, array $deposits): void
     {
         $trackedIds = $this->find()
             ->select(['server_id'])
