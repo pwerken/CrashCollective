@@ -79,30 +79,6 @@ class PluginFeedEventsTable extends Table
     }
 
     /**
-     * Backfill events for active source deposits that are not tracked.
-     *
-     * @param int $accountId Account ID.
-     * @param list<\App\Model\Entity\Deposit> $deposits Current source deposits.
-     * @return void
-     */
-    public function backfillMissingEvents(int $accountId, array $deposits): void
-    {
-        $trackedIds = $this->find()
-            ->select(['server_id'])
-            ->where(['account_id' => $accountId])
-            ->all()
-            ->map(static fn(PluginFeedEvent $event): int => (int)$event->server_id)
-            ->toList();
-        $tracked = array_fill_keys($trackedIds, true);
-
-        foreach ($deposits as $deposit) {
-            if (!isset($tracked[(int)$deposit->id])) {
-                $this->upsert($accountId, $deposit);
-            }
-        }
-    }
-
-    /**
      * Return a page of source change events after the cursor.
      *
      * @param int $accountId Account ID.

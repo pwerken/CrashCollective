@@ -247,17 +247,8 @@ class SubmitController extends AppController
             ]);
         }
 
-        $deposits = $this->fetchTable('Deposits');
         $feedEvents = $this->fetchTable('PluginFeedEvents');
         $accountId = (int)$account->id;
-        $feedEvents->getConnection()->transactional(
-            function () use ($accountId, $deposits, $feedEvents): void {
-                $feedEvents->backfillMissingEvents(
-                    $accountId,
-                    $deposits->findActiveSourcesForAccount($accountId),
-                );
-            },
-        );
         $revision = $feedEvents->currentRevision($accountId);
         if ($after > $revision) {
             return $this->jsonResponse(400, [
