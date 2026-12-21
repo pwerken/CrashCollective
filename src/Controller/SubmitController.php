@@ -3,13 +3,13 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-use App\Model\Entity\Account;
-use App\Model\Entity\Body;
-use App\Model\Entity\Deposit;
-use App\Model\Exception\InvalidDateTimeException;
+use App\Model\Exception\InvalidFeedCursorException;
 use App\Model\Exception\InvalidUploadException;
-use Cake\Chronos\Chronos;
-use Cake\Datasource\EntityInterface;
+use App\Model\Service\PluginDownloadFeed;
+use App\Model\Service\RhinoSpotterUploadService;
+use App\Model\Table\BodiesTable;
+use App\Model\Table\DepositsTable;
+use App\Model\Table\PluginFeedEventsTable;
 use Cake\Http\Response;
 use LogicException;
 
@@ -54,15 +54,24 @@ class SubmitController extends AppController
         }
 
         if ($deposits === []) {
-            return $this->downloadChanges(
-                $account,
-                $this->afterCursor(),
-            );
+            $after = $this->afterCursor();
+            if ($after === null) {
+                return $this->invalidCursorResponse(
+                    'The after field shall be a non-negative integer.',
+                );
+            }
+
+            try {
+                $body = $this->downloadFeed()->pageAfter($account, $after);
+            } catch (InvalidFeedCursorException $exception) {
+                return $this->invalidCursorResponse($exception->getMessage());
+            }
+
+            return $this->jsonResponse(200, $body);
         }
 
         try {
-            $entities = $this->depositEntities($account, $deposits);
-            $uploadedRows = $this->storeUploads($entities);
+            $body = $this->uploadService()->upload($account, $deposits);
         } catch (InvalidUploadException $exception) {
             return $this->jsonResponse(400, [
                 'error' => [
@@ -73,199 +82,7 @@ class SubmitController extends AppController
             ]);
         }
 
-        $feedEvents = $this->fetchTable('PluginFeedEvents');
-        $downloadDeposits = array_map(
-            $feedEvents->downloadPayload(...),
-            $uploadedRows,
-        );
-
-        return $this->jsonResponse(200, [
-            'rev' => $feedEvents->currentRevision((int)$account->id),
-            'deposits' => $downloadDeposits,
-            'more' => false,
-        ]);
-    }
-
-    /**
-     * Convert RhinoSpotter upload values to model entities.
-     *
-     * @param \App\Model\Entity\Account $account Authenticated account.
-     * @param array<mixed> $deposits Uploaded deposits.
-     * @return list<array{body: \App\Model\Entity\Body, deposit: \App\Model\Entity\Deposit}>
-     */
-    private function depositEntities(
-        Account $account,
-        array $deposits,
-    ): array {
-        $bodies = $this->fetchTable('Bodies');
-        $depositTable = $this->fetchTable('Deposits');
-        $receivedAt = Chronos::now()->toDateTimeString();
-        $entities = [];
-        $bodyFields = array_flip(['system_address', 'system', 'body_id', 'body']);
-        $depositFields = array_flip([
-            'location',
-            'commander',
-            'latitude',
-            'longitude',
-            'heading',
-            'planet_radius',
-            'material',
-            'rigs',
-            'amount',
-            'density',
-            'terrain',
-            'depleted',
-            'depleted_at',
-            'mined_again_at',
-            'marked_at',
-            'updated_at',
-        ]);
-
-        foreach ($deposits as $index => $deposit) {
-            if (!is_array($deposit)) {
-                throw new InvalidUploadException(
-                    $index,
-                    'Each deposit shall be an object.',
-                );
-            }
-
-            $bodyValues = array_replace(
-                array_fill_keys(array_keys($bodyFields), null),
-                ['system' => '', 'body' => ''],
-                array_intersect_key($deposit, $bodyFields),
-            );
-            $bodyValues['system'] ??= '';
-            $bodyValues['body'] ??= '';
-            $body = $bodies->newEntity($bodyValues);
-
-            try {
-                $sourceValues = array_replace(
-                    array_fill_keys(array_keys($depositFields), null),
-                    array_intersect_key($deposit, $depositFields),
-                );
-                $sourceValues['location'] ??= 0;
-                $sourceValues['commander'] ??= 'anonymous';
-                $source = $depositTable->newEntity($sourceValues + [
-                    'deposit_type' => 'source',
-                    'account_id' => $account->id,
-                    'crash_id' => null,
-                    'plugin_deposit_id' => $deposit['id'] ?? null,
-                    'received_at' => $receivedAt,
-                    'payload_snapshot' => json_encode(
-                        $deposit,
-                        JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION,
-                    ),
-                    'removed_at' => null,
-                ]);
-            } catch (InvalidDateTimeException $exception) {
-                throw new InvalidUploadException($index, $exception->getMessage());
-            }
-
-            if (!$body instanceof Body || !$source instanceof Deposit) {
-                throw new LogicException('The upload models returned unexpected entities.');
-            }
-
-            $this->throwEntityErrors($index, $body);
-            $this->throwEntityErrors($index, $source);
-
-            $entities[] = [
-                'body' => $body,
-                'deposit' => $source,
-            ];
-        }
-
-        return $entities;
-    }
-
-    /**
-     * Store a batch of RhinoSpotter bookmarks.
-     *
-     * @param list<array{body: \App\Model\Entity\Body, deposit: \App\Model\Entity\Deposit}> $uploads
-     * @return list<\App\Model\Entity\Deposit>
-     */
-    private function storeUploads(array $uploads): array
-    {
-        $bodies = $this->fetchTable('Bodies');
-        $deposits = $this->fetchTable('Deposits');
-        $feedEvents = $this->fetchTable('PluginFeedEvents');
-        $storedSources = [];
-        $deposits->getConnection()->transactional(
-            function () use ($uploads, $bodies, $deposits, $feedEvents, &$storedSources): void {
-                foreach ($uploads as $upload) {
-                    $storedBody = $bodies->storeUploadIdentity($upload['body']);
-                    $uploadedDeposit = $upload['deposit'];
-                    $storedDeposit = $deposits->findSource(
-                        (int)$uploadedDeposit->account_id,
-                        (int)$uploadedDeposit->plugin_deposit_id,
-                    );
-                    if ($storedDeposit === null) {
-                        $storedDeposit = $uploadedDeposit;
-                        $changed = true;
-                    } else {
-                        $changed = $storedDeposit->payload_snapshot
-                            !== $uploadedDeposit->payload_snapshot
-                            || (int)$storedDeposit->body_record_id !== (int)$storedBody->id
-                            || $storedDeposit->removed_at !== null;
-                        $storedDeposit = $deposits->patchEntity(
-                            $storedDeposit,
-                            $uploadedDeposit->toArray(),
-                        );
-                    }
-
-                    $storedDeposit->body_record_id = $storedBody->id;
-                    $saved = $deposits->saveOrFail($storedDeposit);
-                    if (!$saved instanceof Deposit) {
-                        throw new LogicException('DepositsTable saved an unexpected entity.');
-                    }
-                    if ($changed) {
-                        $feedEvents->upsert((int)$saved->account_id, $saved);
-                    }
-                    $storedSources[(int)$saved->id] = $saved;
-                    unset($changed);
-                }
-            },
-        );
-
-        return array_values($storedSources);
-    }
-
-    /**
-     * Return changes after an independent plugin cursor.
-     *
-     * @param \App\Model\Entity\Account $account Authenticated account.
-     * @param int|null $after Requested exclusive revision.
-     * @return \Cake\Http\Response
-     */
-    private function downloadChanges(Account $account, ?int $after): Response
-    {
-        if ($after === null) {
-            return $this->jsonResponse(400, [
-                'error' => [
-                    'code' => 'invalid_after',
-                    'message' => 'The after field shall be a non-negative integer.',
-                ],
-            ]);
-        }
-
-        $feedEvents = $this->fetchTable('PluginFeedEvents');
-        $accountId = (int)$account->id;
-        $revision = $feedEvents->currentRevision($accountId);
-        if ($after > $revision) {
-            return $this->jsonResponse(400, [
-                'error' => [
-                    'code' => 'invalid_after',
-                    'message' => 'The after field shall not exceed the current revision.',
-                ],
-            ]);
-        }
-
-        $page = $feedEvents->pageAfter($accountId, $after);
-
-        return $this->jsonResponse(200, [
-            'rev' => $page['revision'],
-            'deposits' => $page['deposits'],
-            'more' => $page['more'],
-        ]);
+        return $this->jsonResponse(200, $body);
     }
 
     /**
@@ -294,23 +111,60 @@ class SubmitController extends AppController
     }
 
     /**
-     * @param int $index Deposit array index.
-     * @param \Cake\Datasource\EntityInterface $entity Marshalled entity.
-     * @return void
+     * Build a cursor validation response.
+     *
+     * @param string $message Validation message.
+     * @return \Cake\Http\Response
      */
-    private function throwEntityErrors(
-        int $index,
-        EntityInterface $entity,
-    ): void {
-        if (!$entity->hasErrors()) {
-            return;
-        }
+    private function invalidCursorResponse(string $message): Response
+    {
+        return $this->jsonResponse(400, [
+            'error' => [
+                'code' => 'invalid_after',
+                'message' => $message,
+            ],
+        ]);
+    }
 
-        $field = (string)array_key_first($entity->getErrors());
-        throw new InvalidUploadException(
-            $index,
-            sprintf('The %s field is not valid.', $field),
+    /**
+     * Build the upload workflow with CakePHP's configured tables.
+     *
+     * @return \App\Model\Service\RhinoSpotterUploadService
+     */
+    private function uploadService(): RhinoSpotterUploadService
+    {
+        return new RhinoSpotterUploadService(
+            $this->table('Bodies', BodiesTable::class),
+            $this->table('Deposits', DepositsTable::class),
+            $this->table('PluginFeedEvents', PluginFeedEventsTable::class),
         );
     }
 
+    /**
+     * Build the feed workflow with CakePHP's configured table.
+     *
+     * @return \App\Model\Service\PluginDownloadFeed
+     */
+    private function downloadFeed(): PluginDownloadFeed
+    {
+        return new PluginDownloadFeed(
+            $this->table('PluginFeedEvents', PluginFeedEventsTable::class),
+        );
+    }
+
+    /**
+     * @template T of \Cake\ORM\Table
+     * @param string $name Table alias.
+     * @param class-string<T> $class Expected table class.
+     * @return T
+     */
+    private function table(string $name, string $class): object
+    {
+        $table = $this->fetchTable($name);
+        if (!$table instanceof $class) {
+            throw new LogicException(sprintf('%s table resolved to an unexpected class.', $name));
+        }
+
+        return $table;
+    }
 }
