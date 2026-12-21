@@ -7,7 +7,7 @@ use App\Model\Entity\Account;
 use App\Model\Entity\Body;
 use App\Model\Entity\Deposit;
 use App\Model\Exception\InvalidDateTimeException;
-use App\Synchronization\InvalidUploadException;
+use App\Model\Exception\InvalidUploadException;
 use Cake\Chronos\Chronos;
 use Cake\Datasource\EntityInterface;
 use Cake\Http\Response;

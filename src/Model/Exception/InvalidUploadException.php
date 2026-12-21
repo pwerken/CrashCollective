@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-namespace App\Synchronization;
+namespace App\Model\Exception;
 
 use InvalidArgumentException;
 
