@@ -740,6 +740,77 @@ class SubmitControllerTest extends TestCase
         $this->assertFalse($deletedClient['more']);
     }
 
+    public function testFeedCompactionRetainsTombstonesForDelayedCursors(): void
+    {
+        $deposit = $this->fixtureDeposit();
+        $this->upload([$deposit]);
+        $this->assertResponseOk();
+        $upload = json_decode(
+            (string)$this->_response->getBody(),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+        $serverId = $upload['deposits'][0]['id'];
+
+        $deposit['amount'] = 'Very high';
+        $deposit['updated_at'] = '2026-12-21T12:00:00+00:00';
+        $this->upload([$deposit]);
+        $this->assertResponseOk();
+
+        $activeEvents = ConnectionManager::get('test')
+            ->selectQuery()
+            ->select(['revision', 'change_type'])
+            ->from('plugin_feed_events')
+            ->where(['server_id' => $serverId])
+            ->execute()
+            ->fetchAll('assoc');
+        $this->assertCount(1, $activeEvents);
+        $this->assertSame(2, (int)$activeEvents[0]['revision']);
+        $this->assertSame('upsert', $activeEvents[0]['change_type']);
+
+        $account = $this->getTableLocator()
+            ->get('Accounts')
+            ->findByPluginKey(self::PLUGIN_KEY);
+        $this->assertNotNull($account);
+        $this->assertTrue((new SourceBookmarkRemover())->remove($account, $serverId));
+
+        $deposit['amount'] = 'Medium';
+        $deposit['updated_at'] = '2026-12-21T13:00:00+00:00';
+        $this->upload([$deposit]);
+        $this->assertResponseOk();
+
+        $events = ConnectionManager::get('test')
+            ->selectQuery()
+            ->select(['revision', 'change_type', 'payload_snapshot'])
+            ->from('plugin_feed_events')
+            ->where(['server_id' => $serverId])
+            ->orderBy(['revision' => 'ASC'])
+            ->execute()
+            ->fetchAll('assoc');
+        $this->assertSame(
+            ['deleted', 'upsert'],
+            array_column($events, 'change_type'),
+        );
+        $this->assertSame(
+            [3, 4],
+            array_map(
+                static fn(array $event): int => (int)$event['revision'],
+                $events,
+            ),
+        );
+
+        $delayedClient = $this->probeWithFeatures(2, ['deleted']);
+        $this->assertSame(4, $delayedClient['rev']);
+        $this->assertCount(2, $delayedClient['deposits']);
+        $this->assertSame(
+            ['deleted' => true],
+            ['deleted' => $delayedClient['deposits'][0]['deleted']],
+        );
+        $this->assertSame($serverId, $delayedClient['deposits'][0]['id']);
+        $this->assertSame($serverId, $delayedClient['deposits'][1]['id']);
+        $this->assertSame('Medium', $delayedClient['deposits'][1]['amount']);
+    }
+
     public function testInvalidAccessKeyCannotUpload(): void
     {
         $this->post('/submit', [

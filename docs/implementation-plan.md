@@ -10,8 +10,8 @@ The container deployment in milestone 7 is the first public release. Milestones 
 
 ## Implementation progress
 
-- Current milestone: 3. Download protocol completion.
-- Next target: 3.4 Feed retention.
+- Current milestone: 4. Private bookmark browsing.
+- Next target: 4.1 Authorized browser API.
 - [x] Keep the initial development account and key outside source control.
 - [ ] Publish the browser API contract as an OpenAPI document before implementing real account behavior in milestone 6. Define request and response schemas, validation errors, authentication, and status codes from the [REST API design](design/rest-api-design.md).
 
@@ -55,10 +55,10 @@ This milestone delivers a demoable upload and download loop for one development 
    **Check:** Two installations with independent cursors receive the same required state.
 3. [x] **Delete feed state:** Emit tombstones when a source row becomes unavailable.
    **Check:** A removed source row produces a deletion event. Clients that request the `deleted` feature receive it. Older clients skip it and advance their cursor past it.
-4. [ ] **Feed retention:** Retain compact tombstones indefinitely and compact superseded active change events.
+4. [x] **Feed retention:** Retain compact tombstones indefinitely and compact superseded active change events.
    **Check:** A delayed cursor receives required tombstones after compaction.
 
-- [ ] **Exit check:** protocol tests cover initial cursor `0`, empty probes, retries, page boundaries, reloads, multiple installations, stable IDs, and delayed cursors.
+- [x] **Exit check:** protocol tests cover initial cursor `0`, empty probes, retries, page boundaries, reloads, multiple installations, stable IDs, and delayed cursors.
 
 ## 4. Private bookmark browsing
 

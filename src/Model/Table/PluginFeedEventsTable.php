@@ -111,13 +111,19 @@ class PluginFeedEventsTable extends Table
                         JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION,
                     ),
                 ];
-                $event = $this->findOrCreate([
+                $event = $this->newEntity($values + [
                     'account_id' => $accountId,
                     'server_id' => $serverId,
-                ], $values);
-                $this->patchEntity($event, $values);
+                ]);
+                $saved = $this->saveOrFail($event);
+                $this->deleteAll([
+                    'account_id' => $accountId,
+                    'server_id' => $serverId,
+                    'change_type' => 'upsert',
+                    'revision <' => $saved->revision,
+                ]);
 
-                return $this->saveOrFail($event);
+                return $saved;
             },
         );
 
