@@ -4,8 +4,6 @@ declare(strict_types=1);
 namespace App\Model\Service;
 
 use App\Model\Entity\Account;
-use App\Model\Table\DepositsTable;
-use App\Model\Table\PluginFeedEventsTable;
 use Cake\Chronos\Chronos;
 use Cake\ORM\TableRegistry;
 
@@ -26,8 +24,10 @@ final class SourceBookmarkRemover
      */
     public function remove(Account $account, int $serverId): bool
     {
-        $deposits = $this->deposits();
-        $feedEvents = $this->feedEvents();
+        /** @var \App\Model\Table\DepositsTable $deposits */
+        $deposits = TableRegistry::getTableLocator()->get('Deposits');
+        /** @var \App\Model\Table\PluginFeedEventsTable $feedEvents */
+        $feedEvents = TableRegistry::getTableLocator()->get('PluginFeedEvents');
 
         return $deposits->getConnection()->transactional(
             function () use ($account, $serverId, $deposits, $feedEvents): bool {
@@ -50,27 +50,5 @@ final class SourceBookmarkRemover
                 return true;
             },
         );
-    }
-
-    /**
-     * @return \App\Model\Table\DepositsTable
-     */
-    private function deposits(): DepositsTable
-    {
-        /** @var \App\Model\Table\DepositsTable $table */
-        $table = TableRegistry::getTableLocator()->get('Deposits');
-
-        return $table;
-    }
-
-    /**
-     * @return \App\Model\Table\PluginFeedEventsTable
-     */
-    private function feedEvents(): PluginFeedEventsTable
-    {
-        /** @var \App\Model\Table\PluginFeedEventsTable $table */
-        $table = TableRegistry::getTableLocator()->get('PluginFeedEvents');
-
-        return $table;
     }
 }

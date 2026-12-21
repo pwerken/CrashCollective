@@ -5,9 +5,6 @@ namespace App\Model\Service;
 
 use App\Model\Entity\Account;
 use App\Model\Entity\Deposit;
-use App\Model\Table\AccountsTable;
-use App\Model\Table\DepositsTable;
-use App\Model\Table\PluginFeedEventsTable;
 use Cake\Core\Configure;
 use Cake\ORM\TableRegistry;
 use DateTimeInterface;
@@ -38,7 +35,9 @@ final class SynchronizationStatusReader
             return null;
         }
 
-        $deposits = $this->deposits()->findSynchronizationSourcesForAccount(
+        /** @var \App\Model\Table\DepositsTable $depositTable */
+        $depositTable = TableRegistry::getTableLocator()->get('Deposits');
+        $deposits = $depositTable->findSynchronizationSourcesForAccount(
             (int)$account->id,
         );
         $latestUploadAt = null;
@@ -47,6 +46,8 @@ final class SynchronizationStatusReader
                 $latestUploadAt = $deposit->received_at;
             }
         }
+        /** @var \App\Model\Table\PluginFeedEventsTable $feedEvents */
+        $feedEvents = TableRegistry::getTableLocator()->get('PluginFeedEvents');
 
         return [
             'bookmarks' => array_values(array_map(
@@ -56,7 +57,7 @@ final class SynchronizationStatusReader
             'status' => [
                 'bookmark_count' => count($deposits),
                 'latest_upload_at' => $latestUploadAt?->format(DateTimeInterface::ATOM),
-                'download_revision' => $this->feedEvents()->currentRevision(
+                'download_revision' => $feedEvents->currentRevision(
                     (int)$account->id,
                 ),
             ],
@@ -76,7 +77,9 @@ final class SynchronizationStatusReader
             return null;
         }
 
-        $account = $this->accounts()->find()
+        /** @var \App\Model\Table\AccountsTable $accounts */
+        $accounts = TableRegistry::getTableLocator()->get('Accounts');
+        $account = $accounts->find()
             ->select(['id'])
             ->where(['email' => $email])
             ->first();
@@ -107,38 +110,5 @@ final class SynchronizationStatusReader
             'commander' => $deposit->commander,
             'received_at' => $deposit->received_at->format(DateTimeInterface::ATOM),
         ];
-    }
-
-    /**
-     * @return \App\Model\Table\AccountsTable
-     */
-    private function accounts(): AccountsTable
-    {
-        /** @var \App\Model\Table\AccountsTable $table */
-        $table = TableRegistry::getTableLocator()->get('Accounts');
-
-        return $table;
-    }
-
-    /**
-     * @return \App\Model\Table\DepositsTable
-     */
-    private function deposits(): DepositsTable
-    {
-        /** @var \App\Model\Table\DepositsTable $table */
-        $table = TableRegistry::getTableLocator()->get('Deposits');
-
-        return $table;
-    }
-
-    /**
-     * @return \App\Model\Table\PluginFeedEventsTable
-     */
-    private function feedEvents(): PluginFeedEventsTable
-    {
-        /** @var \App\Model\Table\PluginFeedEventsTable $table */
-        $table = TableRegistry::getTableLocator()->get('PluginFeedEvents');
-
-        return $table;
     }
 }
