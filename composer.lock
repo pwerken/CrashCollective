@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "dcff26450983e2d53e2b28995487343b",
+    "content-hash": "a4616350a250fa8be1f6fd973a15536e",
     "packages": [
         {
             "name": "cakephp/cakephp",
@@ -1482,6 +1482,63 @@
                 "source": "https://github.com/cakephp/twig-view"
             },
             "time": "2026-11-26T19:35:36+00:00"
+        },
+        {
+            "name": "chrisshick/cakephp-agent",
+            "version": "v0.9.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/chrisShick/cakephp-agent.git",
+                "reference": "e70b54dda1cda2ac564628a5985f412e14783a92"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/chrisShick/cakephp-agent/zipball/e70b54dda1cda2ac564628a5985f412e14783a92",
+                "reference": "e70b54dda1cda2ac564628a5985f412e14783a92",
+                "shasum": ""
+            },
+            "require": {
+                "composer/semver": "^3.4",
+                "php": "^8.2"
+            },
+            "require-dev": {
+                "phpstan/phpstan": "^2.1",
+                "phpunit/phpunit": "^11.5"
+            },
+            "bin": [
+                "bin/cakephp-agent"
+            ],
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "CakePhpAgent\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "CakePHP Agent Contributors"
+                }
+            ],
+            "description": "AI engineering knowledge platform for CakePHP 5 — rules, skills, extensions, and installer for Cursor, Claude Code, and Codex.",
+            "keywords": [
+                "Agent",
+                "ai",
+                "cakephp",
+                "claude",
+                "codex",
+                "cursor",
+                "rules",
+                "skills"
+            ],
+            "support": {
+                "issues": "https://github.com/chrisShick/cakephp-agent/issues",
+                "source": "https://github.com/chrisShick/cakephp-agent/tree/v0.9.0"
+            },
+            "time": "2026-08-11T03:53:47+00:00"
         },
         {
             "name": "composer/class-map-generator",
