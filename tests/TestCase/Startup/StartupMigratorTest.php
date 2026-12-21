@@ -53,18 +53,18 @@ class StartupMigratorTest extends TestCase
             ]);
             $connection->insert('bodies', [
                 'system_address' => 1,
-                'system_name' => 'Retained system',
+                'system' => 'Retained system',
                 'body_id' => 2,
-                'name' => 'Retained body',
+                'body' => 'Retained body',
             ]);
             $connection->insert('deposits', [
                 'deposit_type' => 'source',
                 'account_id' => 1,
                 'plugin_deposit_id' => 3,
                 'body_record_id' => 1,
-                'location_key' => 4,
-                'attribution' => 'CMDR Retained',
-                'commodity' => 'Alexandrite',
+                'location' => 4,
+                'commander' => 'CMDR Retained',
+                'material' => 'Alexandrite',
                 'density' => 'High',
                 'amount' => 'Low',
                 'received_at' => '2026-12-20 00:00:00',

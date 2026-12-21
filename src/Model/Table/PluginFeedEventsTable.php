@@ -169,7 +169,7 @@ class PluginFeedEventsTable extends Table
         }
 
         $payload['id'] = (int)$deposit->id;
-        $payload['spotted_by'] = $deposit->attribution;
+        $payload['spotted_by'] = $deposit->commander;
 
         return $payload;
     }

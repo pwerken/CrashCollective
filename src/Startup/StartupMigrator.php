@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Startup;
 
+use Cake\Cache\Cache;
 use Cake\Core\Configure;
 use Cake\Database\Driver\Sqlite;
 use Cake\Datasource\ConnectionManager;
@@ -37,6 +38,8 @@ class StartupMigrator
         if (!$migrations->migrate()) {
             throw new RuntimeException('Database migration failed. The application cannot start.');
         }
+
+        Cache::clear('_cake_model_');
     }
 
     /**

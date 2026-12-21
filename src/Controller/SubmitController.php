@@ -123,6 +123,25 @@ class SubmitController extends AppController
     ): array {
         $receivedAt = Chronos::now()->toDateTimeString();
         $entities = [];
+        $bodyFields = array_flip(['system_address', 'system', 'body_id', 'body']);
+        $depositFields = array_flip([
+            'location',
+            'commander',
+            'latitude',
+            'longitude',
+            'heading',
+            'planet_radius',
+            'material',
+            'rigs',
+            'amount',
+            'density',
+            'terrain',
+            'depleted',
+            'depleted_at',
+            'mined_again_at',
+            'marked_at',
+            'updated_at',
+        ]);
 
         foreach ($deposits as $index => $deposit) {
             if (!is_array($deposit)) {
@@ -132,40 +151,33 @@ class SubmitController extends AppController
                 );
             }
 
-            $body = $bodies->newEntity([
-                'system_address' => $deposit['system_address'] ?? null,
-                'system_name' => $deposit['system'] ?? '',
-                'body_id' => $deposit['body_id'] ?? null,
-                'name' => $deposit['body'] ?? '',
-            ]);
+            $bodyValues = array_replace(
+                array_fill_keys(array_keys($bodyFields), null),
+                ['system' => '', 'body' => ''],
+                array_intersect_key($deposit, $bodyFields),
+            );
+            $bodyValues['system'] ??= '';
+            $bodyValues['body'] ??= '';
+            $body = $bodies->newEntity($bodyValues);
+
             try {
-                $source = $depositTable->newEntity([
-                'deposit_type' => 'source',
-                'account_id' => $account->id,
-                'crash_id' => null,
-                'plugin_deposit_id' => $deposit['id'] ?? null,
-                'location_key' => $deposit['location'] ?? 0,
-                'attribution' => $deposit['commander'] ?? 'anonymous',
-                'latitude' => $deposit['latitude'] ?? null,
-                'longitude' => $deposit['longitude'] ?? null,
-                'heading' => $deposit['heading'] ?? null,
-                'planet_radius' => $deposit['planet_radius'] ?? null,
-                'commodity' => $deposit['material'] ?? null,
-                'rigs' => $deposit['rigs'] ?? null,
-                'amount' => $deposit['amount'] ?? null,
-                'density' => $deposit['density'] ?? null,
-                'terrain' => $deposit['terrain'] ?? null,
-                'depleted' => $deposit['depleted'] ?? null,
-                'depleted_at' => $deposit['depleted_at'] ?? null,
-                'mined_again_at' => $deposit['mined_again_at'] ?? null,
-                'marked_at' => $deposit['marked_at'] ?? null,
-                'source_updated_at' => $deposit['updated_at'] ?? null,
-                'received_at' => $receivedAt,
-                'payload_snapshot' => json_encode(
-                    $deposit,
-                    JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION,
-                ),
-                'removed_at' => null,
+                $sourceValues = array_replace(
+                    array_fill_keys(array_keys($depositFields), null),
+                    array_intersect_key($deposit, $depositFields),
+                );
+                $sourceValues['location'] ??= 0;
+                $sourceValues['commander'] ??= 'anonymous';
+                $source = $depositTable->newEntity($sourceValues + [
+                    'deposit_type' => 'source',
+                    'account_id' => $account->id,
+                    'crash_id' => null,
+                    'plugin_deposit_id' => $deposit['id'] ?? null,
+                    'received_at' => $receivedAt,
+                    'payload_snapshot' => json_encode(
+                        $deposit,
+                        JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION,
+                    ),
+                    'removed_at' => null,
                 ]);
             } catch (InvalidDateTimeException $exception) {
                 throw new InvalidUploadException($index, $exception->getMessage());

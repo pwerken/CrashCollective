@@ -8,9 +8,9 @@ use Cake\ORM\Entity;
 /**
  * @property int $id
  * @property int|null $system_address
- * @property string $system_name
+ * @property string $system
  * @property int|null $body_id
- * @property string $name
+ * @property string $body
  */
 class Body extends Entity
 {

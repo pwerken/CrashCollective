@@ -37,7 +37,7 @@ The inspected plugin documents the contract in `docs/UPLOAD.md` and `docs/API.md
 | Team-download metadata | `team`, `server_id`, `depleted_by`, `deleted_on_server` |
 
 This is the plugin's exposed bookmark shape. It includes fields used only for downloaded team bookmarks as well as fields in uploaded bookmarks.
-RhinoSpotter stores this value locally as `commodity`; its API and upload format expose it as `material`. CrashCollective uses `commodity` for the domain field and preserves the original wire payload.
+RhinoSpotter stores this value locally as `commodity`; its API and upload format expose it as `material`. CrashCollective stores the uploaded field as `material` and preserves the original wire payload.
 
 ## Local coverage maps
 

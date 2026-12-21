@@ -40,7 +40,7 @@ class SubmitControllerTest extends TestCase
         $connection = ConnectionManager::get('test');
         $connection->delete('accounts', ['email' => self::ACCOUNT_EMAIL]);
         $connection->delete('accounts', ['email' => self::SECOND_ACCOUNT_EMAIL]);
-        $connection->delete('bodies', ['system_name' => 'Test System']);
+        $connection->delete('bodies', ['system' => 'Test System']);
 
         parent::tearDown();
     }
@@ -93,12 +93,12 @@ class SubmitControllerTest extends TestCase
             ->execute()
             ->fetchAll('assoc');
         $this->assertCount(1, $stored);
-        $this->assertSame(3, (int)$stored[0]['location_key']);
-        $this->assertSame('Monazite', $stored[0]['commodity']);
+        $this->assertSame(3, (int)$stored[0]['location']);
+        $this->assertSame('Monazite', $stored[0]['material']);
         $this->assertSame(5, (int)$stored[0]['rigs']);
-        $this->assertSame('Fixture Commander', $stored[0]['attribution']);
+        $this->assertSame('Fixture Commander', $stored[0]['commander']);
         $this->assertSame('2026-12-18 09:20:30', $stored[0]['depleted_at']);
-        $this->assertSame('2026-12-19 10:21:31', $stored[0]['source_updated_at']);
+        $this->assertSame('2026-12-19 10:21:31', $stored[0]['updated_at']);
         $this->assertSame(
             $deposit,
             json_decode(
@@ -111,11 +111,11 @@ class SubmitControllerTest extends TestCase
         $bodies = $connection->selectQuery()
             ->select('*')
             ->from('bodies')
-            ->where(['system_name' => 'Test System'])
+            ->where(['system' => 'Test System'])
             ->execute()
             ->fetchAll('assoc');
         $this->assertCount(1, $bodies);
-        $this->assertSame($deposit['body'], $bodies[0]['name']);
+        $this->assertSame($deposit['body'], $bodies[0]['body']);
 
         $events = $connection->selectQuery()
             ->select(['id'])

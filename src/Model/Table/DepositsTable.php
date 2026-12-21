@@ -24,7 +24,7 @@ class DepositsTable extends Table
                 'depleted_at',
                 'mined_again_at',
                 'marked_at',
-                'source_updated_at',
+                'updated_at',
             ],
         ]);
         $this->addBehavior('Timestamp', [

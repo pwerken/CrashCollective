@@ -18,7 +18,7 @@ class BodiesTable extends Table
         parent::initialize($config);
 
         $this->setTable('bodies');
-        $this->setDisplayField('name');
+        $this->setDisplayField('body');
         $this->setPrimaryKey('id');
     }
 
@@ -34,17 +34,17 @@ class BodiesTable extends Table
             ->select([
                 'id',
                 'system_address',
-                'system_name',
+                'system',
                 'body_id',
-                'name',
+                'body',
             ])
             ->where($this->identityConditions($uploadedBody))
             ->first();
         $values = $uploadedBody->extract([
             'system_address',
-            'system_name',
+            'system',
             'body_id',
-            'name',
+            'body',
         ]);
 
         if ($body === null) {
@@ -83,15 +83,15 @@ class BodiesTable extends Table
             return [
                 'system_address' => $systemAddress,
                 'body_id IS' => null,
-                'name' => $body->name,
+                'body' => $body->body,
             ];
         }
 
         return [
             'system_address IS' => null,
-            'system_name' => $body->system_name,
+            'system' => $body->system,
             $bodyId === null ? 'body_id IS' : 'body_id' => $bodyId,
-            'name' => $body->name,
+            'body' => $body->body,
         ];
     }
 }
