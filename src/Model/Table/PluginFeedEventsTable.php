@@ -56,22 +56,20 @@ class PluginFeedEventsTable extends Table
     public function upsert(int $accountId, Deposit $deposit): PluginFeedEvent
     {
         $payload = $this->downloadPayload($deposit);
-        $revision = $this->currentRevision($accountId) + 1;
-        $event = $this->newEntity([
-            'account_id' => $accountId,
-            'revision' => $revision,
-            'server_id' => $deposit->id,
+        $values = [
+            'revision' => $this->currentRevision($accountId) + 1,
             'change_type' => 'upsert',
             'payload_snapshot' => json_encode(
                 $payload,
                 JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION,
             ),
-        ]);
-
-        $this->deleteAll([
+        ];
+        $event = $this->findOrCreate([
             'account_id' => $accountId,
             'server_id' => $deposit->id,
-        ]);
+        ], $values);
+        $this->patchEntity($event, $values);
+
         $saved = $this->saveOrFail($event);
         if (!$saved instanceof PluginFeedEvent) {
             throw new LogicException('PluginFeedEventsTable saved an unexpected entity.');
