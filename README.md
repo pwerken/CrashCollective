@@ -16,15 +16,20 @@ npm ci
 Copy `config/.env.example` to `config/.env` for local development. Set
 `DEVELOPMENT_ACCOUNT_EMAIL`, `DEVELOPMENT_COMMANDER_DISPLAY_NAME`, and
 `DEVELOPMENT_PLUGIN_KEY` before you start the application. Keep the file outside
-source control. The application creates or updates the development account at
-startup. Development access is enabled only in debug mode.
+source control. The startup command creates or updates the development account.
+Development access is enabled only in debug mode.
 
-Then build the SPA and start CakePHP:
+Prepare persistent state once, build the SPA, and start CakePHP:
 
 ```bash
+bin/cake startup
 npm run build
 bin/cake server
 ```
+
+Run `bin/cake startup` from the startup process before starting any web
+workers. Do not run it in each web worker. The command aborts when a database
+migration fails.
 
 Open `http://localhost:8765`. The browser API smoke endpoint is
 `http://localhost:8765/api/v1/smoke`. RhinoSpotter uploads use

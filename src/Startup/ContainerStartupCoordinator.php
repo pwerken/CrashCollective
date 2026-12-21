@@ -11,4 +11,24 @@ namespace App\Startup;
  */
 final class ContainerStartupCoordinator
 {
+    /**
+     * @param \App\Startup\StartupMigrator|null $migrator Migration runner override.
+     * @param \App\Startup\DevelopmentAccessInitializer|null $developmentAccess Access override.
+     */
+    public function __construct(
+        private ?StartupMigrator $migrator = null,
+        private ?DevelopmentAccessInitializer $developmentAccess = null,
+    ) {
+    }
+
+    /**
+     * Complete database preparation before web processes start.
+     *
+     * @return void
+     */
+    public function run(): void
+    {
+        ($this->migrator ?? new StartupMigrator())->run();
+        ($this->developmentAccess ?? new DevelopmentAccessInitializer())->run();
+    }
 }
