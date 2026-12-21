@@ -10,7 +10,6 @@ use App\Model\Exception\InvalidUploadException;
 use App\Model\Table\BodiesTable;
 use App\Model\Table\DepositsTable;
 use App\Model\Table\PluginFeedEventsTable;
-use App\Model\Table\SourceBookmarkDeletionsTable;
 use Cake\Chronos\Chronos;
 use Cake\Datasource\EntityInterface;
 use Cake\ORM\TableRegistry;
@@ -39,16 +38,12 @@ final class RhinoSpotterUploadService
         $depositTable = TableRegistry::getTableLocator()->get('Deposits');
         /** @var \App\Model\Table\PluginFeedEventsTable $feedEvents */
         $feedEvents = TableRegistry::getTableLocator()->get('PluginFeedEvents');
-        /** @var \App\Model\Table\SourceBookmarkDeletionsTable $deletions */
-        $deletions = TableRegistry::getTableLocator()->get('SourceBookmarkDeletions');
-
         $uploads = $this->depositEntities($account, $deposits, $bodies, $depositTable);
         $storedSources = $this->storeUploads(
             $uploads,
             $bodies,
             $depositTable,
             $feedEvents,
-            $deletions,
         );
 
         return [
@@ -161,7 +156,6 @@ final class RhinoSpotterUploadService
      * @param \App\Model\Table\BodiesTable $bodies Bodies Table.
      * @param \App\Model\Table\DepositsTable $deposits Deposits Table.
      * @param \App\Model\Table\PluginFeedEventsTable $feedEvents Feed events Table.
-     * @param \App\Model\Table\SourceBookmarkDeletionsTable $deletions Source deletion IDs.
      * @return list<\App\Model\Entity\Deposit>
      */
     private function storeUploads(
@@ -169,7 +163,6 @@ final class RhinoSpotterUploadService
         BodiesTable $bodies,
         DepositsTable $deposits,
         PluginFeedEventsTable $feedEvents,
-        SourceBookmarkDeletionsTable $deletions,
     ): array {
         $storedSources = [];
         $deposits->getConnection()->transactional(
@@ -178,7 +171,6 @@ final class RhinoSpotterUploadService
                 $bodies,
                 $deposits,
                 $feedEvents,
-                $deletions,
                 &$storedSources,
             ): void {
                 foreach ($uploads as $upload) {
@@ -195,13 +187,6 @@ final class RhinoSpotterUploadService
 
                     $storedBody = $bodies->storeUploadIdentity($upload['body']);
                     if ($storedDeposit === null) {
-                        $stableId = $deletions->consume(
-                            (int)$uploadedDeposit->account_id,
-                            (int)$uploadedDeposit->plugin_deposit_id,
-                        );
-                        if ($stableId !== null) {
-                            $uploadedDeposit->id = $stableId;
-                        }
                         $storedDeposit = $uploadedDeposit;
                         $changed = true;
                     } else {

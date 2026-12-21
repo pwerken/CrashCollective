@@ -359,16 +359,6 @@ class BookmarksControllerTest extends TestCase
             ->execute()
             ->fetch('assoc');
         $this->assertFalse($stored);
-        $deletionIdentity = ConnectionManager::get('test')->selectQuery()
-            ->select(['account_id', 'plugin_deposit_id', 'deposit_id'])
-            ->from('source_bookmark_deletions')
-            ->where(['deposit_id' => $owned['id']])
-            ->execute()
-            ->fetch('assoc');
-        $this->assertSame($owned['account_id'], $deletionIdentity['account_id']);
-        $this->assertSame($owned['plugin_deposit_id'], $deletionIdentity['plugin_deposit_id']);
-        $this->assertSame($owned['id'], $deletionIdentity['deposit_id']);
-
         $event = ConnectionManager::get('test')->selectQuery()
             ->select(['change_type', 'payload_snapshot'])
             ->from('plugin_feed_events')

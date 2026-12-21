@@ -782,25 +782,31 @@ class SubmitControllerTest extends TestCase
             true,
             flags: JSON_THROW_ON_ERROR,
         );
-        $this->assertSame($depositId, $reupload['deposits'][0]['id']);
+        $this->assertNotSame($depositId, $reupload['deposits'][0]['id']);
 
         $events = ConnectionManager::get('test')
             ->selectQuery()
             ->select(['revision', 'change_type', 'payload_snapshot'])
             ->from('plugin_feed_events')
             ->where(['deposit_id' => $depositId])
-            ->orderBy(['revision' => 'ASC'])
             ->execute()
             ->fetchAll('assoc');
         $this->assertCount(1, $events);
-        $this->assertSame('upsert', $events[0]['change_type']);
-        $this->assertSame(4, (int)$events[0]['revision']);
+        $this->assertSame('deleted', $events[0]['change_type']);
+        $this->assertSame(3, (int)$events[0]['revision']);
 
         $delayedClient = $this->probeWithFeatures(2, ['deleted']);
         $this->assertSame(4, $delayedClient['rev']);
-        $this->assertCount(1, $delayedClient['deposits']);
-        $this->assertSame($depositId, $delayedClient['deposits'][0]['id']);
-        $this->assertSame('Medium', $delayedClient['deposits'][0]['amount']);
+        $this->assertCount(2, $delayedClient['deposits']);
+        $this->assertSame(
+            ['id' => $depositId, 'deleted' => true],
+            $delayedClient['deposits'][0],
+        );
+        $this->assertSame(
+            $reupload['deposits'][0]['id'],
+            $delayedClient['deposits'][1]['id'],
+        );
+        $this->assertSame('Medium', $delayedClient['deposits'][1]['amount']);
     }
 
     public function testInvalidAccessKeyCannotUpload(): void

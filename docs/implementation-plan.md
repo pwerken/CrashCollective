@@ -67,7 +67,7 @@ This milestone delivers a demoable upload and download loop for one development 
 2. [x] **Bookmark filters:** Add authorized search with AND-combined filters, grouping by body and location, and list browsing.
    **Check:** Search returns only the development account's records and satisfies every selected filter.
 3. [x] **Source removal:** Let a player remove a source bookmark without allowing website edits to uploaded values.
-   **Check:** Removal tests hard-delete the source through the supported flow, publish a tombstone, and reuse its stable ID after re-upload.
+   **Check:** Removal tests hard-delete the source through the supported flow and publish a tombstone.
 
 - [x] **Exit check:** the development user can browse, filter, group, remove, and resynchronize personal bookmarks.
 
