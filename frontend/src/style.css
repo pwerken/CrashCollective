@@ -18,16 +18,16 @@ body {
 .shell {
   display: grid;
   min-height: 100vh;
-  place-items: center;
+  place-items: start center;
   padding: 2rem;
   background:
     radial-gradient(circle at top left, rgb(249 115 22 / 18%), transparent 35rem),
     radial-gradient(circle at bottom right, rgb(14 165 233 / 18%), transparent 30rem);
 }
 
-.hero {
-  width: min(42rem, 100%);
-  padding: clamp(2rem, 8vw, 5rem);
+.panel {
+  width: min(78rem, 100%);
+  padding: clamp(1.5rem, 4vw, 3rem);
   border: 1px solid rgb(148 163 184 / 24%);
   border-radius: 1.25rem;
   background: rgb(15 23 42 / 82%);
@@ -58,8 +58,66 @@ p {
   line-height: 1.7;
 }
 
-a {
-  color: #7dd3fc;
+.status {
+  display: flex;
+  align-items: center;
+  gap: 1rem 2rem;
+  flex-wrap: wrap;
+  margin: 2rem 0;
+  padding: 1rem 1.25rem;
+  border: 1px solid rgb(125 211 252 / 30%);
+  border-radius: 0.75rem;
+  background: rgb(14 165 233 / 8%);
+}
+
+.status p {
+  margin: 0;
+}
+
+button {
+  margin-left: auto;
+  padding: 0.65rem 1rem;
+  border: 0;
+  border-radius: 0.5rem;
+  color: #082f49;
+  background: #7dd3fc;
   font-weight: 700;
-  text-underline-offset: 0.25rem;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.error {
+  color: #fca5a5;
+}
+
+.muted {
+  color: #94a3b8;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+th,
+td {
+  padding: 0.8rem;
+  border-bottom: 1px solid rgb(148 163 184 / 20%);
+  vertical-align: top;
+}
+
+th {
+  color: #7dd3fc;
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }

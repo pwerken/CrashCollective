@@ -146,4 +146,32 @@ class DepositsTable extends Table
 
         return $results;
     }
+
+    /**
+     * Find active source deposits and body data for synchronization display.
+     *
+     * @param int $accountId Account ID.
+     * @return list<\App\Model\Entity\Deposit>
+     */
+    public function findSynchronizationSourcesForAccount(int $accountId): array
+    {
+        $results = $this->find()
+            ->contain(['Bodies'])
+            ->where([
+                'Deposits.account_id' => $accountId,
+                'Deposits.deposit_type' => 'source',
+                'Deposits.removed_at IS' => null,
+            ])
+            ->orderBy(['Deposits.id' => 'ASC'])
+            ->all()
+            ->toList();
+
+        foreach ($results as $deposit) {
+            if (!$deposit instanceof Deposit) {
+                throw new LogicException('DepositsTable returned an unexpected entity.');
+            }
+        }
+
+        return $results;
+    }
 }

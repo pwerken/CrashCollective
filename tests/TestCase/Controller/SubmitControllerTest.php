@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Test\TestCase\Controller;
 
 use App\Security\PluginKeyDigest;
+use Cake\Core\Configure;
 use Cake\Datasource\ConnectionManager;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
@@ -16,10 +17,32 @@ class SubmitControllerTest extends TestCase
     private const PLUGIN_KEY = 'submit-development-test-key';
     private const SECOND_ACCOUNT_EMAIL = 'submit-second-development@example.test';
     private const SECOND_PLUGIN_KEY = 'submit-second-development-test-key';
+    private mixed $developmentAccountEmail;
+    private mixed $developmentCommander;
+    private mixed $developmentPluginKey;
+    private mixed $debug;
 
     protected function setUp(): void
     {
         parent::setUp();
+
+        $this->developmentAccountEmail = Configure::read(
+            'CrashCollective.developmentAccountEmail',
+        );
+        $this->developmentCommander = Configure::read(
+            'CrashCollective.developmentCommanderDisplayName',
+        );
+        $this->developmentPluginKey = Configure::read(
+            'CrashCollective.developmentPluginKey',
+        );
+        $this->debug = Configure::read('debug');
+        Configure::write('debug', true);
+        Configure::write('CrashCollective.developmentAccountEmail', self::ACCOUNT_EMAIL);
+        Configure::write(
+            'CrashCollective.developmentCommanderDisplayName',
+            'Development Commander',
+        );
+        Configure::write('CrashCollective.developmentPluginKey', self::PLUGIN_KEY);
 
         $connection = ConnectionManager::get('test');
         $connection->delete('accounts', ['email' => self::ACCOUNT_EMAIL]);
@@ -41,6 +64,19 @@ class SubmitControllerTest extends TestCase
         $connection->delete('accounts', ['email' => self::ACCOUNT_EMAIL]);
         $connection->delete('accounts', ['email' => self::SECOND_ACCOUNT_EMAIL]);
         $connection->delete('bodies', ['system' => 'Test System']);
+        Configure::write(
+            'CrashCollective.developmentAccountEmail',
+            $this->developmentAccountEmail,
+        );
+        Configure::write(
+            'CrashCollective.developmentCommanderDisplayName',
+            $this->developmentCommander,
+        );
+        Configure::write(
+            'CrashCollective.developmentPluginKey',
+            $this->developmentPluginKey,
+        );
+        Configure::write('debug', $this->debug);
 
         parent::tearDown();
     }
@@ -496,6 +532,46 @@ class SubmitControllerTest extends TestCase
 
         $this->assertFalse($this->getTableLocator()->get('Deposits')->save($deposit));
         $this->assertArrayHasKey('plugin_deposit_id', $deposit->getErrors());
+    }
+
+    public function testUploadedBookmarkAppearsInSynchronizationList(): void
+    {
+        $fixturePath = dirname(__DIR__, 2) . '/Fixture/files/rhinospotter-single-user-upload.json';
+        $fixture = file_get_contents($fixturePath);
+        $this->assertNotFalse($fixture);
+        $deposit = json_decode($fixture, true, flags: JSON_THROW_ON_ERROR);
+        $this->upload([$deposit]);
+        $this->assertResponseOk();
+
+        $this->get('/api/v1/bookmarks');
+
+        $this->assertResponseOk();
+        $this->assertContentType('application/json');
+        $response = json_decode(
+            (string)$this->_response->getBody(),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+        $this->assertCount(1, $response['data']['bookmarks']);
+        $this->assertSame('Test System', $response['data']['bookmarks'][0]['system']);
+        $this->assertSame('Monazite', $response['data']['bookmarks'][0]['material']);
+        $this->assertSame(
+            1,
+            $response['data']['status']['bookmark_count'],
+        );
+        $this->assertSame(
+            1,
+            $response['data']['status']['download_revision'],
+        );
+        $this->assertNotNull($response['data']['status']['latest_upload_at']);
+        $this->assertArrayNotHasKey(
+            'payload_snapshot',
+            $response['data']['bookmarks'][0],
+        );
+        $this->assertArrayNotHasKey(
+            'plugin_deposit_id',
+            $response['data']['bookmarks'][0],
+        );
     }
 
     /**

@@ -11,6 +11,15 @@ return function (RouteBuilder $routes): void {
         $builder->get('/smoke', ['controller' => 'Smoke', 'action' => 'index']);
     });
 
+    $routes->prefix('Api', function (RouteBuilder $api): void {
+        $api->prefix('V1', function (RouteBuilder $v1): void {
+            $v1->get('/bookmarks', [
+                'controller' => 'Bookmarks',
+                'action' => 'index',
+            ]);
+        });
+    });
+
     $routes->post('/submit', ['controller' => 'Submit', 'action' => 'submit']);
     $routes->get('/', ['controller' => 'Spa', 'action' => 'index']);
 };
