@@ -68,7 +68,7 @@ onMounted(loadSynchronization);
 <template>
   <main class="shell">
     <section class="panel">
-      <p class="eyebrow">Elite Dangerous bookmark synchronization</p>
+      <p class="eyebrow">Elite Dangerous RhinoSpotter bookmark synchronization</p>
       <h1>CrashCollective</h1>
 
       <div class="status">
