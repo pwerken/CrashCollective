@@ -6,6 +6,9 @@ The project uses CakePHP 5, Vue 3, TypeScript, and Vite. Design and delivery pla
 
 ## Run from source
 
+Use PHP 8.4.1 or newer, Node.js 20.19+ or 22.12+, and a PHP installation
+with PDO SQLite.
+
 Install the PHP and frontend dependencies:
 
 ```bash

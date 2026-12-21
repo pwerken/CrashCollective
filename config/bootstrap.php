@@ -32,6 +32,7 @@ require __DIR__ . DIRECTORY_SEPARATOR . 'paths.php';
  */
 require CORE_PATH . 'config' . DS . 'bootstrap.php';
 
+use App\Startup\SecurityConfigurationValidator;
 use Cake\Cache\Cache;
 use Cake\Core\Configure;
 use Cake\Core\Configure\Engine\PhpConfig;
@@ -45,6 +46,7 @@ use Cake\Mailer\TransportFactory;
 use Cake\Routing\Router;
 use Cake\Utility\Security;
 use Detection\MobileDetect;
+use josegonzalez\Dotenv\Loader;
 use function Cake\Core\env;
 
 /*
@@ -66,8 +68,8 @@ require CAKE . 'functions.php';
  * security risks. See https://github.com/josegonzalez/php-dotenv#general-security-information
  * for more information for recommended practices.
 */
-if (!env('APP_NAME') && class_exists(\josegonzalez\Dotenv\Loader::class) && file_exists(CONFIG . '.env')) {
-    $dotenv = new \josegonzalez\Dotenv\Loader([CONFIG . '.env']);
+if (!env('APP_NAME') && class_exists(Loader::class) && file_exists(CONFIG . '.env')) {
+    $dotenv = new Loader([CONFIG . '.env']);
     $dotenv->parse()
         ->putenv()
         ->toEnv()
@@ -85,6 +87,11 @@ try {
 } catch (Exception $e) {
     exit($e->getMessage() . "\n");
 }
+
+(new SecurityConfigurationValidator())->validate(
+    (bool)Configure::read('debug'),
+    (string)Configure::read('Security.salt', ''),
+);
 
 /*
  * When debug = true the metadata cache should only last for a short time.

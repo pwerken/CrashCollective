@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "19085780992bef89516c372f0dac7b2f",
+    "content-hash": "037d9fab9cca57aa40f78ff68d5cd9f2",
     "packages": [
         {
             "name": "cakephp/cakephp",
@@ -6319,6 +6319,7 @@
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {
+        "ext-pdo_sqlite": "*",
         "php": ">=8.4.1"
     },
     "platform-dev": {},
