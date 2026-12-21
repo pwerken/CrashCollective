@@ -84,6 +84,9 @@ if (!env('APP_NAME') && class_exists(Loader::class) && file_exists(CONFIG . '.en
 try {
     Configure::config('default', new PhpConfig());
     Configure::load('app', 'default', false);
+    if (file_exists(CONFIG . 'app_local.php')) {
+        Configure::load('app_local', 'default');
+    }
 } catch (Exception $e) {
     exit($e->getMessage() . "\n");
 }
