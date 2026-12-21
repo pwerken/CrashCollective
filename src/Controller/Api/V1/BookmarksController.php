@@ -7,6 +7,7 @@ use App\Controller\AppController;
 use App\Model\Exception\InvalidBookmarkCursorException;
 use App\Model\Service\AccountSessionManager;
 use App\Model\Service\BookmarkBrowser;
+use App\Model\Service\SourceBookmarkRemover;
 use Cake\Http\Response;
 
 /**
@@ -99,6 +100,47 @@ class BookmarksController extends AppController
         }
 
         return $this->jsonResponse(200, ['data' => $bookmark]);
+    }
+
+    /**
+     * Remove one source bookmark owned by the current account.
+     *
+     * @param string $id Stable deposit ID.
+     * @return \Cake\Http\Response
+     */
+    public function delete(string $id): Response
+    {
+        $account = (new AccountSessionManager())->currentAccount();
+        if ($account === null) {
+            return $this->problemResponse(
+                401,
+                'https://crashcollective.invalid/problems/authentication-required',
+                'Authentication required',
+                'The browser API requires an authenticated account.',
+            );
+        }
+
+        if (preg_match('/\A[1-9][0-9]*\z/', $id) !== 1) {
+            return $this->validationProblem([[
+                'field' => 'deposit_id',
+                'code' => 'invalid',
+                'message' => 'The deposit ID shall be a positive integer.',
+            ]]);
+        }
+
+        $removed = (new SourceBookmarkRemover())->remove($account, (int)$id);
+        if (!$removed) {
+            return $this->problemResponse(
+                404,
+                'https://crashcollective.invalid/problems/not-found',
+                'Resource not found',
+                'The bookmark does not exist or is not visible to this account.',
+            );
+        }
+
+        return $this->response
+            ->withStatus(204)
+            ->withHeader('Cache-Control', 'no-store');
     }
 
     /**

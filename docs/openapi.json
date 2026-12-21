@@ -147,6 +147,39 @@
             "$ref": "#/components/responses/ValidationProblem"
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "Bookmarks"
+        ],
+        "summary": "Remove one source bookmark",
+        "description": "Soft-removes the current account's source bookmark and publishes a plugin deletion event. Uploaded values are not edited.",
+        "operationId": "deleteBookmark",
+        "parameters": [
+          {
+            "name": "depositId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The source bookmark was removed."
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationProblem"
+          }
+        }
       }
     }
   },

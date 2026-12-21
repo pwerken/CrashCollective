@@ -21,6 +21,10 @@ return function (RouteBuilder $routes): void {
                 'controller' => 'Bookmarks',
                 'action' => 'view',
             ])->setPass(['id']);
+            $v1->delete('/bookmarks/{id}', [
+                'controller' => 'Bookmarks',
+                'action' => 'delete',
+            ])->setPass(['id']);
         });
     });
 

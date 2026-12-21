@@ -336,6 +336,89 @@ class BookmarksControllerTest extends TestCase
         $this->assertContentType('application/problem+json');
     }
 
+    public function testDeleteRemovesOnlyOwnedSourceWithoutMutatingUploadedValues(): void
+    {
+        $accountId = $this->accountId(self::ACCOUNT_EMAIL);
+        $owned = ConnectionManager::get('test')->selectQuery()
+            ->select('*')
+            ->from('deposits')
+            ->where([
+                'account_id' => $accountId,
+                'removed_at IS' => null,
+            ])
+            ->orderBy(['id' => 'ASC'])
+            ->execute()
+            ->fetch('assoc');
+        $this->assertIsArray($owned);
+
+        $this->enableCsrfToken();
+        $this->delete('/api/v1/bookmarks/' . $owned['id']);
+
+        $this->assertResponseCode(204);
+        $this->assertHeader('Cache-Control', 'no-store');
+        $stored = ConnectionManager::get('test')->selectQuery()
+            ->select('*')
+            ->from('deposits')
+            ->where(['id' => $owned['id']])
+            ->execute()
+            ->fetch('assoc');
+        $this->assertIsArray($stored);
+        $this->assertNotNull($stored['removed_at']);
+        foreach ($owned as $field => $value) {
+            if ($field !== 'removed_at') {
+                $this->assertSame($value, $stored[$field], $field);
+            }
+        }
+
+        $event = ConnectionManager::get('test')->selectQuery()
+            ->select(['change_type', 'payload_snapshot'])
+            ->from('plugin_feed_events')
+            ->where(['deposit_id' => $owned['id']])
+            ->execute()
+            ->fetch('assoc');
+        $this->assertSame('deleted', $event['change_type']);
+        $this->assertSame(
+            ['id' => (int)$owned['id'], 'deleted' => true],
+            json_decode($event['payload_snapshot'], true, flags: JSON_THROW_ON_ERROR),
+        );
+
+        $this->delete('/api/v1/bookmarks/' . $owned['id']);
+
+        $this->assertResponseCode(404);
+    }
+
+    public function testDeleteCannotRemoveAnotherAccountsSource(): void
+    {
+        $other = ConnectionManager::get('test')->selectQuery()
+            ->select(['id'])
+            ->from('deposits')
+            ->where(['account_id' => $this->accountId(self::OTHER_ACCOUNT_EMAIL)])
+            ->execute()
+            ->fetch('assoc');
+        $this->assertIsArray($other);
+
+        $this->enableCsrfToken();
+        $this->delete('/api/v1/bookmarks/' . $other['id']);
+
+        $this->assertResponseCode(404);
+        $this->assertContentType('application/problem+json');
+        $stored = ConnectionManager::get('test')->selectQuery()
+            ->select(['removed_at'])
+            ->from('deposits')
+            ->where(['id' => $other['id']])
+            ->execute()
+            ->fetch('assoc');
+        $this->assertNull($stored['removed_at']);
+    }
+
+    public function testDeleteValidatesTheDepositId(): void
+    {
+        $this->enableCsrfToken();
+        $this->delete('/api/v1/bookmarks/not-an-id');
+
+        $this->assertValidationProblem('deposit_id');
+    }
+
     public function testMissingDevelopmentAccountReturnsProblemResponse(): void
     {
         Configure::write('CrashCollective.developmentAccountEmail', 'missing@example.test');

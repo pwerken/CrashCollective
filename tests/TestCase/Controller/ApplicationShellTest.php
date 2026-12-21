@@ -18,6 +18,9 @@ class ApplicationShellTest extends TestCase
         $this->assertResponseOk();
         $this->assertResponseContains('<div id="app"></div>');
         $this->assertResponseContains('/assets/app.js');
+        $this->assertResponseRegExp(
+            '/<meta\s+name="csrf-token"\s+content="[^"]+"/',
+        );
     }
 
     public function testSmokeEndpointReturnsJson(): void

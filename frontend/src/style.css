@@ -90,6 +90,11 @@ button:disabled {
   opacity: 0.65;
 }
 
+.remove {
+  color: #fecaca;
+  background: #7f1d1d;
+}
+
 .filters {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr)) auto;

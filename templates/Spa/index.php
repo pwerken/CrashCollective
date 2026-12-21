@@ -6,6 +6,10 @@ declare(strict_types=1);
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta
+        name="csrf-token"
+        content="<?= h((string)$this->getRequest()->getAttribute('csrfToken')) ?>"
+    >
     <title>CrashCollective</title>
     <link rel="stylesheet" href="/assets/app.css">
 </head>

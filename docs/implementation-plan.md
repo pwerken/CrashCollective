@@ -10,8 +10,8 @@ The container deployment in milestone 7 is the first public release. Milestones 
 
 ## Implementation progress
 
-- Current milestone: 4. Private bookmark browsing.
-- Next target: 4.3 Source removal.
+- Current milestone: 5. Crash membership and sharing.
+- Next target: 5.1 Crash membership.
 - [x] Keep the initial development account and key outside source control.
 - [x] Publish the browser API contract as an OpenAPI document before implementing real account behavior in milestone 6. Define request and response schemas, validation errors, authentication, and status codes from the [REST API design](design/rest-api-design.md).
 
@@ -66,10 +66,10 @@ This milestone delivers a demoable upload and download loop for one development 
    **Check:** Contract tests cover response shapes, pagination limits, and validation errors.
 2. [x] **Bookmark filters:** Add authorized search with AND-combined filters, grouping by body and location, and list browsing.
    **Check:** Search returns only the development account's records and satisfies every selected filter.
-3. [ ] **Source removal:** Let a player remove a source bookmark without allowing website edits to uploaded values.
+3. [x] **Source removal:** Let a player remove a source bookmark without allowing website edits to uploaded values.
    **Check:** Removal tests delete the source through the supported flow and do not mutate an upload.
 
-- [ ] **Exit check:** the development user can browse, filter, group, remove, and resynchronize personal bookmarks.
+- [x] **Exit check:** the development user can browse, filter, group, remove, and resynchronize personal bookmarks.
 
 ## 5. Crash membership and sharing
 

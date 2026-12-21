@@ -30,6 +30,7 @@ type ProblemResponse = {
 
 const bookmarks = ref<Bookmark[]>([]);
 const loading = ref(true);
+const removingId = ref<number | null>(null);
 const error = ref('');
 const systemOptions = ref<string[]>([]);
 const availableCommodities = ref<Set<string>>(new Set());
@@ -174,6 +175,40 @@ async function loadSynchronization(): Promise<void> {
   }
 }
 
+async function removeBookmark(bookmark: Bookmark): Promise<void> {
+  if (!window.confirm(`Remove the ${bookmark.material ?? 'bookmark'} bookmark?`)) {
+    return;
+  }
+
+  removingId.value = bookmark.id;
+  error.value = '';
+  try {
+    const csrfToken = document
+      .querySelector<HTMLMetaElement>('meta[name="csrf-token"]')
+      ?.content;
+    const response = await fetch(`/api/v1/bookmarks/${bookmark.id}`, {
+      method: 'DELETE',
+      headers: csrfToken === undefined ? undefined : {
+        'X-CSRF-Token': csrfToken,
+      },
+    });
+    if (!response.ok) {
+      const problem = (await response.json().catch(() => null)) as ProblemResponse | null;
+      throw new Error(
+        problem?.detail ?? `The server returned status ${response.status}.`,
+      );
+    }
+
+    await loadSynchronization();
+  } catch (cause) {
+    error.value = cause instanceof Error
+      ? cause.message
+      : 'The bookmark could not be removed.';
+  } finally {
+    removingId.value = null;
+  }
+}
+
 function scheduleSynchronization(): void {
   clearTimeout(filterTimer);
   filterTimer = setTimeout(() => {
@@ -288,6 +323,7 @@ onUnmounted(() => clearTimeout(filterTimer));
                   <th>Rigs</th>
                   <th>Commander</th>
                   <th>Received</th>
+                  <th></th>
                 </tr>
               </thead>
               <tbody>
@@ -298,6 +334,16 @@ onUnmounted(() => clearTimeout(filterTimer));
                   <td>{{ bookmark.rigs ?? 'Unknown' }}</td>
                   <td>{{ bookmark.commander }}</td>
                   <td>{{ formatDate(bookmark.received_at) }}</td>
+                  <td>
+                    <button
+                      type="button"
+                      class="remove"
+                      :disabled="removingId !== null"
+                      @click="removeBookmark(bookmark)"
+                    >
+                      {{ removingId === bookmark.id ? 'Removing...' : 'Remove' }}
+                    </button>
+                  </td>
                 </tr>
               </tbody>
             </table>
