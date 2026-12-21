@@ -518,6 +518,100 @@ class SubmitControllerTest extends TestCase
         $this->assertSame([], $deposits);
     }
 
+    public function testUploadRejectsDuplicatePluginDepositIdWithoutWrite(): void
+    {
+        $this->upload([
+            [
+                'id' => 1,
+                'system' => 'Test System',
+                'body' => 'Test System 1',
+                'commander' => 'Fixture Commander',
+            ],
+            [
+                'id' => 1,
+                'system' => 'Test System',
+                'body' => 'Test System 2',
+                'commander' => 'Fixture Commander',
+            ],
+        ]);
+
+        $this->assertResponseCode(400);
+        $this->assertJsonStringEqualsJsonString(
+            '{"error":{"code":"invalid_deposit",'
+            . '"message":"The id field shall occur only once in an upload.",'
+            . '"index":1}}',
+            (string)$this->_response->getBody(),
+        );
+        $this->assertSame([], ConnectionManager::get('test')
+            ->selectQuery()
+            ->select(['id'])
+            ->from('deposits')
+            ->execute()
+            ->fetchAll('assoc'));
+    }
+
+    public function testUploadRejectsEmptyBodyIdentityWithoutWrite(): void
+    {
+        $invalidDeposits = [
+            [
+                'id' => 1,
+                'body' => 'Test System 1',
+                'commander' => 'Fixture Commander',
+            ],
+            [
+                'id' => 2,
+                'system' => 'Test System',
+                'commander' => 'Fixture Commander',
+            ],
+            [
+                'id' => 3,
+                'system' => '',
+                'body' => 'Test System 3',
+                'commander' => 'Fixture Commander',
+            ],
+            [
+                'id' => 4,
+                'system' => 'Test System',
+                'body' => '',
+                'commander' => 'Fixture Commander',
+            ],
+        ];
+        foreach ($invalidDeposits as $deposit) {
+            $this->upload([$deposit]);
+
+            $this->assertResponseCode(400);
+            $response = json_decode(
+                (string)$this->_response->getBody(),
+                true,
+                flags: JSON_THROW_ON_ERROR,
+            );
+            $this->assertSame('invalid_deposit', $response['error']['code']);
+        }
+
+        $this->assertSame([], ConnectionManager::get('test')
+            ->selectQuery()
+            ->select(['id'])
+            ->from('bodies')
+            ->execute()
+            ->fetchAll('assoc'));
+    }
+
+    public function testSourceDepositRuleRequiresExistingAccount(): void
+    {
+        $deposit = $this->getTableLocator()->get('Deposits')->newEntity([
+            'deposit_type' => 'source',
+            'account_id' => 999999,
+            'plugin_deposit_id' => 1,
+            'body_record_id' => 1,
+            'location' => 0,
+            'commander' => 'Fixture Commander',
+            'received_at' => '2026-12-20 00:00:00',
+        ]);
+
+        $this->assertFalse($this->getTableLocator()->get('Deposits')->save($deposit));
+        $this->assertArrayHasKey('account_id', $deposit->getErrors());
+    }
+
     public function testSourceDepositRuleRequiresPluginId(): void
     {
         $deposit = $this->getTableLocator()->get('Deposits')->newEntity([
@@ -525,8 +619,8 @@ class SubmitControllerTest extends TestCase
             'account_id' => $this->developmentAccountId(),
             'plugin_deposit_id' => null,
             'body_record_id' => 1,
-            'location_key' => 0,
-            'attribution' => 'Fixture Commander',
+            'location' => 0,
+            'commander' => 'Fixture Commander',
             'received_at' => '2026-12-20 00:00:00',
         ]);
 

@@ -60,6 +60,7 @@ final class RhinoSpotterUploadService
         $depositTable = $this->deposits();
         $receivedAt = Chronos::now()->toDateTimeString();
         $entities = [];
+        $pluginDepositIds = [];
         $bodyFields = array_flip(['system_address', 'system', 'body_id', 'body']);
         $depositFields = array_flip([
             'location',
@@ -125,6 +126,14 @@ final class RhinoSpotterUploadService
 
             $this->throwEntityErrors($index, $body);
             $this->throwEntityErrors($index, $source);
+            $pluginDepositId = (int)$source->plugin_deposit_id;
+            if (isset($pluginDepositIds[$pluginDepositId])) {
+                throw new InvalidUploadException(
+                    $index,
+                    'The id field shall occur only once in an upload.',
+                );
+            }
+            $pluginDepositIds[$pluginDepositId] = true;
 
             $entities[] = [
                 'body' => $body,

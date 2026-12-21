@@ -5,6 +5,7 @@ namespace App\Model\Table;
 
 use App\Model\Entity\Body;
 use Cake\ORM\Table;
+use Cake\Validation\Validator;
 use LogicException;
 
 class BodiesTable extends Table
@@ -20,6 +21,23 @@ class BodiesTable extends Table
         $this->setTable('bodies');
         $this->setDisplayField('body');
         $this->setPrimaryKey('id');
+    }
+
+    /**
+     * Validate uploaded body identity.
+     *
+     * @param \Cake\Validation\Validator $validator Validator instance.
+     * @return \Cake\Validation\Validator
+     */
+    public function validationDefault(Validator $validator): Validator
+    {
+        $validator
+            ->requirePresence('system')
+            ->notEmptyString('system')
+            ->requirePresence('body')
+            ->notEmptyString('body');
+
+        return $validator;
     }
 
     /**

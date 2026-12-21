@@ -71,6 +71,10 @@ class DepositsTable extends Table
      */
     public function buildRules(RulesChecker $rules): RulesChecker
     {
+        $rules->add($rules->existsInNullable('account_id', 'Accounts'), [
+            'errorField' => 'account_id',
+            'message' => 'The deposit account does not exist.',
+        ]);
         $rules->add(
             static fn(Deposit $deposit): bool => $deposit->deposit_type !== 'source'
                 || is_int($deposit->account_id),
