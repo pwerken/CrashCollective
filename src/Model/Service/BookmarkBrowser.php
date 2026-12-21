@@ -34,6 +34,8 @@ final class BookmarkBrowser
      *     body_id?: int,
      *     location_key?: int,
      *     commodity?: string,
+     *     density?: string,
+     *     amount?: string,
      *     rigs?: int
      * } $filters Browser filters.
      * @return array{

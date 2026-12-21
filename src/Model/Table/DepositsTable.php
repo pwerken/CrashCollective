@@ -168,6 +168,8 @@ class DepositsTable extends Table
      * @param int|null $body_id Body ID filter.
      * @param int|null $location_key Location key filter.
      * @param string|null $commodity Commodity filter.
+     * @param string|null $density Density filter.
+     * @param string|null $amount Amount filter.
      * @param int|null $rigs Rig count filter.
      * @return \Cake\ORM\Query\SelectQuery
      */
@@ -181,6 +183,8 @@ class DepositsTable extends Table
         ?int $body_id = null,
         ?int $location_key = null,
         ?string $commodity = null,
+        ?string $density = null,
+        ?string $amount = null,
         ?int $rigs = null,
     ): SelectQuery {
         $query
@@ -201,6 +205,8 @@ class DepositsTable extends Table
             'Bodies.body_id' => $body_id,
             'Deposits.location' => $location_key,
             'Deposits.material' => $commodity,
+            'Deposits.density' => $density,
+            'Deposits.amount' => $amount,
             'Deposits.rigs' => $rigs,
         ];
         foreach ($filters as $field => $value) {

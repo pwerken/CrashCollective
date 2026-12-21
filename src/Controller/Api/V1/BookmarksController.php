@@ -117,6 +117,8 @@ class BookmarksController extends AppController
             'body_id',
             'location_key',
             'commodity',
+            'density',
+            'amount',
             'rigs',
         ];
         foreach (array_keys($this->request->getQueryParams()) as $field) {
@@ -173,7 +175,7 @@ class BookmarksController extends AppController
         $this->validateIntegerQuery($errors, 'location_key', 0);
         $this->validateIntegerQuery($errors, 'rigs', 0);
 
-        foreach (['system_name', 'commodity'] as $field) {
+        foreach (['system_name', 'commodity', 'density', 'amount'] as $field) {
             $value = $this->request->getQuery($field);
             if (
                 $value !== null
@@ -235,7 +237,7 @@ class BookmarksController extends AppController
                 $filters[$field] = (int)$value;
             }
         }
-        foreach (['scope', 'system_name', 'commodity'] as $field) {
+        foreach (['scope', 'system_name', 'commodity', 'density', 'amount'] as $field) {
             $value = $this->request->getQuery($field);
             if (is_string($value)) {
                 $filters[$field] = $value;

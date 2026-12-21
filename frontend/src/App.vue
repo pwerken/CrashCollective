@@ -10,6 +10,9 @@ type Bookmark = {
   body_name: string;
   location_key: number;
   material: string | null;
+  density: string | null;
+  amount: string | null;
+  rigs: number | null;
   commander: string;
   received_at: string;
 };
@@ -33,6 +36,8 @@ const filters = ref({
   body_id: '',
   location_key: '',
   commodity: '',
+  density: '',
+  amount: '',
   rigs: '',
 });
 
@@ -153,6 +158,14 @@ onMounted(loadSynchronization);
           <input v-model.trim="filters.commodity" type="text" maxlength="255">
         </label>
         <label>
+          Density
+          <input v-model.trim="filters.density" type="text" maxlength="255">
+        </label>
+        <label>
+          Amount
+          <input v-model.trim="filters.amount" type="text" maxlength="255">
+        </label>
+        <label>
           Rigs
           <input v-model="filters.rigs" type="number" min="0" inputmode="numeric">
         </label>
@@ -175,6 +188,9 @@ onMounted(loadSynchronization);
               <thead>
                 <tr>
                   <th>Material</th>
+                  <th>Density</th>
+                  <th>Amount</th>
+                  <th>Rigs</th>
                   <th>Commander</th>
                   <th>Received</th>
                 </tr>
@@ -182,6 +198,9 @@ onMounted(loadSynchronization);
               <tbody>
                 <tr v-for="bookmark in group.bookmarks" :key="bookmark.id">
                   <td>{{ bookmark.material || 'Unknown' }}</td>
+                  <td>{{ bookmark.density || 'Unknown' }}</td>
+                  <td>{{ bookmark.amount || 'Unknown' }}</td>
+                  <td>{{ bookmark.rigs ?? 'Unknown' }}</td>
                   <td>{{ bookmark.commander }}</td>
                   <td>{{ formatDate(bookmark.received_at) }}</td>
                 </tr>

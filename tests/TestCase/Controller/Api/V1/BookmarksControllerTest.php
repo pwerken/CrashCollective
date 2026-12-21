@@ -49,6 +49,8 @@ class BookmarksControllerTest extends TestCase
         $this->createDeposit($accountId, $bodyId, 999, removed: true);
         $connection->update('deposits', [
             'material' => 'Monazite',
+            'density' => 'High',
+            'amount' => 'Medium',
             'rigs' => 5,
             'location' => 5,
         ], [
@@ -177,6 +179,8 @@ class BookmarksControllerTest extends TestCase
             'body_id' => '7',
             'location_key' => '5',
             'commodity' => 'Monazite',
+            'density' => 'High',
+            'amount' => 'Medium',
             'rigs' => '5',
         ]));
 
@@ -185,6 +189,8 @@ class BookmarksControllerTest extends TestCase
         $this->assertCount(1, $body['data']);
         $this->assertSame(5, $body['data'][0]['location_key']);
         $this->assertSame('Monazite', $body['data'][0]['material']);
+        $this->assertSame('High', $body['data'][0]['density']);
+        $this->assertSame('Medium', $body['data'][0]['amount']);
         $this->assertSame(5, $body['data'][0]['rigs']);
     }
 
@@ -221,6 +227,8 @@ class BookmarksControllerTest extends TestCase
             'body_id' => '1.5',
             'location_key' => '-1',
             'commodity' => '',
+            'density' => '',
+            'amount' => '',
             'rigs' => 'many',
         ];
 
