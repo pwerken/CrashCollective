@@ -22,6 +22,15 @@ Copy `config/.env.example` to `config/.env` for local development. Set
 source control. The startup command creates or updates the development account.
 Development access is enabled only in debug mode.
 
+For a machine-local seed, copy
+`config/Seeds/DevelopmentAccountSeed.php.example` to
+`config/Seeds/DevelopmentAccountSeed.php` and set the account values. The local
+seed is ignored by Git. Run it with:
+
+```bash
+bin/cake seeds run DevelopmentAccountSeed
+```
+
 Prepare persistent state once, build the SPA, and start CakePHP:
 
 ```bash

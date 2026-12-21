@@ -1,6 +1,7 @@
 *.code-workspace
 /config/app_local.php
 /config/.env
+/config/Seeds/DevelopmentAccountSeed.php
 /logs/*
 /tmp/*
 /data/

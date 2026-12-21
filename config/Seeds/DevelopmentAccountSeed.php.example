@@ -1,0 +1,42 @@
+<?php
+declare(strict_types=1);
+
+use App\Security\PluginKeyDigest;
+use Migrations\BaseSeed;
+
+class DevelopmentAccountSeed extends BaseSeed
+{
+    /**
+     * Seed the ignored local development account.
+     *
+     * @return void
+     */
+    public function run(): void
+    {
+        $email = 'developer@example.test';
+        $commander = 'Development Commander';
+        $pluginKey = 'replace-with-a-local-random-key';
+        $now = date('Y-m-d H:i:s');
+
+        $this->insertOrUpdate(
+            'accounts',
+            [
+                'email' => $email,
+                'attribution_enabled' => false,
+                'commander_display_name' => $commander,
+                'plugin_key_digest' => PluginKeyDigest::hash($pluginKey),
+                'plugin_key_issued_at' => $now,
+                'plugin_feed_revision' => 0,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ],
+            [
+                'commander_display_name',
+                'plugin_key_digest',
+                'plugin_key_issued_at',
+                'updated_at',
+            ],
+            ['email'],
+        );
+    }
+}
