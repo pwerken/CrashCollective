@@ -25,20 +25,28 @@ final class AccountSessionManager
      */
     public function currentAccount(): ?Account
     {
+        /** @var \App\Model\Table\AccountsTable $accounts */
+        $accounts = TableRegistry::getTableLocator()->get('Accounts');
         $email = (string)Configure::read(
             'CrashCollective.developmentAccountEmail',
             '',
         );
-        if ($email === '') {
+        if ($email !== '') {
+            return $accounts->find()
+                ->where(['email' => $email])
+                ->first();
+        }
+
+        if (!Configure::read('debug')) {
             return null;
         }
 
-        /** @var \App\Model\Table\AccountsTable $accounts */
-        $accounts = TableRegistry::getTableLocator()->get('Accounts');
-        $account = $accounts->find()
-            ->where(['email' => $email])
-            ->first();
+        $candidates = $accounts->find()
+            ->where(['plugin_key_digest IS NOT' => null])
+            ->limit(2)
+            ->all()
+            ->toList();
 
-        return $account;
+        return count($candidates) === 1 ? $candidates[0] : null;
     }
 }

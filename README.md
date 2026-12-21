@@ -25,7 +25,8 @@ Development access is enabled only in debug mode.
 For a machine-local seed, copy
 `config/Seeds/DevelopmentAccountSeed.php.example` to
 `config/Seeds/DevelopmentAccountSeed.php` and set the account values. The local
-seed is ignored by Git. Run it with:
+seed is ignored by Git. When the seed creates the only development account,
+the browser uses it automatically in debug mode. Run it with:
 
 ```bash
 bin/cake seeds run DevelopmentAccountSeed

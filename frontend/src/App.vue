@@ -19,6 +19,10 @@ type SynchronizationResponse = {
   };
 };
 
+type ProblemResponse = {
+  detail: string;
+};
+
 const bookmarks = ref<Bookmark[]>([]);
 const loading = ref(true);
 const error = ref('');
@@ -38,7 +42,10 @@ async function loadSynchronization(): Promise<void> {
         headers: { Accept: 'application/json' },
       });
       if (!response.ok) {
-        throw new Error(`The server returned status ${response.status}.`);
+        const problem = (await response.json().catch(() => null)) as ProblemResponse | null;
+        throw new Error(
+          problem?.detail ?? `The server returned status ${response.status}.`,
+        );
       }
 
       const result = (await response.json()) as SynchronizationResponse;

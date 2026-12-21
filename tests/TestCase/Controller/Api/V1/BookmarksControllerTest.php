@@ -173,7 +173,7 @@ class BookmarksControllerTest extends TestCase
 
     public function testMissingDevelopmentAccountReturnsProblemResponse(): void
     {
-        Configure::write('CrashCollective.developmentAccountEmail', '');
+        Configure::write('CrashCollective.developmentAccountEmail', 'missing@example.test');
 
         $this->get('/api/v1/bookmarks');
 
@@ -182,6 +182,43 @@ class BookmarksControllerTest extends TestCase
         $body = $this->responseBody();
         $this->assertSame(401, $body['status']);
         $this->assertSame('Authentication required', $body['title']);
+    }
+
+    public function testOnlyDevelopmentSeedIsUsedInDebugMode(): void
+    {
+        $accounts = $this->getTableLocator()->get('Accounts');
+        $accounts->updateAll(
+            ['plugin_key_digest' => null],
+            ['email' => self::OTHER_ACCOUNT_EMAIL],
+        );
+        $accounts->updateAll(
+            ['plugin_key_digest' => 'development-digest'],
+            ['email' => self::ACCOUNT_EMAIL],
+        );
+        Configure::write('CrashCollective.developmentAccountEmail', '');
+
+        $this->get('/api/v1/bookmarks');
+
+        $this->assertResponseOk();
+        $this->assertCount(25, $this->responseBody()['data']);
+    }
+
+    public function testAmbiguousDevelopmentSeedsRequireConfiguration(): void
+    {
+        $accounts = $this->getTableLocator()->get('Accounts');
+        $accounts->updateAll(
+            ['plugin_key_digest' => 'development-digest-a'],
+            ['email' => self::ACCOUNT_EMAIL],
+        );
+        $accounts->updateAll(
+            ['plugin_key_digest' => 'development-digest-b'],
+            ['email' => self::OTHER_ACCOUNT_EMAIL],
+        );
+        Configure::write('CrashCollective.developmentAccountEmail', '');
+
+        $this->get('/api/v1/bookmarks');
+
+        $this->assertResponseCode(401);
     }
 
     /**
