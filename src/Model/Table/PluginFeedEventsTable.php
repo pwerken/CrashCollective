@@ -47,18 +47,19 @@ class PluginFeedEventsTable extends Table
     }
 
     /**
-     * Append a changed source deposit to its account feed.
+     * Store the latest state of a source deposit in its account feed.
      *
      * @param int $accountId Account ID.
      * @param \App\Model\Entity\Deposit $deposit Stored source deposit.
      * @return \App\Model\Entity\PluginFeedEvent
      */
-    public function appendUpsert(int $accountId, Deposit $deposit): PluginFeedEvent
+    public function upsert(int $accountId, Deposit $deposit): PluginFeedEvent
     {
         $payload = $this->downloadPayload($deposit);
+        $revision = $this->currentRevision($accountId) + 1;
         $event = $this->newEntity([
             'account_id' => $accountId,
-            'revision' => $this->currentRevision($accountId) + 1,
+            'revision' => $revision,
             'server_id' => $deposit->id,
             'change_type' => 'upsert',
             'payload_snapshot' => json_encode(
@@ -67,6 +68,10 @@ class PluginFeedEventsTable extends Table
             ),
         ]);
 
+        $this->deleteAll([
+            'account_id' => $accountId,
+            'server_id' => $deposit->id,
+        ]);
         $saved = $this->saveOrFail($event);
         if (!$saved instanceof PluginFeedEvent) {
             throw new LogicException('PluginFeedEventsTable saved an unexpected entity.');
@@ -94,7 +99,7 @@ class PluginFeedEventsTable extends Table
 
         foreach ($deposits as $deposit) {
             if (!isset($tracked[(int)$deposit->id])) {
-                $this->appendUpsert($accountId, $deposit);
+                $this->upsert($accountId, $deposit);
             }
         }
     }

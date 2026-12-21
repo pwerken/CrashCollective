@@ -253,12 +253,14 @@ class SubmitControllerTest extends TestCase
 
         $events = ConnectionManager::get('test')
             ->selectQuery()
-            ->select(['id'])
+            ->select(['revision', 'server_id'])
             ->from('plugin_feed_events')
             ->where(['account_id' => $this->developmentAccountId()])
             ->execute()
             ->fetchAll('assoc');
-        $this->assertCount(2, $events);
+        $this->assertCount(1, $events);
+        $this->assertSame(2, (int)$events[0]['revision']);
+        $this->assertSame($serverDepositId, (int)$events[0]['server_id']);
     }
 
     public function testProbeRejectsInvalidAndFutureCursors(): void

@@ -218,7 +218,7 @@ class SubmitController extends AppController
                         throw new LogicException('DepositsTable saved an unexpected entity.');
                     }
                     if ($changed) {
-                        $feedEvents->appendUpsert((int)$saved->account_id, $saved);
+                        $feedEvents->upsert((int)$saved->account_id, $saved);
                     }
                     $storedSources[(int)$saved->id] = $saved;
                     unset($changed);
