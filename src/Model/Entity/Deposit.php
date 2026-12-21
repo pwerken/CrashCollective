@@ -29,7 +29,6 @@ use Cake\ORM\Entity;
  * @property \Cake\Chronos\Chronos|null $updated_at
  * @property \Cake\Chronos\Chronos $received_at
  * @property string|null $payload_snapshot
- * @property \Cake\Chronos\Chronos|null $removed_at
  * @property \Cake\Chronos\Chronos $created_at
  */
 class Deposit extends Entity

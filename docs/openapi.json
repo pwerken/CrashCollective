@@ -153,7 +153,7 @@
           "Bookmarks"
         ],
         "summary": "Remove one source bookmark",
-        "description": "Soft-removes the current account's source bookmark and publishes a plugin deletion event. Uploaded values are not edited.",
+        "description": "Deletes the current account's source bookmark and publishes a plugin deletion event. Uploaded bookmark values are deleted with the row.",
         "operationId": "deleteBookmark",
         "parameters": [
           {

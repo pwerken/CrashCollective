@@ -311,10 +311,7 @@ class BookmarksControllerTest extends TestCase
         $owned = ConnectionManager::get('test')->selectQuery()
             ->select(['id'])
             ->from('deposits')
-            ->where([
-                'account_id' => $accountId,
-                'removed_at IS' => null,
-            ])
+            ->where(['account_id' => $accountId])
             ->orderBy(['id' => 'ASC'])
             ->execute()
             ->fetch('assoc');
@@ -336,7 +333,7 @@ class BookmarksControllerTest extends TestCase
         $this->assertContentType('application/problem+json');
     }
 
-    public function testDeleteRemovesOnlyOwnedSourceWithoutMutatingUploadedValues(): void
+    public function testDeleteHardDeletesOnlyTheOwnedSource(): void
     {
         $accountId = $this->accountId(self::ACCOUNT_EMAIL);
         $owned = ConnectionManager::get('test')->selectQuery()
@@ -344,7 +341,6 @@ class BookmarksControllerTest extends TestCase
             ->from('deposits')
             ->where([
                 'account_id' => $accountId,
-                'removed_at IS' => null,
             ])
             ->orderBy(['id' => 'ASC'])
             ->execute()
@@ -357,18 +353,21 @@ class BookmarksControllerTest extends TestCase
         $this->assertResponseCode(204);
         $this->assertHeader('Cache-Control', 'no-store');
         $stored = ConnectionManager::get('test')->selectQuery()
-            ->select('*')
+            ->select(['id'])
             ->from('deposits')
             ->where(['id' => $owned['id']])
             ->execute()
             ->fetch('assoc');
-        $this->assertIsArray($stored);
-        $this->assertNotNull($stored['removed_at']);
-        foreach ($owned as $field => $value) {
-            if ($field !== 'removed_at') {
-                $this->assertSame($value, $stored[$field], $field);
-            }
-        }
+        $this->assertFalse($stored);
+        $deletionIdentity = ConnectionManager::get('test')->selectQuery()
+            ->select(['account_id', 'plugin_deposit_id', 'deposit_id'])
+            ->from('source_bookmark_deletions')
+            ->where(['deposit_id' => $owned['id']])
+            ->execute()
+            ->fetch('assoc');
+        $this->assertSame($owned['account_id'], $deletionIdentity['account_id']);
+        $this->assertSame($owned['plugin_deposit_id'], $deletionIdentity['plugin_deposit_id']);
+        $this->assertSame($owned['id'], $deletionIdentity['deposit_id']);
 
         $event = ConnectionManager::get('test')->selectQuery()
             ->select(['change_type', 'payload_snapshot'])
@@ -403,12 +402,12 @@ class BookmarksControllerTest extends TestCase
         $this->assertResponseCode(404);
         $this->assertContentType('application/problem+json');
         $stored = ConnectionManager::get('test')->selectQuery()
-            ->select(['removed_at'])
+            ->select(['id'])
             ->from('deposits')
             ->where(['id' => $other['id']])
             ->execute()
             ->fetch('assoc');
-        $this->assertNull($stored['removed_at']);
+        $this->assertIsArray($stored);
     }
 
     public function testDeleteValidatesTheDepositId(): void
@@ -530,9 +529,14 @@ class BookmarksControllerTest extends TestCase
             'location' => $pluginDepositId,
             'commander' => 'Browser Commander',
             'received_at' => '2026-12-21 10:00:00',
-            'removed_at' => $removed ? '2026-12-21 11:00:00' : null,
             'created_at' => '2026-12-21 10:00:00',
         ]);
+        if ($removed) {
+            ConnectionManager::get('test')->delete('deposits', [
+                'account_id' => $accountId,
+                'plugin_deposit_id' => $pluginDepositId,
+            ]);
+        }
     }
 
     /**

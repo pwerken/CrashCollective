@@ -699,13 +699,12 @@ class SubmitControllerTest extends TestCase
 
         $stored = ConnectionManager::get('test')
             ->selectQuery()
-            ->select(['removed_at'])
+            ->select(['id'])
             ->from('deposits')
             ->where(['id' => $depositId])
             ->execute()
             ->fetch('assoc');
-        $this->assertIsArray($stored);
-        $this->assertNotNull($stored['removed_at']);
+        $this->assertFalse($stored);
 
         $event = ConnectionManager::get('test')
             ->selectQuery()
@@ -778,6 +777,12 @@ class SubmitControllerTest extends TestCase
         $deposit['updated_at'] = '2026-12-21T13:00:00+00:00';
         $this->upload([$deposit]);
         $this->assertResponseOk();
+        $reupload = json_decode(
+            (string)$this->_response->getBody(),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+        $this->assertSame($depositId, $reupload['deposits'][0]['id']);
 
         $events = ConnectionManager::get('test')
             ->selectQuery()

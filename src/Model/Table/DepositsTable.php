@@ -129,7 +129,6 @@ class DepositsTable extends Table
             ->where([
                 'account_id' => $accountId,
                 'deposit_type' => 'source',
-                'removed_at IS' => null,
             ])
             ->orderBy(['id' => 'ASC'])
             ->all()
@@ -149,7 +148,6 @@ class DepositsTable extends Table
             ->where([
                 'Deposits.account_id' => $accountId,
                 'Deposits.deposit_type' => 'source',
-                'Deposits.removed_at IS' => null,
             ])
             ->orderBy(['Deposits.id' => 'ASC'])
             ->all()
@@ -192,7 +190,6 @@ class DepositsTable extends Table
             ->where([
                 'Deposits.account_id' => $account_id,
                 'Deposits.deposit_type' => 'source',
-                'Deposits.removed_at IS' => null,
             ]);
 
         if ($scope === 'crash' || $crash_id !== null) {
