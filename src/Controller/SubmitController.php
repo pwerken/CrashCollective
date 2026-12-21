@@ -58,7 +58,11 @@ class SubmitController extends AppController
             }
 
             try {
-                $body = (new PluginDownloadFeed())->pageAfter($account, $after);
+                $body = (new PluginDownloadFeed())->pageAfter(
+                    $account,
+                    $after,
+                    $this->supportsDeleted(),
+                );
             } catch (InvalidFeedCursorException $exception) {
                 return $this->invalidCursorResponse($exception->getMessage());
             }
@@ -119,6 +123,19 @@ class SubmitController extends AppController
         );
 
         return $cursor === false ? null : $cursor;
+    }
+
+    /**
+     * Check whether the client accepts RhinoSpotter deletion tombstones.
+     *
+     * @return bool
+     */
+    private function supportsDeleted(): bool
+    {
+        $features = $this->request->getData('features');
+
+        return is_array($features)
+            && in_array('deleted', $features, true);
     }
 
     /**

@@ -22,10 +22,14 @@ final class PluginDownloadFeed
      *
      * @param \App\Model\Entity\Account $account Authenticated account.
      * @param int $after Exclusive revision cursor.
+     * @param bool $includeDeleted Whether deletion tombstones are supported.
      * @return array{rev: int, deposits: list<array<string, mixed>>, more: bool}
      */
-    public function pageAfter(Account $account, int $after): array
-    {
+    public function pageAfter(
+        Account $account,
+        int $after,
+        bool $includeDeleted = false,
+    ): array {
         $feedEvents = $this->feedEvents();
         $accountId = (int)$account->id;
         if ($after > $feedEvents->currentRevision($accountId)) {
@@ -34,7 +38,7 @@ final class PluginDownloadFeed
             );
         }
 
-        $page = $feedEvents->pageAfter($accountId, $after);
+        $page = $feedEvents->pageAfter($accountId, $after, $includeDeleted);
 
         return [
             'rev' => $page['revision'],

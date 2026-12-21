@@ -58,11 +58,51 @@ class PluginFeedEventsTable extends Table
         int $serverId,
         array $payload,
     ): PluginFeedEvent {
+        return $this->publish($accountId, $serverId, 'upsert', $payload);
+    }
+
+    /**
+     * Store the compact tombstone for one unavailable server deposit.
+     *
+     * @param int $accountId Account ID.
+     * @param int $serverId Stable server deposit ID.
+     * @return \App\Model\Entity\PluginFeedEvent
+     */
+    public function deleted(int $accountId, int $serverId): PluginFeedEvent
+    {
+        return $this->publish(
+            $accountId,
+            $serverId,
+            'deleted',
+            ['id' => $serverId, 'deleted' => true],
+        );
+    }
+
+    /**
+     * Store the latest event for one server deposit.
+     *
+     * @param int $accountId Account ID.
+     * @param int $serverId Stable server deposit ID.
+     * @param string $changeType Event change type.
+     * @param array<string, mixed> $payload Persisted event payload.
+     * @return \App\Model\Entity\PluginFeedEvent
+     */
+    private function publish(
+        int $accountId,
+        int $serverId,
+        string $changeType,
+        array $payload,
+    ): PluginFeedEvent {
         $saved = $this->getConnection()->transactional(
-            function () use ($accountId, $serverId, $payload): PluginFeedEvent {
+            function () use (
+                $accountId,
+                $serverId,
+                $changeType,
+                $payload,
+            ): PluginFeedEvent {
                 $values = [
                     'revision' => $this->nextRevision($accountId),
-                    'change_type' => 'upsert',
+                    'change_type' => $changeType,
                     'payload_snapshot' => json_encode(
                         $payload,
                         JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION,
@@ -131,12 +171,16 @@ class PluginFeedEventsTable extends Table
      *
      * @param int $accountId Account ID.
      * @param int $after Exclusive revision cursor.
+     * @param bool $includeDeleted Whether deletion tombstones are supported.
      * @return array{revision: int, deposits: list<array<string, mixed>>, more: bool}
      */
-    public function pageAfter(int $accountId, int $after): array
-    {
+    public function pageAfter(
+        int $accountId,
+        int $after,
+        bool $includeDeleted = false,
+    ): array {
         $events = $this->find()
-            ->select(['revision', 'payload_snapshot'])
+            ->select(['revision', 'change_type', 'payload_snapshot'])
             ->where([
                 'account_id' => $accountId,
                 'revision >' => $after,
@@ -158,15 +202,31 @@ class PluginFeedEventsTable extends Table
 
             $pageEvents[] = [
                 'revision' => (int)$event->revision,
+                'change_type' => (string)$event->change_type,
                 'payload' => $payload,
             ];
         }
 
-        $more = count($pageEvents) > 50;
-        $page = array_slice($pageEvents, 0, 50);
-        $revision = $page === []
-            ? $after
-            : $page[array_key_last($page)]['revision'];
+        $page = [];
+        $revision = $after;
+        foreach ($pageEvents as $event) {
+            if (count($page) === 50) {
+                break;
+            }
+            if ($event['change_type'] === 'upsert' || $includeDeleted) {
+                $page[] = $event;
+            }
+            $revision = $event['revision'];
+        }
+        $more = $this->find()
+            ->where([
+                'account_id' => $accountId,
+                'revision >' => $revision,
+            ])
+            ->select(['id'])
+            ->limit(1)
+            ->all()
+            ->count() > 0;
 
         return [
             'revision' => $revision,

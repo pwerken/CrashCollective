@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Controller;
 
+use App\Model\Service\SourceBookmarkRemover;
 use App\Security\PluginKeyDigest;
 use Cake\Chronos\Chronos;
 use Cake\Core\Configure;
@@ -677,6 +678,68 @@ class SubmitControllerTest extends TestCase
         $this->assertSame($firstInstallationUpdate, $firstInstallationRetry);
     }
 
+    public function testRemovedSourcePublishesFeatureGatedTombstone(): void
+    {
+        $deposit = $this->fixtureDeposit();
+        $this->upload([$deposit]);
+        $this->assertResponseOk();
+        $upload = json_decode(
+            (string)$this->_response->getBody(),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+        $serverId = $upload['deposits'][0]['id'];
+
+        $account = $this->getTableLocator()
+            ->get('Accounts')
+            ->findByPluginKey(self::PLUGIN_KEY);
+        $this->assertNotNull($account);
+        $this->assertTrue((new SourceBookmarkRemover())->remove($account, $serverId));
+        $this->assertFalse((new SourceBookmarkRemover())->remove($account, $serverId));
+
+        $stored = ConnectionManager::get('test')
+            ->selectQuery()
+            ->select(['removed_at'])
+            ->from('deposits')
+            ->where(['id' => $serverId])
+            ->execute()
+            ->fetch('assoc');
+        $this->assertIsArray($stored);
+        $this->assertNotNull($stored['removed_at']);
+
+        $event = ConnectionManager::get('test')
+            ->selectQuery()
+            ->select(['revision', 'change_type', 'payload_snapshot'])
+            ->from('plugin_feed_events')
+            ->where(['server_id' => $serverId])
+            ->execute()
+            ->fetch('assoc');
+        $this->assertIsArray($event);
+        $this->assertSame(2, (int)$event['revision']);
+        $this->assertSame('deleted', $event['change_type']);
+        $this->assertSame(
+            ['id' => $serverId, 'deleted' => true],
+            json_decode(
+                (string)$event['payload_snapshot'],
+                true,
+                flags: JSON_THROW_ON_ERROR,
+            ),
+        );
+
+        $legacyClient = $this->probe(1);
+        $this->assertSame(2, $legacyClient['rev']);
+        $this->assertSame([], $legacyClient['deposits']);
+        $this->assertFalse($legacyClient['more']);
+
+        $deletedClient = $this->probeWithFeatures(1, ['deleted']);
+        $this->assertSame(2, $deletedClient['rev']);
+        $this->assertSame(
+            [['id' => $serverId, 'deleted' => true]],
+            $deletedClient['deposits'],
+        );
+        $this->assertFalse($deletedClient['more']);
+    }
+
     public function testInvalidAccessKeyCannotUpload(): void
     {
         $this->post('/submit', [
@@ -1300,12 +1363,28 @@ class SubmitControllerTest extends TestCase
      */
     private function probe(int $cursor): array
     {
-        $this->requestAsJson();
-        $this->post('/submit', (string)json_encode([
+        return $this->probeWithFeatures($cursor, []);
+    }
+
+    /**
+     * Request one download page with protocol feature flags.
+     *
+     * @param int $cursor Exclusive revision cursor.
+     * @param list<string> $features Requested protocol features.
+     * @return array<string, mixed>
+     */
+    private function probeWithFeatures(int $cursor, array $features): array
+    {
+        $payload = [
             'access_key' => self::PLUGIN_KEY,
             'deposits' => [],
             'after' => $cursor,
-        ], JSON_THROW_ON_ERROR));
+        ];
+        if ($features !== []) {
+            $payload['features'] = $features;
+        }
+        $this->requestAsJson();
+        $this->post('/submit', (string)json_encode($payload, JSON_THROW_ON_ERROR));
 
         $this->assertResponseOk();
 
