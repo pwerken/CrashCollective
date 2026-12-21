@@ -6,6 +6,8 @@ namespace App\Model\Service;
 use App\Model\Entity\Account;
 use App\Model\Exception\InvalidFeedCursorException;
 use App\Model\Table\PluginFeedEventsTable;
+use Cake\ORM\TableRegistry;
+use LogicException;
 
 /**
  * Builds one account's paged RhinoSpotter download feed.
@@ -16,13 +18,6 @@ use App\Model\Table\PluginFeedEventsTable;
 final class PluginDownloadFeed
 {
     /**
-     * @param \App\Model\Table\PluginFeedEventsTable $feedEvents Feed event persistence.
-     */
-    public function __construct(private PluginFeedEventsTable $feedEvents)
-    {
-    }
-
-    /**
      * Return one page after the account's exclusive cursor.
      *
      * @param \App\Model\Entity\Account $account Authenticated account.
@@ -31,19 +26,33 @@ final class PluginDownloadFeed
      */
     public function pageAfter(Account $account, int $after): array
     {
+        $feedEvents = $this->feedEvents();
         $accountId = (int)$account->id;
-        if ($after > $this->feedEvents->currentRevision($accountId)) {
+        if ($after > $feedEvents->currentRevision($accountId)) {
             throw new InvalidFeedCursorException(
                 'The after field shall not exceed the current revision.',
             );
         }
 
-        $page = $this->feedEvents->pageAfter($accountId, $after);
+        $page = $feedEvents->pageAfter($accountId, $after);
 
         return [
             'rev' => $page['revision'],
             'deposits' => $page['deposits'],
             'more' => $page['more'],
         ];
+    }
+
+    /**
+     * @return \App\Model\Table\PluginFeedEventsTable
+     */
+    private function feedEvents(): PluginFeedEventsTable
+    {
+        $table = TableRegistry::getTableLocator()->get('PluginFeedEvents');
+        if (!$table instanceof PluginFeedEventsTable) {
+            throw new LogicException('The PluginFeedEvents model table is not configured.');
+        }
+
+        return $table;
     }
 }

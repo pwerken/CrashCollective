@@ -7,11 +7,7 @@ use App\Model\Exception\InvalidFeedCursorException;
 use App\Model\Exception\InvalidUploadException;
 use App\Model\Service\PluginDownloadFeed;
 use App\Model\Service\RhinoSpotterUploadService;
-use App\Model\Table\BodiesTable;
-use App\Model\Table\DepositsTable;
-use App\Model\Table\PluginFeedEventsTable;
 use Cake\Http\Response;
-use LogicException;
 
 class SubmitController extends AppController
 {
@@ -62,7 +58,7 @@ class SubmitController extends AppController
             }
 
             try {
-                $body = $this->downloadFeed()->pageAfter($account, $after);
+                $body = (new PluginDownloadFeed())->pageAfter($account, $after);
             } catch (InvalidFeedCursorException $exception) {
                 return $this->invalidCursorResponse($exception->getMessage());
             }
@@ -71,7 +67,7 @@ class SubmitController extends AppController
         }
 
         try {
-            $body = $this->uploadService()->upload($account, $deposits);
+            $body = (new RhinoSpotterUploadService())->upload($account, $deposits);
         } catch (InvalidUploadException $exception) {
             return $this->jsonResponse(400, [
                 'error' => [
@@ -124,47 +120,5 @@ class SubmitController extends AppController
                 'message' => $message,
             ],
         ]);
-    }
-
-    /**
-     * Build the upload workflow with CakePHP's configured tables.
-     *
-     * @return \App\Model\Service\RhinoSpotterUploadService
-     */
-    private function uploadService(): RhinoSpotterUploadService
-    {
-        return new RhinoSpotterUploadService(
-            $this->table('Bodies', BodiesTable::class),
-            $this->table('Deposits', DepositsTable::class),
-            $this->table('PluginFeedEvents', PluginFeedEventsTable::class),
-        );
-    }
-
-    /**
-     * Build the feed workflow with CakePHP's configured table.
-     *
-     * @return \App\Model\Service\PluginDownloadFeed
-     */
-    private function downloadFeed(): PluginDownloadFeed
-    {
-        return new PluginDownloadFeed(
-            $this->table('PluginFeedEvents', PluginFeedEventsTable::class),
-        );
-    }
-
-    /**
-     * @template T of \Cake\ORM\Table
-     * @param string $name Table alias.
-     * @param class-string<T> $class Expected table class.
-     * @return T
-     */
-    private function table(string $name, string $class): object
-    {
-        $table = $this->fetchTable($name);
-        if (!$table instanceof $class) {
-            throw new LogicException(sprintf('%s table resolved to an unexpected class.', $name));
-        }
-
-        return $table;
     }
 }

@@ -13,6 +13,7 @@ use App\Model\Table\DepositsTable;
 use App\Model\Table\PluginFeedEventsTable;
 use Cake\Chronos\Chronos;
 use Cake\Datasource\EntityInterface;
+use Cake\ORM\TableRegistry;
 use LogicException;
 
 /**
@@ -24,18 +25,6 @@ use LogicException;
 final class RhinoSpotterUploadService
 {
     /**
-     * @param \App\Model\Table\BodiesTable $bodies Body persistence.
-     * @param \App\Model\Table\DepositsTable $deposits Deposit persistence.
-     * @param \App\Model\Table\PluginFeedEventsTable $feedEvents Feed event persistence.
-     */
-    public function __construct(
-        private BodiesTable $bodies,
-        private DepositsTable $deposits,
-        private PluginFeedEventsTable $feedEvents,
-    ) {
-    }
-
-    /**
      * Store one upload batch and return its RhinoSpotter response.
      *
      * @param \App\Model\Entity\Account $account Authenticated account.
@@ -46,11 +35,12 @@ final class RhinoSpotterUploadService
     {
         $uploads = $this->depositEntities($account, $deposits);
         $storedSources = $this->storeUploads($uploads);
+        $feedEvents = $this->feedEvents();
 
         return [
-            'rev' => $this->feedEvents->currentRevision((int)$account->id),
+            'rev' => $feedEvents->currentRevision((int)$account->id),
             'deposits' => array_values(array_map(
-                $this->feedEvents->downloadPayload(...),
+                $feedEvents->downloadPayload(...),
                 $storedSources,
             )),
             'more' => false,
@@ -66,6 +56,8 @@ final class RhinoSpotterUploadService
         Account $account,
         array $deposits,
     ): array {
+        $bodies = $this->bodies();
+        $depositTable = $this->deposits();
         $receivedAt = Chronos::now()->toDateTimeString();
         $entities = [];
         $bodyFields = array_flip(['system_address', 'system', 'body_id', 'body']);
@@ -103,7 +95,7 @@ final class RhinoSpotterUploadService
             );
             $bodyValues['system'] ??= '';
             $bodyValues['body'] ??= '';
-            $body = $this->bodies->newEntity($bodyValues);
+            $body = $bodies->newEntity($bodyValues);
 
             try {
                 $sourceValues = array_replace(
@@ -112,7 +104,7 @@ final class RhinoSpotterUploadService
                 );
                 $sourceValues['location'] ??= 0;
                 $sourceValues['commander'] ??= 'anonymous';
-                $source = $this->deposits->newEntity($sourceValues + [
+                $source = $depositTable->newEntity($sourceValues + [
                     'deposit_type' => 'source',
                     'account_id' => $account->id,
                     'crash_id' => null,
@@ -150,13 +142,16 @@ final class RhinoSpotterUploadService
      */
     private function storeUploads(array $uploads): array
     {
+        $bodies = $this->bodies();
+        $deposits = $this->deposits();
+        $feedEvents = $this->feedEvents();
         $storedSources = [];
-        $this->deposits->getConnection()->transactional(
-            function () use ($uploads, &$storedSources): void {
+        $deposits->getConnection()->transactional(
+            function () use ($uploads, $bodies, $deposits, $feedEvents, &$storedSources): void {
                 foreach ($uploads as $upload) {
-                    $storedBody = $this->bodies->storeUploadIdentity($upload['body']);
+                    $storedBody = $bodies->storeUploadIdentity($upload['body']);
                     $uploadedDeposit = $upload['deposit'];
-                    $storedDeposit = $this->deposits->findSource(
+                    $storedDeposit = $deposits->findSource(
                         (int)$uploadedDeposit->account_id,
                         (int)$uploadedDeposit->plugin_deposit_id,
                     );
@@ -168,19 +163,19 @@ final class RhinoSpotterUploadService
                             !== $uploadedDeposit->payload_snapshot
                             || (int)$storedDeposit->body_record_id !== (int)$storedBody->id
                             || $storedDeposit->removed_at !== null;
-                        $storedDeposit = $this->deposits->patchEntity(
+                        $storedDeposit = $deposits->patchEntity(
                             $storedDeposit,
                             $uploadedDeposit->toArray(),
                         );
                     }
 
                     $storedDeposit->body_record_id = $storedBody->id;
-                    $saved = $this->deposits->saveOrFail($storedDeposit);
+                    $saved = $deposits->saveOrFail($storedDeposit);
                     if (!$saved instanceof Deposit) {
                         throw new LogicException('DepositsTable saved an unexpected entity.');
                     }
                     if ($changed) {
-                        $this->feedEvents->upsert((int)$saved->account_id, $saved);
+                        $feedEvents->upsert((int)$saved->account_id, $saved);
                     }
                     $storedSources[(int)$saved->id] = $saved;
                     unset($changed);
@@ -209,5 +204,44 @@ final class RhinoSpotterUploadService
             $index,
             sprintf('The %s field is not valid.', $field),
         );
+    }
+
+    /**
+     * @return \App\Model\Table\BodiesTable
+     */
+    private function bodies(): BodiesTable
+    {
+        $table = TableRegistry::getTableLocator()->get('Bodies');
+        if (!$table instanceof BodiesTable) {
+            throw new LogicException('The Bodies model table is not configured.');
+        }
+
+        return $table;
+    }
+
+    /**
+     * @return \App\Model\Table\DepositsTable
+     */
+    private function deposits(): DepositsTable
+    {
+        $table = TableRegistry::getTableLocator()->get('Deposits');
+        if (!$table instanceof DepositsTable) {
+            throw new LogicException('The Deposits model table is not configured.');
+        }
+
+        return $table;
+    }
+
+    /**
+     * @return \App\Model\Table\PluginFeedEventsTable
+     */
+    private function feedEvents(): PluginFeedEventsTable
+    {
+        $table = TableRegistry::getTableLocator()->get('PluginFeedEvents');
+        if (!$table instanceof PluginFeedEventsTable) {
+            throw new LogicException('The PluginFeedEvents model table is not configured.');
+        }
+
+        return $table;
     }
 }
