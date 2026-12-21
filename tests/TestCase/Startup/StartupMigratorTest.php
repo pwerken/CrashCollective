@@ -52,6 +52,10 @@ class StartupMigratorTest extends TestCase
                 'updated_at' => '2026-12-20 00:00:00',
             ]);
             $connection->insert('bodies', [
+                'identity_key' => hash(
+                    'sha256',
+                    json_encode(['address', 1, 'body_id', 2], JSON_THROW_ON_ERROR),
+                ),
                 'system_address' => 1,
                 'system' => 'Retained system',
                 'body_id' => 2,

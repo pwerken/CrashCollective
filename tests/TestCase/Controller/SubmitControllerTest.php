@@ -309,6 +309,55 @@ class SubmitControllerTest extends TestCase
         $this->assertSame(2, (int)$account['plugin_feed_revision']);
     }
 
+    public function testOlderUploadCannotOverwriteNewerSourceState(): void
+    {
+        $deposit = $this->fixtureDeposit();
+        $this->upload([$deposit]);
+        $this->assertResponseOk();
+        $initialResponse = json_decode(
+            (string)$this->_response->getBody(),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+
+        $deposit['body'] = 'Renamed body from stale upload';
+        $deposit['amount'] = 'Low';
+        $deposit['updated_at'] = '2026-12-18T11:21:31+01:00';
+        $this->upload([$deposit]);
+        $this->assertResponseOk();
+        $staleResponse = json_decode(
+            (string)$this->_response->getBody(),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+
+        $stored = ConnectionManager::get('test')
+            ->selectQuery()
+            ->select(['amount', 'updated_at', 'body_record_id'])
+            ->from('deposits')
+            ->where(['plugin_deposit_id' => $deposit['id']])
+            ->execute()
+            ->fetch('assoc');
+        $body = ConnectionManager::get('test')
+            ->selectQuery()
+            ->select(['body'])
+            ->from('bodies')
+            ->where(['id' => $stored['body_record_id']])
+            ->execute()
+            ->fetch('assoc');
+
+        $this->assertSame('High', $stored['amount']);
+        $this->assertSame('2026-12-19 10:21:31', $stored['updated_at']);
+        $this->assertSame('Test System 2 C', $body['body']);
+        $this->assertSame($initialResponse['rev'], $staleResponse['rev']);
+        $this->assertCount(1, ConnectionManager::get('test')
+            ->selectQuery()
+            ->select(['id'])
+            ->from('plugin_feed_events')
+            ->execute()
+            ->fetchAll('assoc'));
+    }
+
     public function testProbeRejectsInvalidAndFutureCursors(): void
     {
         foreach ([-1, 'not-a-cursor', 1] as $cursor) {
@@ -513,7 +562,7 @@ class SubmitControllerTest extends TestCase
             $this->assertResponseCode(400);
             $this->assertJsonStringEqualsJsonString(
                 '{"error":{"code":"invalid_deposit",'
-                . '"message":"The plugin_deposit_id field is not valid.",'
+                . '"message":"The id field shall be an integer.",'
                 . '"index":0}}',
                 (string)$this->_response->getBody(),
             );
@@ -535,6 +584,50 @@ class SubmitControllerTest extends TestCase
             ->execute()
             ->fetchAll('assoc');
         $this->assertSame([], $deposits);
+    }
+
+    public function testUploadRejectsFieldsThatRequireMarshallingCoercion(): void
+    {
+        $invalidFields = [
+            ['location' => '3', 'message' => 'The location field shall be an integer.'],
+            ['rigs' => 5.5, 'message' => 'The rigs field shall be an integer.'],
+            [
+                'planet_radius' => 1500.5,
+                'message' => 'The planet_radius field shall be an integer.',
+            ],
+            ['latitude' => 91, 'message' => 'The latitude field shall be a number.'],
+            ['depleted' => 1, 'message' => 'The depleted field shall be a boolean.'],
+            ['material' => 42, 'message' => 'The material field shall be a string.'],
+        ];
+
+        foreach ($invalidFields as $invalidField) {
+            $message = $invalidField['message'];
+            unset($invalidField['message']);
+            $this->upload([array_merge([
+                'id' => 1,
+                'system' => 'Test System',
+                'body' => 'Test System 1',
+            ], $invalidField)]);
+
+            $this->assertResponseCode(400);
+            $this->assertJsonStringEqualsJsonString(
+                (string)json_encode([
+                    'error' => [
+                        'code' => 'invalid_deposit',
+                        'message' => $message,
+                        'index' => 0,
+                    ],
+                ], JSON_THROW_ON_ERROR),
+                (string)$this->_response->getBody(),
+            );
+        }
+
+        $this->assertSame([], ConnectionManager::get('test')
+            ->selectQuery()
+            ->select(['id'])
+            ->from('deposits')
+            ->execute()
+            ->fetchAll('assoc'));
     }
 
     public function testUploadRejectsDuplicatePluginDepositIdWithoutWrite(): void
@@ -687,6 +780,31 @@ class SubmitControllerTest extends TestCase
         );
     }
 
+    public function testAddresslessBodyUsesBodyIdBeforeDisplayName(): void
+    {
+        $deposit = $this->fixtureDeposit();
+        unset($deposit['system_address']);
+        $deposit['body'] = 'Original body name';
+
+        $this->upload([$deposit]);
+        $this->assertResponseOk();
+
+        $deposit['body'] = 'Renamed body';
+        $deposit['updated_at'] = '2026-12-20T11:21:31+01:00';
+        $this->upload([$deposit]);
+        $this->assertResponseOk();
+
+        $bodies = ConnectionManager::get('test')
+            ->selectQuery()
+            ->select(['id', 'body'])
+            ->from('bodies')
+            ->execute()
+            ->fetchAll('assoc');
+
+        $this->assertCount(1, $bodies);
+        $this->assertSame('Renamed body', $bodies[0]['body']);
+    }
+
     /**
      * Upload deposits with the development plugin key.
      *
@@ -700,6 +818,20 @@ class SubmitControllerTest extends TestCase
             'access_key' => self::PLUGIN_KEY,
             'deposits' => $deposits,
         ], JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION));
+    }
+
+    /**
+     * Read the representative upload fixture.
+     *
+     * @return array<string, mixed>
+     */
+    private function fixtureDeposit(): array
+    {
+        $fixturePath = dirname(__DIR__, 2) . '/Fixture/files/rhinospotter-single-user-upload.json';
+        $fixture = file_get_contents($fixturePath);
+        $this->assertNotFalse($fixture);
+
+        return json_decode($fixture, true, flags: JSON_THROW_ON_ERROR);
     }
 
     /**

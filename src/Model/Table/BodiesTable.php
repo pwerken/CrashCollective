@@ -48,17 +48,21 @@ class BodiesTable extends Table
      */
     public function storeUploadIdentity(Body $uploadedBody): Body
     {
+        $identityKey = $this->identityKey($uploadedBody);
+        $uploadedBody->identity_key = $identityKey;
         $body = $this->find()
             ->select([
                 'id',
+                'identity_key',
                 'system_address',
                 'system',
                 'body_id',
                 'body',
             ])
-            ->where($this->identityConditions($uploadedBody))
+            ->where(['identity_key' => $identityKey])
             ->first();
         $values = $uploadedBody->extract([
+            'identity_key',
             'system_address',
             'system',
             'body_id',
@@ -83,33 +87,25 @@ class BodiesTable extends Table
 
     /**
      * @param \App\Model\Entity\Body $body Uploaded body identity.
-     * @return array<string, mixed>
+     * @return string
      */
-    private function identityConditions(Body $body): array
+    private function identityKey(Body $body): string
     {
         $systemAddress = $body->system_address;
         $bodyId = $body->body_id;
 
         if ($systemAddress !== null && $bodyId !== null) {
-            return [
-                'system_address' => $systemAddress,
-                'body_id' => $bodyId,
-            ];
+            $identity = ['address', $systemAddress, 'body_id', $bodyId];
+        } elseif ($systemAddress !== null) {
+            $identity = ['address', $systemAddress, 'body', $body->body];
+        } elseif ($bodyId !== null) {
+            $identity = ['system', $body->system, 'body_id', $bodyId];
+        } else {
+            $identity = ['system', $body->system, 'body', $body->body];
         }
 
-        if ($systemAddress !== null) {
-            return [
-                'system_address' => $systemAddress,
-                'body_id IS' => null,
-                'body' => $body->body,
-            ];
-        }
+        $encoded = json_encode($identity, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION);
 
-        return [
-            'system_address IS' => null,
-            'system' => $body->system,
-            $bodyId === null ? 'body_id IS' : 'body_id' => $bodyId,
-            'body' => $body->body,
-        ];
+        return hash('sha256', $encoded);
     }
 }
