@@ -261,6 +261,16 @@ class SubmitControllerTest extends TestCase
         $this->assertCount(1, $events);
         $this->assertSame(2, (int)$events[0]['revision']);
         $this->assertSame($serverDepositId, (int)$events[0]['server_id']);
+
+        $account = ConnectionManager::get('test')
+            ->selectQuery()
+            ->select(['plugin_feed_revision'])
+            ->from('accounts')
+            ->where(['id' => $this->developmentAccountId()])
+            ->execute()
+            ->fetch('assoc');
+        $this->assertNotFalse($account);
+        $this->assertSame(2, (int)$account['plugin_feed_revision']);
     }
 
     public function testProbeRejectsInvalidAndFutureCursors(): void

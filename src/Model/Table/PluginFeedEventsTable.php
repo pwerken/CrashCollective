@@ -6,6 +6,7 @@ namespace App\Model\Table;
 use App\Model\Entity\Deposit;
 use App\Model\Entity\PluginFeedEvent;
 use Cake\ORM\Table;
+use Cake\ORM\TableRegistry;
 use LogicException;
 
 class PluginFeedEventsTable extends Table
@@ -37,13 +38,12 @@ class PluginFeedEventsTable extends Table
      */
     public function currentRevision(int $accountId): int
     {
-        $event = $this->find()
-            ->select(['revision'])
-            ->where(['account_id' => $accountId])
-            ->orderBy(['revision' => 'DESC'])
+        $account = $this->accounts()->find()
+            ->select(['plugin_feed_revision'])
+            ->where(['id' => $accountId])
             ->first();
 
-        return $event === null ? 0 : (int)$event->revision;
+        return $account === null ? 0 : (int)$account->plugin_feed_revision;
     }
 
     /**
@@ -55,27 +55,73 @@ class PluginFeedEventsTable extends Table
      */
     public function upsert(int $accountId, Deposit $deposit): PluginFeedEvent
     {
-        $payload = $this->downloadPayload($deposit);
-        $values = [
-            'revision' => $this->currentRevision($accountId) + 1,
-            'change_type' => 'upsert',
-            'payload_snapshot' => json_encode(
-                $payload,
-                JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION,
-            ),
-        ];
-        $event = $this->findOrCreate([
-            'account_id' => $accountId,
-            'server_id' => $deposit->id,
-        ], $values);
-        $this->patchEntity($event, $values);
+        $saved = $this->getConnection()->transactional(
+            function () use ($accountId, $deposit): PluginFeedEvent {
+                $payload = $this->downloadPayload($deposit);
+                $values = [
+                    'revision' => $this->nextRevision($accountId),
+                    'change_type' => 'upsert',
+                    'payload_snapshot' => json_encode(
+                        $payload,
+                        JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION,
+                    ),
+                ];
+                $event = $this->findOrCreate([
+                    'account_id' => $accountId,
+                    'server_id' => $deposit->id,
+                ], $values);
+                $this->patchEntity($event, $values);
 
-        $saved = $this->saveOrFail($event);
+                $savedEvent = $this->saveOrFail($event);
+                if (!$savedEvent instanceof PluginFeedEvent) {
+                    throw new LogicException(
+                        'PluginFeedEventsTable saved an unexpected entity.',
+                    );
+                }
+
+                return $savedEvent;
+            },
+        );
         if (!$saved instanceof PluginFeedEvent) {
             throw new LogicException('PluginFeedEventsTable saved an unexpected entity.');
         }
 
         return $saved;
+    }
+
+    /**
+     * Atomically allocate the next revision for an account.
+     *
+     * @param int $accountId Account ID.
+     * @return int
+     */
+    private function nextRevision(int $accountId): int
+    {
+        $accounts = $this->accounts();
+        $expression = $accounts->selectQuery()
+            ->expr('plugin_feed_revision + 1');
+        $updated = $accounts->updateAll(
+            ['plugin_feed_revision' => $expression],
+            ['id' => $accountId],
+        );
+        if ($updated !== 1) {
+            throw new LogicException('The plugin feed account does not exist.');
+        }
+
+        return $this->currentRevision($accountId);
+    }
+
+    /**
+     * @return \App\Model\Table\AccountsTable
+     */
+    private function accounts(): AccountsTable
+    {
+        $table = TableRegistry::getTableLocator()->get('Accounts');
+        if (!$table instanceof AccountsTable) {
+            throw new LogicException('The Accounts model table is not configured.');
+        }
+
+        return $table;
     }
 
     /**
