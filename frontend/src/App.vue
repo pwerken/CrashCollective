@@ -33,8 +33,6 @@ const loading = ref(true);
 const error = ref('');
 const filters = ref({
   system_name: '',
-  body_id: '',
-  location_key: '',
   commodity: '',
   density: '',
   amount: '',
@@ -144,14 +142,6 @@ onMounted(loadSynchronization);
         <label>
           System
           <input v-model.trim="filters.system_name" type="text" maxlength="255">
-        </label>
-        <label>
-          Body ID
-          <input v-model="filters.body_id" type="number" min="1" inputmode="numeric">
-        </label>
-        <label>
-          Location
-          <input v-model="filters.location_key" type="number" min="0" inputmode="numeric">
         </label>
         <label>
           Commodity
