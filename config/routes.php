@@ -17,6 +17,10 @@ return function (RouteBuilder $routes): void {
                 'controller' => 'Bookmarks',
                 'action' => 'index',
             ]);
+            $v1->get('/bookmarks/{id}', [
+                'controller' => 'Bookmarks',
+                'action' => 'view',
+            ])->setPass(['id']);
         });
     });
 

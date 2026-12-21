@@ -1,0 +1,295 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Test\TestCase\Controller\Api\V1;
+
+use Cake\Core\Configure;
+use Cake\Datasource\ConnectionManager;
+use Cake\TestSuite\IntegrationTestTrait;
+use Cake\TestSuite\TestCase;
+
+class BookmarksControllerTest extends TestCase
+{
+    use IntegrationTestTrait;
+
+    private const ACCOUNT_EMAIL = 'browser-development@example.test';
+    private const OTHER_ACCOUNT_EMAIL = 'browser-other@example.test';
+
+    private mixed $configuredEmail;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->configuredEmail = Configure::read(
+            'CrashCollective.developmentAccountEmail',
+        );
+        Configure::write(
+            'CrashCollective.developmentAccountEmail',
+            self::ACCOUNT_EMAIL,
+        );
+
+        $connection = ConnectionManager::get('test');
+        $connection->delete('deposits', ['commander' => 'Browser Commander']);
+        $connection->delete('bodies', ['identity_key' => 'browser-body']);
+        $connection->delete('accounts', ['email IN' => [
+            self::ACCOUNT_EMAIL,
+            self::OTHER_ACCOUNT_EMAIL,
+        ]]);
+        $connection->insert('accounts', $this->account(self::ACCOUNT_EMAIL));
+        $connection->insert('accounts', $this->account(self::OTHER_ACCOUNT_EMAIL));
+
+        $accountId = $this->accountId(self::ACCOUNT_EMAIL);
+        $otherAccountId = $this->accountId(self::OTHER_ACCOUNT_EMAIL);
+        $bodyId = $this->createBody();
+        for ($index = 1; $index <= 28; $index++) {
+            $this->createDeposit($accountId, $bodyId, $index);
+        }
+        $this->createDeposit($otherAccountId, $bodyId, 1);
+        $this->createDeposit($accountId, $bodyId, 999, removed: true);
+    }
+
+    protected function tearDown(): void
+    {
+        $connection = ConnectionManager::get('test');
+        $accountIds = [
+            $this->accountId(self::ACCOUNT_EMAIL),
+            $this->accountId(self::OTHER_ACCOUNT_EMAIL),
+        ];
+        $connection->delete('plugin_feed_events', ['account_id IN' => $accountIds]);
+        $connection->delete('deposits', ['account_id IN' => $accountIds]);
+        $connection->delete('bodies', ['identity_key' => 'browser-body']);
+        $connection->delete('accounts', ['email IN' => [
+            self::ACCOUNT_EMAIL,
+            self::OTHER_ACCOUNT_EMAIL,
+        ]]);
+        Configure::write(
+            'CrashCollective.developmentAccountEmail',
+            $this->configuredEmail,
+        );
+
+        parent::tearDown();
+    }
+
+    public function testCollectionUsesContractEnvelopeAndCursorPagination(): void
+    {
+        $this->get('/api/v1/bookmarks');
+
+        $this->assertResponseOk();
+        $this->assertContentType('application/json');
+        $this->assertHeader('Cache-Control', 'no-store');
+        $firstPage = $this->responseBody();
+        $this->assertArrayHasKey('data', $firstPage);
+        $this->assertArrayHasKey('meta', $firstPage);
+        $this->assertCount(25, $firstPage['data']);
+        $this->assertIsString($firstPage['meta']['next_cursor']);
+        $this->assertSame('source', $firstPage['data'][0]['deposit_type']);
+        $this->assertSame('Browser System', $firstPage['data'][0]['system_name']);
+        $this->assertSame(1, $firstPage['data'][0]['location_key']);
+        $this->assertArrayNotHasKey('account_id', $firstPage['data'][0]);
+        $this->assertArrayNotHasKey('plugin_deposit_id', $firstPage['data'][0]);
+        $this->assertArrayNotHasKey('payload_snapshot', $firstPage['data'][0]);
+
+        $this->get('/api/v1/bookmarks?' . http_build_query([
+            'cursor' => $firstPage['meta']['next_cursor'],
+        ]));
+
+        $this->assertResponseOk();
+        $secondPage = $this->responseBody();
+        $this->assertCount(3, $secondPage['data']);
+        $this->assertNull($secondPage['meta']['next_cursor']);
+        $this->assertGreaterThan(
+            $firstPage['data'][24]['id'],
+            $secondPage['data'][0]['id'],
+        );
+    }
+
+    public function testCollectionRejectsInvalidPaginationAndUnknownParameters(): void
+    {
+        foreach (['0', '101', '1.5', 'invalid'] as $limit) {
+            $this->get('/api/v1/bookmarks?' . http_build_query([
+                'limit' => $limit,
+            ]));
+
+            $this->assertValidationProblem('limit');
+        }
+
+        $this->get('/api/v1/bookmarks?' . http_build_query([
+            'scope' => 'personal',
+        ]));
+
+        $this->assertValidationProblem('scope');
+    }
+
+    public function testCollectionRejectsMalformedCursor(): void
+    {
+        $this->get('/api/v1/bookmarks?' . http_build_query([
+            'cursor' => 'not-a-cursor',
+        ]));
+
+        $this->assertValidationProblem('cursor');
+    }
+
+    public function testCollectionHonorsExplicitLimit(): void
+    {
+        $this->get('/api/v1/bookmarks?' . http_build_query(['limit' => '1']));
+
+        $this->assertResponseOk();
+        $body = $this->responseBody();
+        $this->assertCount(1, $body['data']);
+        $this->assertIsString($body['meta']['next_cursor']);
+    }
+
+    public function testViewReturnsOnlyAnOwnedBookmark(): void
+    {
+        $accountId = $this->accountId(self::ACCOUNT_EMAIL);
+        $owned = ConnectionManager::get('test')->selectQuery()
+            ->select(['id'])
+            ->from('deposits')
+            ->where([
+                'account_id' => $accountId,
+                'removed_at IS' => null,
+            ])
+            ->orderBy(['id' => 'ASC'])
+            ->execute()
+            ->fetch('assoc');
+        $other = ConnectionManager::get('test')->selectQuery()
+            ->select(['id'])
+            ->from('deposits')
+            ->where(['account_id' => $this->accountId(self::OTHER_ACCOUNT_EMAIL)])
+            ->execute()
+            ->fetch('assoc');
+
+        $this->get('/api/v1/bookmarks/' . $owned['id']);
+
+        $this->assertResponseOk();
+        $this->assertSame((int)$owned['id'], $this->responseBody()['data']['id']);
+
+        $this->get('/api/v1/bookmarks/' . $other['id']);
+
+        $this->assertResponseCode(404);
+        $this->assertContentType('application/problem+json');
+    }
+
+    public function testMissingDevelopmentAccountReturnsProblemResponse(): void
+    {
+        Configure::write('CrashCollective.developmentAccountEmail', '');
+
+        $this->get('/api/v1/bookmarks');
+
+        $this->assertResponseCode(401);
+        $this->assertContentType('application/problem+json');
+        $body = $this->responseBody();
+        $this->assertSame(401, $body['status']);
+        $this->assertSame('Authentication required', $body['title']);
+    }
+
+    /**
+     * @param string $email Account email.
+     * @return array<string, bool|int|string>
+     */
+    private function account(string $email): array
+    {
+        return [
+            'email' => $email,
+            'attribution_enabled' => false,
+            'commander_display_name' => 'Browser Commander',
+            'plugin_feed_revision' => 0,
+            'created_at' => '2026-12-21 10:00:00',
+            'updated_at' => '2026-12-21 10:00:00',
+        ];
+    }
+
+    /**
+     * @return int
+     */
+    private function createBody(): int
+    {
+        $connection = ConnectionManager::get('test');
+        $connection->insert('bodies', [
+            'identity_key' => 'browser-body',
+            'system_address' => 123456,
+            'system' => 'Browser System',
+            'body_id' => 7,
+            'body' => 'Browser Body 3',
+        ]);
+
+        $row = $connection->selectQuery()
+            ->select(['id'])
+            ->from('bodies')
+            ->where(['identity_key' => 'browser-body'])
+            ->execute()
+            ->fetch('assoc');
+
+        return (int)$row['id'];
+    }
+
+    /**
+     * @param int $accountId Account ID.
+     * @param int $bodyId Body ID.
+     * @param int $pluginDepositId Plugin deposit ID.
+     * @param bool $removed Whether the deposit is removed.
+     * @return void
+     */
+    private function createDeposit(
+        int $accountId,
+        int $bodyId,
+        int $pluginDepositId,
+        bool $removed = false,
+    ): void {
+        ConnectionManager::get('test')->insert('deposits', [
+            'deposit_type' => 'source',
+            'account_id' => $accountId,
+            'plugin_deposit_id' => $pluginDepositId,
+            'body_record_id' => $bodyId,
+            'location' => $pluginDepositId,
+            'commander' => 'Browser Commander',
+            'received_at' => '2026-12-21 10:00:00',
+            'removed_at' => $removed ? '2026-12-21 11:00:00' : null,
+            'created_at' => '2026-12-21 10:00:00',
+        ]);
+    }
+
+    /**
+     * @param string $email Account email.
+     * @return int
+     */
+    private function accountId(string $email): int
+    {
+        $row = ConnectionManager::get('test')->selectQuery()
+            ->select(['id'])
+            ->from('accounts')
+            ->where(['email' => $email])
+            ->execute()
+            ->fetch('assoc');
+
+        return (int)$row['id'];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function responseBody(): array
+    {
+        return json_decode(
+            (string)$this->_response->getBody(),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+    }
+
+    /**
+     * @param string $field Invalid field.
+     * @return void
+     */
+    private function assertValidationProblem(string $field): void
+    {
+        $this->assertResponseCode(422);
+        $this->assertContentType('application/problem+json');
+        $body = $this->responseBody();
+        $this->assertSame(422, $body['status']);
+        $this->assertSame($field, $body['errors'][0]['field']);
+        $this->assertArrayHasKey('code', $body['errors'][0]);
+        $this->assertArrayHasKey('message', $body['errors'][0]);
+    }
+}

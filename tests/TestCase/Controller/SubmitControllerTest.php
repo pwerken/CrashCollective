@@ -1111,25 +1111,18 @@ class SubmitControllerTest extends TestCase
             true,
             flags: JSON_THROW_ON_ERROR,
         );
-        $this->assertCount(1, $response['data']['bookmarks']);
-        $this->assertSame('Test System', $response['data']['bookmarks'][0]['system']);
-        $this->assertSame('Monazite', $response['data']['bookmarks'][0]['material']);
-        $this->assertSame(
-            1,
-            $response['data']['status']['bookmark_count'],
-        );
-        $this->assertSame(
-            1,
-            $response['data']['status']['download_revision'],
-        );
-        $this->assertNotNull($response['data']['status']['latest_upload_at']);
+        $this->assertCount(1, $response['data']);
+        $this->assertSame('Test System', $response['data'][0]['system_name']);
+        $this->assertSame('Monazite', $response['data'][0]['material']);
+        $this->assertNull($response['meta']['next_cursor']);
+        $this->assertNotNull($response['data'][0]['received_at']);
         $this->assertArrayNotHasKey(
             'payload_snapshot',
-            $response['data']['bookmarks'][0],
+            $response['data'][0],
         );
         $this->assertArrayNotHasKey(
             'plugin_deposit_id',
-            $response['data']['bookmarks'][0],
+            $response['data'][0],
         );
     }
 

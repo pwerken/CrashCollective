@@ -3,31 +3,23 @@ import { onMounted, ref } from 'vue';
 
 type Bookmark = {
   id: number;
-  system: string;
-  body: string;
-  location: number;
+  deposit_type: string;
+  system_name: string;
+  body_name: string;
+  location_key: number;
   material: string | null;
   commander: string;
   received_at: string;
 };
 
 type SynchronizationResponse = {
-  data: {
-    bookmarks: Bookmark[];
-    status: {
-      bookmark_count: number;
-      latest_upload_at: string | null;
-      download_revision: number;
-    };
+  data: Bookmark[];
+  meta: {
+    next_cursor: string | null;
   };
 };
 
 const bookmarks = ref<Bookmark[]>([]);
-const status = ref<SynchronizationResponse['data']['status']>({
-  bookmark_count: 0,
-  latest_upload_at: null,
-  download_revision: 0,
-});
 const loading = ref(true);
 const error = ref('');
 
@@ -36,16 +28,25 @@ async function loadSynchronization(): Promise<void> {
   error.value = '';
 
   try {
-    const response = await fetch('/api/v1/bookmarks', {
-      headers: { Accept: 'application/json' },
-    });
-    if (!response.ok) {
-      throw new Error(`The server returned status ${response.status}.`);
-    }
+    const loaded: Bookmark[] = [];
+    let cursor: string | null = null;
+    do {
+      const suffix = cursor === null
+        ? ''
+        : `?cursor=${encodeURIComponent(cursor)}`;
+      const response = await fetch(`/api/v1/bookmarks${suffix}`, {
+        headers: { Accept: 'application/json' },
+      });
+      if (!response.ok) {
+        throw new Error(`The server returned status ${response.status}.`);
+      }
 
-    const result = (await response.json()) as SynchronizationResponse;
-    bookmarks.value = result.data.bookmarks;
-    status.value = result.data.status;
+      const result = (await response.json()) as SynchronizationResponse;
+      loaded.push(...result.data);
+      cursor = result.meta.next_cursor;
+    } while (cursor !== null);
+
+    bookmarks.value = loaded;
   } catch (cause) {
     error.value = cause instanceof Error
       ? cause.message
@@ -73,15 +74,9 @@ onMounted(loadSynchronization);
 
       <div class="status">
         <p>
-          <strong>{{ status.bookmark_count }}</strong>
+          <strong>{{ bookmarks.length }}</strong>
           synchronized
-          {{ status.bookmark_count === 1 ? 'bookmark' : 'bookmarks' }}
-        </p>
-        <p>
-          Download revision <strong>{{ status.download_revision }}</strong>
-          <span v-if="status.latest_upload_at">
-            - Latest upload {{ formatDate(status.latest_upload_at) }}
-          </span>
+          {{ bookmarks.length === 1 ? 'bookmark' : 'bookmarks' }}
         </p>
         <button type="button" :disabled="loading" @click="loadSynchronization">
           {{ loading ? 'Loading...' : 'Reload' }}
@@ -107,9 +102,9 @@ onMounted(loadSynchronization);
           </thead>
           <tbody>
             <tr v-for="bookmark in bookmarks" :key="bookmark.id">
-              <td>{{ bookmark.system }}</td>
-              <td>{{ bookmark.body }}</td>
-              <td>{{ bookmark.location || 'Unassigned' }}</td>
+              <td>{{ bookmark.system_name }}</td>
+              <td>{{ bookmark.body_name }}</td>
+              <td>{{ bookmark.location_key || 'Unassigned' }}</td>
               <td>{{ bookmark.material || 'Unknown' }}</td>
               <td>{{ bookmark.commander }}</td>
               <td>{{ formatDate(bookmark.received_at) }}</td>

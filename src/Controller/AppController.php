@@ -69,4 +69,41 @@ class AppController extends Controller
                 JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION,
             ));
     }
+
+    /**
+     * Build an RFC 9457 problem response.
+     *
+     * @param int $status HTTP status.
+     * @param string $type Problem type identifier.
+     * @param string $title Short problem title.
+     * @param string $detail Problem detail.
+     * @param list<array{field: string, code: string, message: string}> $errors Validation errors.
+     * @return \Cake\Http\Response
+     */
+    protected function problemResponse(
+        int $status,
+        string $type,
+        string $title,
+        string $detail,
+        array $errors = [],
+    ): Response {
+        $body = [
+            'type' => $type,
+            'title' => $title,
+            'status' => $status,
+            'detail' => $detail,
+        ];
+        if ($errors !== []) {
+            $body['errors'] = $errors;
+        }
+
+        return $this->response
+            ->withStatus($status)
+            ->withType('application/problem+json')
+            ->withHeader('Cache-Control', 'no-store')
+            ->withStringBody((string)json_encode(
+                $body,
+                JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION,
+            ));
+    }
 }

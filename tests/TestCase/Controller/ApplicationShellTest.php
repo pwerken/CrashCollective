@@ -40,11 +40,13 @@ class ApplicationShellTest extends TestCase
         try {
             $this->get('/api/v1/bookmarks');
 
-            $this->assertResponseCode(503);
-            $this->assertContentType('application/json');
+            $this->assertResponseCode(401);
+            $this->assertContentType('application/problem+json');
             $this->assertJsonStringEqualsJsonString(
-                '{"error":{"code":"development_account_unavailable",'
-                . '"message":"Development synchronization access is not configured."}}',
+                '{"type":"https://crashcollective.invalid/problems/'
+                . 'authentication-required","title":"Authentication required",'
+                . '"status":401,"detail":"The browser API requires an '
+                . 'authenticated account."}',
                 (string)$this->_response->getBody(),
             );
         } finally {
