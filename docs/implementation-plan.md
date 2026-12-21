@@ -4,6 +4,10 @@
 
 This plan delivers demoable product increments. Each milestone adds one usable flow before the project starts the next flow. Technical work belongs to the milestone that first needs it.
 
+Milestones 1 through 7 are pre-release development. They may include breaking changes. They do not require backwards compatibility or upgrade migrations.
+
+The container deployment in milestone 7 is the first public release. Milestones 8 and later shall preserve compatibility for released behavior and provide upgrade migrations for released persistent data.
+
 ## Implementation progress
 
 - Current milestone: 1. Single-user synchronization foundation.
@@ -100,12 +104,12 @@ This milestone delivers a demoable upload and download loop for one development 
    **Check:** The implemented API matches the published request and response schemas and status codes.
 5. [ ] **Plugin keys:** Issue, view, rotate, and revoke plugin keys. Store keys encrypted and use keyed digests for lookup.
    **Check:** Rotation invalidates the old key, and revocation prevents further use.
-6. [ ] **Key migration:** Replace the fixed development key with real key management after an explicit opt-in migration.
-   **Check:** Existing development fixtures use the new key flow without exposing credentials.
+6. [ ] **Key replacement:** Replace the fixed development key with real key management.
+   **Check:** Development fixtures use the new key flow without exposing credentials.
 
 - [ ] **Exit check:** a Frontier user can sign in, issue a plugin key, upload and download bookmarks, browse personal data, and join or manage crash data. Session, CSRF, provider, key rotation, and revocation tests pass.
 
-## 7. Container deployment
+## 7. Container deployment and first public release
 
 1. [ ] **Application image:** Create the production Docker image after Frontier accounts work from source. Include the CakePHP application and built SPA assets.
    **Check:** The container serves the SPA, browser API, and RhinoSpotter endpoint.
@@ -114,7 +118,7 @@ This milestone delivers a demoable upload and download loop for one development 
 3. [ ] **Container startup:** Run migrations once during startup before the web and worker processes. Prevent concurrent migration runs and abort startup on failure.
    **Check:** Concurrent startup is safe, and migration failure prevents process startup.
 
-- [ ] **Exit check:** the container delivers the completed Frontier account and synchronization flows, retains persistent data across replacement, and starts processes only after successful migrations.
+- [ ] **Exit check:** the first public release delivers the completed Frontier account and synchronization flows from a container, retains persistent data across replacement, and starts processes only after successful migrations.
 
 ## 8. Body metadata and scouting data
 
@@ -153,7 +157,7 @@ This milestone delivers a demoable upload and download loop for one development 
 
 - [ ] **Exit check:** private and shared commodity data passes validation, privacy, union, moderator, anonymization, and scouting tests.
 
-## 11. Production hardening and release
+## 11. Post-release production hardening
 
 1. [ ] **Multi-database support:** Add MySQL and PostgreSQL integration setups and make all migrations and application tests pass on each supported engine.
    **Check:** The same schema and core feature contract tests pass on SQLite, MySQL, and PostgreSQL.
