@@ -59,3 +59,5 @@ Add or improve a custom finder so reusable query semantics live on the Table (`f
 ## Completion criteria
 
 - Finder implemented, documented by name in code, tested, and used by at least the motivating call site.
+
+<!-- Derived from chrisshick/cakephp-agent v0.9.0. Source: https://github.com/chrisShick/cakephp-agent. License: MIT; see ../../THIRD_PARTY_NOTICES.md. -->

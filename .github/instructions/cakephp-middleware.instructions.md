@@ -20,3 +20,5 @@ Middleware forms the PSR-style request/response queue configured on the Applicat
 ## Anti-patterns
 
 - Middleware as a replacement for every cross-cutting concern
+
+<!-- Derived from chrisshick/cakephp-agent v0.9.0. Source: https://github.com/chrisShick/cakephp-agent. License: MIT; see ../THIRD_PARTY_NOTICES.md. -->

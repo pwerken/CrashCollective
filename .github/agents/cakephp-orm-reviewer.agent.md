@@ -45,3 +45,5 @@ You specialize in CakePHP 5 ORM correctness and performance reasoning.
 - Findings with suspected SQL/behavioral impact
 - Preferred CakePHP fix and rejected alternatives
 - Packages assumed
+
+<!-- Derived from chrisshick/cakephp-agent v0.9.0. Source: https://github.com/chrisShick/cakephp-agent. License: MIT; see ../THIRD_PARTY_NOTICES.md. -->

@@ -55,3 +55,5 @@ Enforce **stateful** persistence invariants with `buildRules()` / `RulesChecker`
 ## Completion criteria
 
 - Rule registered and tested; decision boundary vs validation documented in the change notes if both exist.
+
+<!-- Derived from chrisshick/cakephp-agent v0.9.0. Source: https://github.com/chrisShick/cakephp-agent. License: MIT; see ../../THIRD_PARTY_NOTICES.md. -->

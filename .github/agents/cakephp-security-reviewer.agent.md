@@ -49,3 +49,5 @@ Never recommend Laravel Gate/Sanctum/Passport as CakePHP defaults.
 - Findings with exploit sketch (high level) and fix
 - Auth packages assumed
 - Residual risks
+
+<!-- Derived from chrisshick/cakephp-agent v0.9.0. Source: https://github.com/chrisShick/cakephp-agent. License: MIT; see ../THIRD_PARTY_NOTICES.md. -->

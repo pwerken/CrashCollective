@@ -28,3 +28,5 @@ Controllers coordinate request/response flow, interact with components, and dele
 
 - [ ] Action is orchestration, not a Table replacement
 - [ ] Validation/rules live on the model layer where appropriate
+
+<!-- Derived from chrisshick/cakephp-agent v0.9.0. Source: https://github.com/chrisShick/cakephp-agent. License: MIT; see ../THIRD_PARTY_NOTICES.md. -->

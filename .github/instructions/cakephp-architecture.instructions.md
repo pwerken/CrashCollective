@@ -35,3 +35,5 @@ CakePHP applications compose `Application` bootstrap, middleware, routing, contr
 - [ ] Lifecycle ownership clear
 - [ ] Table/Entity boundary respected
 - [ ] No absent plugin APIs recommended
+
+<!-- Derived from chrisshick/cakephp-agent v0.9.0. Source: https://github.com/chrisShick/cakephp-agent. License: MIT; see ../THIRD_PARTY_NOTICES.md. -->

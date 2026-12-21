@@ -63,3 +63,5 @@ Systematically find why an ORM query returns wrong data, performs poorly, or ski
 ## Completion criteria
 
 - Root cause named; fix applied at the correct layer; test or clear verification recorded.
+
+<!-- Derived from chrisshick/cakephp-agent v0.9.0. Source: https://github.com/chrisShick/cakephp-agent. License: MIT; see ../../THIRD_PARTY_NOTICES.md. -->

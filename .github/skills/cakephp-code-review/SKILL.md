@@ -59,3 +59,5 @@ Review a diff or area for CakePHP-native quality: correct abstraction ownership,
 ## Completion criteria
 
 - Written review with prioritized findings and concrete CakePHP-native remediations.
+
+<!-- Derived from chrisshick/cakephp-agent v0.9.0. Source: https://github.com/chrisShick/cakephp-agent. License: MIT; see ../../THIRD_PARTY_NOTICES.md. -->

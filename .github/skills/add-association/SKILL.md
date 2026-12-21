@@ -58,3 +58,5 @@ Add or correct Table associations so relationships are explicit, conventional, a
 
 - Associations defined on the owning/non-owning sides as required by the domain.
 - Documented aliases match call sites; tests cover load and/or constraint behavior.
+
+<!-- Derived from chrisshick/cakephp-agent v0.9.0. Source: https://github.com/chrisShick/cakephp-agent. License: MIT; see ../../THIRD_PARTY_NOTICES.md. -->

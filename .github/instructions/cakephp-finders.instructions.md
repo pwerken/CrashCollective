@@ -26,3 +26,5 @@ Custom finders encapsulate reusable query modifications and remain composable wi
 
 - [ ] Finder is reusable and tested
 - [ ] Does not introduce N+1 by default
+
+<!-- Derived from chrisshick/cakephp-agent v0.9.0. Source: https://github.com/chrisShick/cakephp-agent. License: MIT; see ../THIRD_PARTY_NOTICES.md. -->

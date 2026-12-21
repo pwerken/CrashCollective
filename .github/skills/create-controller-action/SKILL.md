@@ -55,3 +55,5 @@ Implement a controller action that handles HTTP concerns (authz hooks already in
 ## Completion criteria
 
 - Action implemented thinly, wired to routes, tested, with ownership of heavy logic outside the controller.
+
+<!-- Derived from chrisshick/cakephp-agent v0.9.0. Source: https://github.com/chrisShick/cakephp-agent. License: MIT; see ../../THIRD_PARTY_NOTICES.md. -->

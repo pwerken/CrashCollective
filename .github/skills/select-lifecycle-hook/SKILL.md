@@ -62,3 +62,5 @@ Pick where in the CakePHP request/persistence lifecycle a concern should run, ba
 ## Completion criteria
 
 - Hook choice recorded; next implementation skill identified.
+
+<!-- Derived from chrisshick/cakephp-agent v0.9.0. Source: https://github.com/chrisShick/cakephp-agent. License: MIT; see ../../THIRD_PARTY_NOTICES.md. -->

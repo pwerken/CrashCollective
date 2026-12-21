@@ -28,3 +28,5 @@ Tables are the primary persistence/query interface. Configure associations, vali
 
 - [ ] Associations and rules configured on Table
 - [ ] Callbacks used for side effects, not as a substitute for RulesChecker when rules fit
+
+<!-- Derived from chrisshick/cakephp-agent v0.9.0. Source: https://github.com/chrisShick/cakephp-agent. License: MIT; see ../THIRD_PARTY_NOTICES.md. -->

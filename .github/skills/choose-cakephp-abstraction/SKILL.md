@@ -100,3 +100,5 @@ Rough defaults (override with project conventions and decisions above):
 
 - Ownership decision documented and ready for implementation.
 - Clear next skill (e.g. `add-application-rule`, `create-finder`, `create-controller-action`, `review-abstraction-choice`).
+
+<!-- Derived from chrisshick/cakephp-agent v0.9.0. Source: https://github.com/chrisShick/cakephp-agent. License: MIT; see ../../THIRD_PARTY_NOTICES.md. -->

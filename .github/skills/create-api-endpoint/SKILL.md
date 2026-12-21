@@ -57,3 +57,5 @@ Deliver an HTTP API endpoint (typically JSON) using CakePHP controllers/routing 
 ## Completion criteria
 
 - Route + action + tests in place; serialization and error shape match project API conventions.
+
+<!-- Derived from chrisshick/cakephp-agent v0.9.0. Source: https://github.com/chrisShick/cakephp-agent. License: MIT; see ../../THIRD_PARTY_NOTICES.md. -->

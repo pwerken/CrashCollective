@@ -57,3 +57,5 @@ Implement event-driven side effects (notifications, denormalized updates, integr
 ## Completion criteria
 
 - Listener implemented, registered, tested, and documented briefly where the project expects it.
+
+<!-- Derived from chrisshick/cakephp-agent v0.9.0. Source: https://github.com/chrisShick/cakephp-agent. License: MIT; see ../../THIRD_PARTY_NOTICES.md. -->

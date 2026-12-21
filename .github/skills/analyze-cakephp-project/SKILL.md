@@ -56,3 +56,5 @@ Produce a concise orientation of a CakePHP app so later work follows project rea
 
 - Short written orientation suitable as context for subsequent skills.
 - Explicit “unknowns” listed where evidence was missing.
+
+<!-- Derived from chrisshick/cakephp-agent v0.9.0. Source: https://github.com/chrisShick/cakephp-agent. License: MIT; see ../../THIRD_PARTY_NOTICES.md. -->

@@ -26,3 +26,5 @@ Validation is the first ORM layer: stateless shape/type/format checks during `ne
 
 - [ ] Shape/format checks are validators
 - [ ] Stateful checks also covered by application rules where needed
+
+<!-- Derived from chrisshick/cakephp-agent v0.9.0. Source: https://github.com/chrisShick/cakephp-agent. License: MIT; see ../THIRD_PARTY_NOTICES.md. -->

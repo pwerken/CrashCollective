@@ -21,3 +21,5 @@ Plugins are Composer-distributed CakePHP packages loaded by the application with
 
 - Plugin API reimplementation
 - Recommending unloaded plugin APIs
+
+<!-- Derived from chrisshick/cakephp-agent v0.9.0. Source: https://github.com/chrisShick/cakephp-agent. License: MIT; see ../THIRD_PARTY_NOTICES.md. -->

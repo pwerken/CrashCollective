@@ -67,3 +67,5 @@ Identify architectural smells in a CakePHP codebase or diff using `knowledge/ant
 
 - Written smell report with prioritized findings, preferred refactors, and explicit non-issues.
 - Clear next skills for fixes (`create-finder`, `add-application-rule`, `review-abstraction-choice`, etc.).
+
+<!-- Derived from chrisshick/cakephp-agent v0.9.0. Source: https://github.com/chrisShick/cakephp-agent. License: MIT; see ../../THIRD_PARTY_NOTICES.md. -->

@@ -19,3 +19,5 @@ Prefer clear names, small focused units, and explicit error handling.
 
 - Drive-by refactors unrelated to the task.
 - Silent catches that hide failures.
+
+<!-- Derived from chrisshick/cakephp-agent v0.9.0. Source: https://github.com/chrisShick/cakephp-agent. License: MIT; see ../THIRD_PARTY_NOTICES.md. -->

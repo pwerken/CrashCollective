@@ -55,3 +55,5 @@ Encode **stateless** field shape/format checks in Table validation (`validationD
 ## Completion criteria
 
 - Validator updated; tests cover failure and success paths; related application rules identified or added separately.
+
+<!-- Derived from chrisshick/cakephp-agent v0.9.0. Source: https://github.com/chrisShick/cakephp-agent. License: MIT; see ../../THIRD_PARTY_NOTICES.md. -->

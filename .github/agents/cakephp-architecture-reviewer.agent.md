@@ -45,3 +45,5 @@ You review whether CakePHP 5 code uses the right framework ownership boundaries 
 - Boundary findings with preferred abstraction + rejected alternatives
 - Smells observed (with false-positive caution - not LOC alone)
 - Packages/conventions assumed
+
+<!-- Derived from chrisshick/cakephp-agent v0.9.0. Source: https://github.com/chrisShick/cakephp-agent. License: MIT; see ../THIRD_PARTY_NOTICES.md. -->

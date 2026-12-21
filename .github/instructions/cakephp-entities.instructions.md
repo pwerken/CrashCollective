@@ -26,3 +26,5 @@ Entities hold record state, accessibility, accessors/mutators, and virtual prope
 
 - [ ] Accessibility justified
 - [ ] No hidden queries in accessors unless intentionally documented
+
+<!-- Derived from chrisshick/cakephp-agent v0.9.0. Source: https://github.com/chrisShick/cakephp-agent. License: MIT; see ../THIRD_PARTY_NOTICES.md. -->

@@ -20,3 +20,5 @@ applyTo: "**/*.php"
 - Mass assignment overexposure
 - Authorization only in UI
 - Serialization overexposure
+
+<!-- Derived from chrisshick/cakephp-agent v0.9.0. Source: https://github.com/chrisShick/cakephp-agent. License: MIT; see ../THIRD_PARTY_NOTICES.md. -->

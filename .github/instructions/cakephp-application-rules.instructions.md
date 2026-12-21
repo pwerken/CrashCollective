@@ -26,3 +26,5 @@ Application rules (`RulesChecker` via `buildRules()`) check stateful properties 
 
 - [ ] Stateful invariants in `buildRules()`
 - [ ] Create/update/delete modes considered when needed
+
+<!-- Derived from chrisshick/cakephp-agent v0.9.0. Source: https://github.com/chrisShick/cakephp-agent. License: MIT; see ../THIRD_PARTY_NOTICES.md. -->

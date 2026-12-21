@@ -49,3 +49,5 @@ When a package **is** present, use the corresponding extension guidance and stil
 - Findings: severity, location, why, CakePHP-native fix
 - Open questions / unknowns
 - Explicit list of plugin APIs assumed (must match Composer)
+
+<!-- Derived from chrisshick/cakephp-agent v0.9.0. Source: https://github.com/chrisShick/cakephp-agent. License: MIT; see ../THIRD_PARTY_NOTICES.md. -->

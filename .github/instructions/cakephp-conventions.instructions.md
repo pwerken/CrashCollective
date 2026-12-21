@@ -32,3 +32,5 @@ Prefer CakePHP conventions and extension points before inventing framework repla
 - [ ] Conventions inspected
 - [ ] Plugin APIs only when present
 - [ ] Table/Entity/validation/rules boundaries correct
+
+<!-- Derived from chrisshick/cakephp-agent v0.9.0. Source: https://github.com/chrisShick/cakephp-agent. License: MIT; see ../THIRD_PARTY_NOTICES.md. -->

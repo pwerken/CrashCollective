@@ -66,3 +66,5 @@ Inspect the **relevant subset** for the task (not every item every time):
 - Discovery notes cover versions, relevant packages, and existing abstractions for the concern.
 - No new convention invented without checking for an existing one.
 - Ready to choose an abstraction or execute a task skill.
+
+<!-- Derived from chrisshick/cakephp-agent v0.9.0. Source: https://github.com/chrisShick/cakephp-agent. License: MIT; see ../../THIRD_PARTY_NOTICES.md. -->
