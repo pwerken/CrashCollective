@@ -115,7 +115,7 @@ final class RhinoSpotterUploadService
                         JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION,
                     ),
                     'removed_at' => null,
-                ]);
+                ], ['validate' => 'sourceUpload']);
             } catch (InvalidDateTimeException $exception) {
                 throw new InvalidUploadException($index, $exception->getMessage());
             }

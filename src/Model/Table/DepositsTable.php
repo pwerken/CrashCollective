@@ -4,7 +4,9 @@ declare(strict_types=1);
 namespace App\Model\Table;
 
 use App\Model\Entity\Deposit;
+use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
+use Cake\Validation\Validator;
 use LogicException;
 
 class DepositsTable extends Table
@@ -41,6 +43,54 @@ class DepositsTable extends Table
         $this->belongsTo('Bodies', [
             'foreignKey' => 'body_record_id',
         ]);
+    }
+
+    /**
+     * Validate a source deposit from a RhinoSpotter upload.
+     *
+     * @param \Cake\Validation\Validator $validator Validator instance.
+     * @return \Cake\Validation\Validator
+     */
+    public function validationSourceUpload(Validator $validator): Validator
+    {
+        $validator
+            ->requirePresence('plugin_deposit_id')
+            ->add('plugin_deposit_id', 'integer', [
+                'rule' => static fn(mixed $value): bool => is_int($value),
+                'message' => 'The plugin deposit ID shall be an integer.',
+            ]);
+
+        return $validator;
+    }
+
+    /**
+     * Add persistence rules for deposit ownership.
+     *
+     * @param \Cake\ORM\RulesChecker $rules Rules checker.
+     * @return \Cake\ORM\RulesChecker
+     */
+    public function buildRules(RulesChecker $rules): RulesChecker
+    {
+        $rules->add(
+            static fn(Deposit $deposit): bool => $deposit->deposit_type !== 'source'
+                || is_int($deposit->account_id),
+            'sourceAccount',
+            [
+                'errorField' => 'account_id',
+                'message' => 'A source deposit shall belong to an account.',
+            ],
+        );
+        $rules->add(
+            static fn(Deposit $deposit): bool => $deposit->deposit_type !== 'source'
+                || is_int($deposit->plugin_deposit_id),
+            'sourcePluginDepositId',
+            [
+                'errorField' => 'plugin_deposit_id',
+                'message' => 'A source deposit shall have a plugin deposit ID.',
+            ],
+        );
+
+        return $rules;
     }
 
     /**

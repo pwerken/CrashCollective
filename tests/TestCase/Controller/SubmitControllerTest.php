@@ -433,6 +433,61 @@ class SubmitControllerTest extends TestCase
         $this->assertSame([], $deposits);
     }
 
+    public function testUploadRejectsInvalidPluginDepositIdWithoutWrite(): void
+    {
+        foreach ([null, '73', 73.5, true] as $invalidId) {
+            $this->upload([
+                [
+                    'id' => $invalidId,
+                    'system' => 'Test System',
+                    'body' => 'Test System 1',
+                    'commander' => 'Fixture Commander',
+                ],
+            ]);
+
+            $this->assertResponseCode(400);
+            $this->assertJsonStringEqualsJsonString(
+                '{"error":{"code":"invalid_deposit",'
+                . '"message":"The plugin_deposit_id field is not valid.",'
+                . '"index":0}}',
+                (string)$this->_response->getBody(),
+            );
+        }
+
+        $this->upload([
+            [
+                'system' => 'Test System',
+                'body' => 'Test System 1',
+                'commander' => 'Fixture Commander',
+            ],
+        ]);
+        $this->assertResponseCode(400);
+
+        $deposits = ConnectionManager::get('test')
+            ->selectQuery()
+            ->select(['id'])
+            ->from('deposits')
+            ->execute()
+            ->fetchAll('assoc');
+        $this->assertSame([], $deposits);
+    }
+
+    public function testSourceDepositRuleRequiresPluginId(): void
+    {
+        $deposit = $this->getTableLocator()->get('Deposits')->newEntity([
+            'deposit_type' => 'source',
+            'account_id' => $this->developmentAccountId(),
+            'plugin_deposit_id' => null,
+            'body_record_id' => 1,
+            'location_key' => 0,
+            'attribution' => 'Fixture Commander',
+            'received_at' => '2026-12-20 00:00:00',
+        ]);
+
+        $this->assertFalse($this->getTableLocator()->get('Deposits')->save($deposit));
+        $this->assertArrayHasKey('plugin_deposit_id', $deposit->getErrors());
+    }
+
     /**
      * Upload deposits with the development plugin key.
      *
