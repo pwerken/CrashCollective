@@ -1,0 +1,11 @@
+{
+    "chat.instructionsFilesLocations": {
+        ".cursor/rules/cakephp-agent": true
+    },
+    "chat.agentSkillsLocations": {
+        ".cursor/skills/cakephp-agent": true
+    },
+    "chat.agentFilesLocations": {
+        ".cursor/agents/cakephp-agent": true
+    }
+}
