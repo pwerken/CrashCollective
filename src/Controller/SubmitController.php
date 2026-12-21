@@ -7,9 +7,6 @@ use App\Model\Entity\Account;
 use App\Model\Entity\Body;
 use App\Model\Entity\Deposit;
 use App\Model\Exception\InvalidDateTimeException;
-use App\Model\Table\BodiesTable;
-use App\Model\Table\DepositsTable;
-use App\Model\Table\PluginFeedEventsTable;
 use App\Synchronization\InvalidUploadException;
 use Cake\Chronos\Chronos;
 use Cake\Datasource\EntityInterface;
@@ -56,32 +53,16 @@ class SubmitController extends AppController
             ]);
         }
 
-        $feedEvents = $this->fetchTable('PluginFeedEvents');
-        $depositsTable = $this->fetchTable('Deposits');
-
         if ($deposits === []) {
             return $this->downloadChanges(
                 $account,
                 $this->afterCursor(),
-                $depositsTable,
-                $feedEvents,
             );
         }
 
         try {
-            $bodiesTable = $this->fetchTable('Bodies');
-            $entities = $this->depositEntities(
-                $account,
-                $deposits,
-                $bodiesTable,
-                $depositsTable,
-            );
-            $uploadedRows = $this->storeUploads(
-                $entities,
-                $bodiesTable,
-                $depositsTable,
-                $feedEvents,
-            );
+            $entities = $this->depositEntities($account, $deposits);
+            $uploadedRows = $this->storeUploads($entities);
         } catch (InvalidUploadException $exception) {
             return $this->jsonResponse(400, [
                 'error' => [
@@ -92,6 +73,7 @@ class SubmitController extends AppController
             ]);
         }
 
+        $feedEvents = $this->fetchTable('PluginFeedEvents');
         $downloadDeposits = array_map(
             $feedEvents->downloadPayload(...),
             $uploadedRows,
@@ -109,16 +91,14 @@ class SubmitController extends AppController
      *
      * @param \App\Model\Entity\Account $account Authenticated account.
      * @param array<mixed> $deposits Uploaded deposits.
-     * @param \App\Model\Table\BodiesTable $bodies Bodies model.
-     * @param \App\Model\Table\DepositsTable $depositTable Deposits model.
      * @return list<array{body: \App\Model\Entity\Body, deposit: \App\Model\Entity\Deposit}>
      */
     private function depositEntities(
         Account $account,
         array $deposits,
-        BodiesTable $bodies,
-        DepositsTable $depositTable,
     ): array {
+        $bodies = $this->fetchTable('Bodies');
+        $depositTable = $this->fetchTable('Deposits');
         $receivedAt = Chronos::now()->toDateTimeString();
         $entities = [];
         $bodyFields = array_flip(['system_address', 'system', 'body_id', 'body']);
@@ -201,17 +181,13 @@ class SubmitController extends AppController
      * Store a batch of RhinoSpotter bookmarks.
      *
      * @param list<array{body: \App\Model\Entity\Body, deposit: \App\Model\Entity\Deposit}> $uploads
-     * @param \App\Model\Table\BodiesTable $bodies Bodies model.
-     * @param \App\Model\Table\DepositsTable $deposits Deposits model.
-     * @param \App\Model\Table\PluginFeedEventsTable $feedEvents Plugin change feed.
      * @return list<\App\Model\Entity\Deposit>
      */
-    private function storeUploads(
-        array $uploads,
-        BodiesTable $bodies,
-        DepositsTable $deposits,
-        PluginFeedEventsTable $feedEvents,
-    ): array {
+    private function storeUploads(array $uploads): array
+    {
+        $bodies = $this->fetchTable('Bodies');
+        $deposits = $this->fetchTable('Deposits');
+        $feedEvents = $this->fetchTable('PluginFeedEvents');
         $storedSources = [];
         $deposits->getConnection()->transactional(
             function () use ($uploads, $bodies, $deposits, $feedEvents, &$storedSources): void {
@@ -258,16 +234,10 @@ class SubmitController extends AppController
      *
      * @param \App\Model\Entity\Account $account Authenticated account.
      * @param int|null $after Requested exclusive revision.
-     * @param \App\Model\Table\DepositsTable $deposits Deposits model.
-     * @param \App\Model\Table\PluginFeedEventsTable $feedEvents Plugin change feed.
      * @return \Cake\Http\Response
      */
-    private function downloadChanges(
-        Account $account,
-        ?int $after,
-        DepositsTable $deposits,
-        PluginFeedEventsTable $feedEvents,
-    ): Response {
+    private function downloadChanges(Account $account, ?int $after): Response
+    {
         if ($after === null) {
             return $this->jsonResponse(400, [
                 'error' => [
@@ -277,6 +247,8 @@ class SubmitController extends AppController
             ]);
         }
 
+        $deposits = $this->fetchTable('Deposits');
+        $feedEvents = $this->fetchTable('PluginFeedEvents');
         $accountId = (int)$account->id;
         $feedEvents->getConnection()->transactional(
             function () use ($accountId, $deposits, $feedEvents): void {
