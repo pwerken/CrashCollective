@@ -32,9 +32,20 @@ final class RhinoSpotterUploadService
      */
     public function upload(Account $account, array $deposits): array
     {
-        $uploads = $this->depositEntities($account, $deposits);
-        $storedSources = $this->storeUploads($uploads);
-        $feedEvents = $this->feedEvents();
+        /** @var \App\Model\Table\BodiesTable $bodies */
+        $bodies = TableRegistry::getTableLocator()->get('Bodies');
+        /** @var \App\Model\Table\DepositsTable $depositTable */
+        $depositTable = TableRegistry::getTableLocator()->get('Deposits');
+        /** @var \App\Model\Table\PluginFeedEventsTable $feedEvents */
+        $feedEvents = TableRegistry::getTableLocator()->get('PluginFeedEvents');
+
+        $uploads = $this->depositEntities($account, $deposits, $bodies, $depositTable);
+        $storedSources = $this->storeUploads(
+            $uploads,
+            $bodies,
+            $depositTable,
+            $feedEvents,
+        );
 
         return [
             'rev' => $feedEvents->currentRevision((int)$account->id),
@@ -49,14 +60,16 @@ final class RhinoSpotterUploadService
     /**
      * @param \App\Model\Entity\Account $account Authenticated account.
      * @param array<mixed> $deposits Uploaded deposits.
+     * @param \App\Model\Table\BodiesTable $bodies Bodies Table.
+     * @param \App\Model\Table\DepositsTable $depositTable Deposits Table.
      * @return list<array{body: \App\Model\Entity\Body, deposit: \App\Model\Entity\Deposit}>
      */
     private function depositEntities(
         Account $account,
         array $deposits,
+        BodiesTable $bodies,
+        DepositsTable $depositTable,
     ): array {
-        $bodies = $this->bodies();
-        $depositTable = $this->deposits();
         $receivedAt = Chronos::now();
         $entities = [];
         $pluginDepositIds = [];
@@ -142,13 +155,17 @@ final class RhinoSpotterUploadService
 
     /**
      * @param list<array{body: \App\Model\Entity\Body, deposit: \App\Model\Entity\Deposit}> $uploads
+     * @param \App\Model\Table\BodiesTable $bodies Bodies Table.
+     * @param \App\Model\Table\DepositsTable $deposits Deposits Table.
+     * @param \App\Model\Table\PluginFeedEventsTable $feedEvents Feed events Table.
      * @return list<\App\Model\Entity\Deposit>
      */
-    private function storeUploads(array $uploads): array
-    {
-        $bodies = $this->bodies();
-        $deposits = $this->deposits();
-        $feedEvents = $this->feedEvents();
+    private function storeUploads(
+        array $uploads,
+        BodiesTable $bodies,
+        DepositsTable $deposits,
+        PluginFeedEventsTable $feedEvents,
+    ): array {
         $storedSources = [];
         $deposits->getConnection()->transactional(
             function () use ($uploads, $bodies, $deposits, $feedEvents, &$storedSources): void {
@@ -389,38 +406,5 @@ final class RhinoSpotterUploadService
             $index,
             sprintf('The %s field is not valid.', $field),
         );
-    }
-
-    /**
-     * @return \App\Model\Table\BodiesTable
-     */
-    private function bodies(): BodiesTable
-    {
-        /** @var \App\Model\Table\BodiesTable $table */
-        $table = TableRegistry::getTableLocator()->get('Bodies');
-
-        return $table;
-    }
-
-    /**
-     * @return \App\Model\Table\DepositsTable
-     */
-    private function deposits(): DepositsTable
-    {
-        /** @var \App\Model\Table\DepositsTable $table */
-        $table = TableRegistry::getTableLocator()->get('Deposits');
-
-        return $table;
-    }
-
-    /**
-     * @return \App\Model\Table\PluginFeedEventsTable
-     */
-    private function feedEvents(): PluginFeedEventsTable
-    {
-        /** @var \App\Model\Table\PluginFeedEventsTable $table */
-        $table = TableRegistry::getTableLocator()->get('PluginFeedEvents');
-
-        return $table;
     }
 }

@@ -38,7 +38,9 @@ class PluginFeedEventsTable extends Table
      */
     public function currentRevision(int $accountId): int
     {
-        $account = $this->accounts()->find()
+        /** @var \App\Model\Table\AccountsTable $accounts */
+        $accounts = TableRegistry::getTableLocator()->get('Accounts');
+        $account = $accounts->find()
             ->select(['plugin_feed_revision'])
             ->where(['id' => $accountId])
             ->first();
@@ -130,7 +132,8 @@ class PluginFeedEventsTable extends Table
      */
     private function nextRevision(int $accountId): int
     {
-        $accounts = $this->accounts();
+        /** @var \App\Model\Table\AccountsTable $accounts */
+        $accounts = TableRegistry::getTableLocator()->get('Accounts');
         $expression = $accounts->selectQuery()
             ->expr('plugin_feed_revision + 1');
         $updated = $accounts->updateAll(
@@ -142,17 +145,6 @@ class PluginFeedEventsTable extends Table
         }
 
         return $this->currentRevision($accountId);
-    }
-
-    /**
-     * @return \App\Model\Table\AccountsTable
-     */
-    private function accounts(): AccountsTable
-    {
-        /** @var \App\Model\Table\AccountsTable $table */
-        $table = TableRegistry::getTableLocator()->get('Accounts');
-
-        return $table;
     }
 
     /**
