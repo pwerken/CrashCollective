@@ -186,6 +186,54 @@ class SubmitControllerTest extends TestCase
         }
     }
 
+    public function testCurrentProtocolFixturesRetainAllUploadedValues(): void
+    {
+        $deposits = $this->compatibilityDeposits();
+
+        $this->upload($deposits);
+        $this->assertResponseOk();
+
+        $response = json_decode(
+            (string)$this->_response->getBody(),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+        $this->assertCount(count($deposits), $response['deposits']);
+
+        foreach ($deposits as $index => $deposit) {
+            $returned = $response['deposits'][$index];
+            $serverId = $returned['id'];
+            $this->assertIsInt($serverId);
+            $this->assertSame(
+                array_replace(
+                    $deposit,
+                    ['id' => $serverId, 'spotted_by' => $deposit['commander']],
+                ),
+                $returned,
+            );
+
+            $stored = ConnectionManager::get('test')
+                ->selectQuery()
+                ->select(['payload_snapshot'])
+                ->from('deposits')
+                ->where([
+                    'account_id' => $this->developmentAccountId(),
+                    'plugin_deposit_id' => $deposit['id'],
+                ])
+                ->execute()
+                ->fetch('assoc');
+            $this->assertIsArray($stored);
+            $this->assertSame(
+                $deposit,
+                json_decode(
+                    (string)$stored['payload_snapshot'],
+                    true,
+                    flags: JSON_THROW_ON_ERROR,
+                ),
+            );
+        }
+    }
+
     public function testUploadRestartAndCursorRetryRecoverStableRows(): void
     {
         $fixturePath = dirname(__DIR__, 2) . '/Fixture/files/rhinospotter-single-user-upload.json';
@@ -828,6 +876,21 @@ class SubmitControllerTest extends TestCase
     private function fixtureDeposit(): array
     {
         $fixturePath = dirname(__DIR__, 2) . '/Fixture/files/rhinospotter-single-user-upload.json';
+        $fixture = file_get_contents($fixturePath);
+        $this->assertNotFalse($fixture);
+
+        return json_decode($fixture, true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * Read all current RhinoSpotter compatibility fixtures.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function compatibilityDeposits(): array
+    {
+        $fixturePath = dirname(__DIR__, 2)
+            . '/Fixture/files/rhinospotter-compatibility-uploads.json';
         $fixture = file_get_contents($fixturePath);
         $this->assertNotFalse($fixture);
 

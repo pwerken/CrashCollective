@@ -11,7 +11,7 @@ The container deployment in milestone 7 is the first public release. Milestones 
 ## Implementation progress
 
 - Current milestone: 2. Bookmark upload compatibility and matching.
-- Next target: 2.1 Compatibility fixtures.
+- Next target: 2.2 Location identity.
 - [x] Keep the initial development account and key outside source control.
 - [ ] Publish the browser API contract as an OpenAPI document before implementing real account behavior in milestone 6. Define request and response schemas, validation errors, authentication, and status codes from the [REST API design](design/rest-api-design.md).
 
@@ -38,7 +38,7 @@ This milestone delivers a demoable upload and download loop for one development 
 
 ## 2. Bookmark upload compatibility
 
-1. [ ] **Compatibility fixtures:** Expand RhinoSpotter fixtures to cover the uploaded values and unknown fields used by the current plugin protocol.
+1. [x] **Compatibility fixtures:** Expand RhinoSpotter fixtures to cover the uploaded values and unknown fields used by the current plugin protocol.
    **Check:** Fixtures retain all supported and unknown uploaded data.
 2. [ ] **Location identity:** Add system, body, and numbered-location identity. Separate the source bookmark from later crash-owned copies.
    **Check:** Source identity tests preserve the required matching fields.
