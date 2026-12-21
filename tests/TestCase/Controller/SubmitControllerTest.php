@@ -853,6 +853,165 @@ class SubmitControllerTest extends TestCase
         $this->assertSame('Renamed body', $bodies[0]['body']);
     }
 
+    public function testSourceIdentityRetainsBodyAndLocationMatchingFields(): void
+    {
+        $deposit = $this->fixtureDeposit();
+
+        $this->upload([$deposit]);
+        $this->assertResponseOk();
+
+        $stored = ConnectionManager::get('test')
+            ->selectQuery()
+            ->select([
+                'deposit_type',
+                'account_id',
+                'plugin_deposit_id',
+                'body_record_id',
+                'location',
+                'material',
+                'latitude',
+                'longitude',
+                'planet_radius',
+            ])
+            ->from('deposits')
+            ->where(['plugin_deposit_id' => $deposit['id']])
+            ->execute()
+            ->fetch('assoc');
+        $this->assertIsArray($stored);
+        $this->assertSame('source', $stored['deposit_type']);
+        $this->assertSame($this->developmentAccountId(), (int)$stored['account_id']);
+        $this->assertSame($deposit['id'], (int)$stored['plugin_deposit_id']);
+        $this->assertSame($deposit['location'], (int)$stored['location']);
+        $this->assertSame($deposit['material'], $stored['material']);
+        $this->assertSame($deposit['latitude'], (float)$stored['latitude']);
+        $this->assertSame($deposit['longitude'], (float)$stored['longitude']);
+        $this->assertSame($deposit['planet_radius'], (float)$stored['planet_radius']);
+
+        $body = ConnectionManager::get('test')
+            ->selectQuery()
+            ->select(['system_address', 'system', 'body_id', 'body'])
+            ->from('bodies')
+            ->where(['id' => $stored['body_record_id']])
+            ->execute()
+            ->fetch('assoc');
+        $this->assertIsArray($body);
+        $this->assertSame($deposit['system_address'], (int)$body['system_address']);
+        $this->assertSame($deposit['system'], $body['system']);
+        $this->assertSame($deposit['body_id'], (int)$body['body_id']);
+        $this->assertSame($deposit['body'], $body['body']);
+    }
+
+    public function testCanonicalBodyIdsKeepOneBodyAcrossDisplayNameChanges(): void
+    {
+        $deposit = $this->fixtureDeposit();
+        $this->upload([$deposit]);
+        $this->assertResponseOk();
+        $initialResponse = json_decode(
+            (string)$this->_response->getBody(),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+
+        $deposit['system'] = 'Renamed System';
+        $deposit['body'] = 'Renamed Body';
+        $deposit['commander'] = 'Renamed Commander';
+        $deposit['updated_at'] = '2026-12-20T11:21:31+01:00';
+        $this->upload([$deposit]);
+        $this->assertResponseOk();
+        $updatedResponse = json_decode(
+            (string)$this->_response->getBody(),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+        $this->assertSame(
+            $initialResponse['deposits'][0]['id'],
+            $updatedResponse['deposits'][0]['id'],
+        );
+        $this->assertSame(
+            'Renamed Commander',
+            $updatedResponse['deposits'][0]['spotted_by'],
+        );
+
+        $bodies = ConnectionManager::get('test')
+            ->selectQuery()
+            ->select(['id', 'system', 'body'])
+            ->from('bodies')
+            ->execute()
+            ->fetchAll('assoc');
+        $this->assertCount(1, $bodies);
+        $this->assertSame('Renamed System', $bodies[0]['system']);
+        $this->assertSame('Renamed Body', $bodies[0]['body']);
+
+        $sources = ConnectionManager::get('test')
+            ->selectQuery()
+            ->select(['id', 'body_record_id', 'commander'])
+            ->from('deposits')
+            ->where(['deposit_type' => 'source'])
+            ->execute()
+            ->fetchAll('assoc');
+        $this->assertCount(1, $sources);
+        $this->assertSame((int)$bodies[0]['id'], (int)$sources[0]['body_record_id']);
+        $this->assertSame('Renamed Commander', $sources[0]['commander']);
+    }
+
+    public function testBodyIdAndIdlessUploadsStaySeparate(): void
+    {
+        $deposit = $this->fixtureDeposit();
+        $deposit['id'] = 1;
+        $this->upload([$deposit]);
+        $this->assertResponseOk();
+
+        $deposit['id'] = 2;
+        unset($deposit['body_id'], $deposit['system_address']);
+        $deposit['updated_at'] = '2026-12-20T11:21:31+01:00';
+        $this->upload([$deposit]);
+        $this->assertResponseOk();
+
+        $bodies = ConnectionManager::get('test')
+            ->selectQuery()
+            ->select(['system_address', 'body_id', 'system', 'body'])
+            ->from('bodies')
+            ->orderBy(['id' => 'ASC'])
+            ->execute()
+            ->fetchAll('assoc');
+        $this->assertCount(2, $bodies);
+        $this->assertNotNull($bodies[0]['system_address']);
+        $this->assertNotNull($bodies[0]['body_id']);
+        $this->assertNull($bodies[1]['system_address']);
+        $this->assertNull($bodies[1]['body_id']);
+    }
+
+    public function testNumberedLocationsRemainSeparateSourceData(): void
+    {
+        $deposit = $this->fixtureDeposit();
+        $deposit['id'] = 1;
+        $deposit['location'] = 0;
+        $this->upload([$deposit]);
+        $this->assertResponseOk();
+
+        $deposit['id'] = 2;
+        $deposit['location'] = 8;
+        $this->upload([$deposit]);
+        $this->assertResponseOk();
+
+        $sources = ConnectionManager::get('test')
+            ->selectQuery()
+            ->select(['plugin_deposit_id', 'location'])
+            ->from('deposits')
+            ->where(['deposit_type' => 'source'])
+            ->orderBy(['plugin_deposit_id' => 'ASC'])
+            ->execute()
+            ->fetchAll('assoc');
+        $this->assertSame([1, 2], array_map(
+            static fn(array $source): int => (int)$source['plugin_deposit_id'],
+            $sources,
+        ));
+        $this->assertSame([0, 8], array_map(
+            static fn(array $source): int => (int)$source['location'],
+            $sources,
+        ));
+    }
+
     /**
      * Upload deposits with the development plugin key.
      *
