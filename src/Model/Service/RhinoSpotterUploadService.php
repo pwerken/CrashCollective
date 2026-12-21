@@ -4,7 +4,6 @@ declare(strict_types=1);
 namespace App\Model\Service;
 
 use App\Model\Entity\Account;
-use App\Model\Entity\Body;
 use App\Model\Entity\Deposit;
 use App\Model\Exception\InvalidDateTimeException;
 use App\Model\Exception\InvalidUploadException;
@@ -121,10 +120,6 @@ final class RhinoSpotterUploadService
                 throw new InvalidUploadException($index, $exception->getMessage());
             }
 
-            if (!$body instanceof Body || !$source instanceof Deposit) {
-                throw new LogicException('The upload models returned unexpected entities.');
-            }
-
             $this->throwEntityErrors($index, $body);
             $this->throwEntityErrors($index, $source);
             $pluginDepositId = (int)$source->plugin_deposit_id;
@@ -186,9 +181,6 @@ final class RhinoSpotterUploadService
 
                     $storedDeposit->body_record_id = $storedBody->id;
                     $saved = $deposits->saveOrFail($storedDeposit);
-                    if (!$saved instanceof Deposit) {
-                        throw new LogicException('DepositsTable saved an unexpected entity.');
-                    }
                     if ($changed) {
                         $feedEvents->upsert(
                             (int)$saved->account_id,
@@ -404,10 +396,8 @@ final class RhinoSpotterUploadService
      */
     private function bodies(): BodiesTable
     {
+        /** @var \App\Model\Table\BodiesTable $table */
         $table = TableRegistry::getTableLocator()->get('Bodies');
-        if (!$table instanceof BodiesTable) {
-            throw new LogicException('The Bodies model table is not configured.');
-        }
 
         return $table;
     }
@@ -417,10 +407,8 @@ final class RhinoSpotterUploadService
      */
     private function deposits(): DepositsTable
     {
+        /** @var \App\Model\Table\DepositsTable $table */
         $table = TableRegistry::getTableLocator()->get('Deposits');
-        if (!$table instanceof DepositsTable) {
-            throw new LogicException('The Deposits model table is not configured.');
-        }
 
         return $table;
     }
@@ -430,10 +418,8 @@ final class RhinoSpotterUploadService
      */
     private function feedEvents(): PluginFeedEventsTable
     {
+        /** @var \App\Model\Table\PluginFeedEventsTable $table */
         $table = TableRegistry::getTableLocator()->get('PluginFeedEvents');
-        if (!$table instanceof PluginFeedEventsTable) {
-            throw new LogicException('The PluginFeedEvents model table is not configured.');
-        }
 
         return $table;
     }

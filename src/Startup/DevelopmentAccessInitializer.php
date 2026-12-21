@@ -3,13 +3,11 @@ declare(strict_types=1);
 
 namespace App\Startup;
 
-use App\Model\Table\AccountsTable;
 use App\Security\PluginKeyDigest;
 use Cake\Chronos\Chronos;
 use Cake\Core\Configure;
 use Cake\Datasource\ConnectionManager;
 use Cake\ORM\TableRegistry;
-use LogicException;
 use RuntimeException;
 
 class DevelopmentAccessInitializer
@@ -47,10 +45,6 @@ class DevelopmentAccessInitializer
         $accounts = TableRegistry::getTableLocator()->get('Accounts', [
             'connection' => $connection,
         ]);
-        if (!$accounts instanceof AccountsTable) {
-            throw new LogicException('The Accounts model table is not configured.');
-        }
-
         $accounts->storeDevelopmentAccess($email, $commander, $digest, $keyIssuedAt);
     }
 }

@@ -6,7 +6,6 @@ namespace App\Model\Table;
 use App\Model\Entity\Account;
 use App\Security\PluginKeyDigest;
 use Cake\ORM\Table;
-use LogicException;
 
 class AccountsTable extends Table
 {
@@ -88,11 +87,6 @@ class AccountsTable extends Table
             $account = $this->patchEntity($account, $values);
         }
 
-        $saved = $this->saveOrFail($account);
-        if (!$saved instanceof Account) {
-            throw new LogicException('AccountsTable saved an unexpected entity.');
-        }
-
-        return $saved;
+        return $this->saveOrFail($account);
     }
 }

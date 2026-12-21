@@ -4,7 +4,6 @@ declare(strict_types=1);
 namespace App\Model\Service;
 
 use App\Model\Entity\Account;
-use App\Model\Entity\Body;
 use App\Model\Entity\Deposit;
 use App\Model\Table\AccountsTable;
 use App\Model\Table\DepositsTable;
@@ -84,9 +83,6 @@ final class SynchronizationStatusReader
         if ($account === null) {
             return null;
         }
-        if (!$account instanceof Account) {
-            throw new LogicException('AccountsTable returned an unexpected entity.');
-        }
 
         return $account;
     }
@@ -98,7 +94,7 @@ final class SynchronizationStatusReader
     private function bookmarkData(Deposit $deposit): array
     {
         $body = $deposit->get('body');
-        if (!$body instanceof Body) {
+        if ($body === null) {
             throw new LogicException('The synchronization bookmark has no body.');
         }
 
@@ -118,10 +114,8 @@ final class SynchronizationStatusReader
      */
     private function accounts(): AccountsTable
     {
+        /** @var \App\Model\Table\AccountsTable $table */
         $table = TableRegistry::getTableLocator()->get('Accounts');
-        if (!$table instanceof AccountsTable) {
-            throw new LogicException('The Accounts model table is not configured.');
-        }
 
         return $table;
     }
@@ -131,10 +125,8 @@ final class SynchronizationStatusReader
      */
     private function deposits(): DepositsTable
     {
+        /** @var \App\Model\Table\DepositsTable $table */
         $table = TableRegistry::getTableLocator()->get('Deposits');
-        if (!$table instanceof DepositsTable) {
-            throw new LogicException('The Deposits model table is not configured.');
-        }
 
         return $table;
     }
@@ -144,10 +136,8 @@ final class SynchronizationStatusReader
      */
     private function feedEvents(): PluginFeedEventsTable
     {
+        /** @var \App\Model\Table\PluginFeedEventsTable $table */
         $table = TableRegistry::getTableLocator()->get('PluginFeedEvents');
-        if (!$table instanceof PluginFeedEventsTable) {
-            throw new LogicException('The PluginFeedEvents model table is not configured.');
-        }
 
         return $table;
     }

@@ -6,7 +6,6 @@ namespace App\Model\Table;
 use App\Model\Entity\Body;
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
-use LogicException;
 
 class BodiesTable extends Table
 {
@@ -71,18 +70,11 @@ class BodiesTable extends Table
 
         if ($body === null) {
             $body = $uploadedBody;
-        } elseif ($body instanceof Body) {
-            $body = $this->patchEntity($body, $values);
         } else {
-            throw new LogicException('BodiesTable returned an unexpected entity.');
+            $body = $this->patchEntity($body, $values);
         }
 
-        $saved = $this->saveOrFail($body);
-        if (!$saved instanceof Body) {
-            throw new LogicException('BodiesTable saved an unexpected entity.');
-        }
-
-        return $saved;
+        return $this->saveOrFail($body);
     }
 
     /**

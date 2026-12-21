@@ -7,7 +7,6 @@ use App\Model\Entity\Deposit;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
-use LogicException;
 
 class DepositsTable extends Table
 {
@@ -114,13 +113,6 @@ class DepositsTable extends Table
             ])
             ->first();
 
-        if ($deposit === null) {
-            return null;
-        }
-        if (!$deposit instanceof Deposit) {
-            throw new LogicException('DepositsTable returned an unexpected entity.');
-        }
-
         return $deposit;
     }
 
@@ -132,7 +124,7 @@ class DepositsTable extends Table
      */
     public function findActiveSourcesForAccount(int $accountId): array
     {
-        $results = $this->find()
+        return $this->find()
             ->where([
                 'account_id' => $accountId,
                 'deposit_type' => 'source',
@@ -141,14 +133,6 @@ class DepositsTable extends Table
             ->orderBy(['id' => 'ASC'])
             ->all()
             ->toList();
-
-        foreach ($results as $deposit) {
-            if (!$deposit instanceof Deposit) {
-                throw new LogicException('DepositsTable returned an unexpected entity.');
-            }
-        }
-
-        return $results;
     }
 
     /**
@@ -159,7 +143,7 @@ class DepositsTable extends Table
      */
     public function findSynchronizationSourcesForAccount(int $accountId): array
     {
-        $results = $this->find()
+        return $this->find()
             ->contain(['Bodies'])
             ->where([
                 'Deposits.account_id' => $accountId,
@@ -169,13 +153,5 @@ class DepositsTable extends Table
             ->orderBy(['Deposits.id' => 'ASC'])
             ->all()
             ->toList();
-
-        foreach ($results as $deposit) {
-            if (!$deposit instanceof Deposit) {
-                throw new LogicException('DepositsTable returned an unexpected entity.');
-            }
-        }
-
-        return $results;
     }
 }

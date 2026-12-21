@@ -115,19 +115,9 @@ class PluginFeedEventsTable extends Table
                 ], $values);
                 $this->patchEntity($event, $values);
 
-                $savedEvent = $this->saveOrFail($event);
-                if (!$savedEvent instanceof PluginFeedEvent) {
-                    throw new LogicException(
-                        'PluginFeedEventsTable saved an unexpected entity.',
-                    );
-                }
-
-                return $savedEvent;
+                return $this->saveOrFail($event);
             },
         );
-        if (!$saved instanceof PluginFeedEvent) {
-            throw new LogicException('PluginFeedEventsTable saved an unexpected entity.');
-        }
 
         return $saved;
     }
@@ -159,10 +149,8 @@ class PluginFeedEventsTable extends Table
      */
     private function accounts(): AccountsTable
     {
+        /** @var \App\Model\Table\AccountsTable $table */
         $table = TableRegistry::getTableLocator()->get('Accounts');
-        if (!$table instanceof AccountsTable) {
-            throw new LogicException('The Accounts model table is not configured.');
-        }
 
         return $table;
     }

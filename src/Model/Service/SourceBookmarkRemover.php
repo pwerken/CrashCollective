@@ -4,12 +4,10 @@ declare(strict_types=1);
 namespace App\Model\Service;
 
 use App\Model\Entity\Account;
-use App\Model\Entity\Deposit;
 use App\Model\Table\DepositsTable;
 use App\Model\Table\PluginFeedEventsTable;
 use Cake\Chronos\Chronos;
 use Cake\ORM\TableRegistry;
-use LogicException;
 
 /**
  * Removes one account-owned source bookmark through the browser workflow.
@@ -44,15 +42,8 @@ final class SourceBookmarkRemover
                 if ($deposit === null) {
                     return false;
                 }
-                if (!$deposit instanceof Deposit) {
-                    throw new LogicException('DepositsTable returned an unexpected entity.');
-                }
-
                 $deposit->removed_at = Chronos::now();
-                $saved = $deposits->saveOrFail($deposit);
-                if (!$saved instanceof Deposit) {
-                    throw new LogicException('DepositsTable saved an unexpected entity.');
-                }
+                $deposits->saveOrFail($deposit);
 
                 $feedEvents->deleted((int)$account->id, $serverId);
 
@@ -66,10 +57,8 @@ final class SourceBookmarkRemover
      */
     private function deposits(): DepositsTable
     {
+        /** @var \App\Model\Table\DepositsTable $table */
         $table = TableRegistry::getTableLocator()->get('Deposits');
-        if (!$table instanceof DepositsTable) {
-            throw new LogicException('The Deposits model table is not configured.');
-        }
 
         return $table;
     }
@@ -79,10 +68,8 @@ final class SourceBookmarkRemover
      */
     private function feedEvents(): PluginFeedEventsTable
     {
+        /** @var \App\Model\Table\PluginFeedEventsTable $table */
         $table = TableRegistry::getTableLocator()->get('PluginFeedEvents');
-        if (!$table instanceof PluginFeedEventsTable) {
-            throw new LogicException('The PluginFeedEvents model table is not configured.');
-        }
 
         return $table;
     }
