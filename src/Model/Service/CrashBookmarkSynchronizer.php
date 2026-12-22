@@ -7,7 +7,6 @@ use App\Model\Entity\Account;
 use App\Model\Entity\Body;
 use App\Model\Entity\Deposit;
 use App\Model\Entity\ShareIncludeRule;
-use App\Model\Policy\CrashAttributionPolicy;
 use App\Model\Policy\RhinoSpotterBookmarkMatcher;
 use Cake\ORM\TableRegistry;
 
@@ -194,11 +193,11 @@ final class CrashBookmarkSynchronizer
         ];
         $isNewCopy = $copy->isNew();
         if ($isNewCopy || $applyAttribution) {
-            $values['commander'] = (new CrashAttributionPolicy())->attribution(
-                $account,
-                $setting,
-                $source->commander,
-            );
+            $attributionEnabled = $setting?->attribution_override
+                ?? (bool)$account->attribution_enabled;
+            $values['commander'] = $attributionEnabled
+                ? $source->commander
+                : 'anonymous';
         }
         $deposits->patchEntity($copy, $values);
         $saved = $deposits->saveOrFail($copy);
