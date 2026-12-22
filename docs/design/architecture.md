@@ -47,6 +47,8 @@ Use CakePHP's MVC structure for application code:
 - Startup classes prepare or verify process requirements. They do not contain domain workflows.
 - Vue components remain the browser view layer. CakePHP view classes remain limited to application bootstrap and Ajax rendering that the SPA or framework requires.
 
+Pending legacy uploads are operational staging records. They remain outside bookmark browsing, sharing, matching, and plugin-feed publication until identity resolution promotes them to source deposits. Failed pending rows require explicit player action before another job is queued.
+
 Keep code that shares a transaction in one use-case operation. Do not split one lifecycle decision across controllers or model events.
 
 The milestones create responsibilities in these namespaces:

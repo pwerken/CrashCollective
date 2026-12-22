@@ -6,6 +6,9 @@
 - **AP-019** In response to an EDRhinoSpotter download request, the system shall provide each accessible source and crash deposit separately. The system shall not combine matching deposits in the download.
 - **AP-020** When a deposit becomes inaccessible, the system shall notify RhinoSpotter that it is no longer available. If a matching deposit remains accessible, the system shall continue to provide it as active.
 - **AP-022** After a player leaves or is removed from a crash, the system shall stop providing that crash's deposits as active in the player's next plugin download. This change shall not affect matching deposits that remain accessible to the player.
+- **AP-025** When an uploaded source bookmark lacks the identity data required for safe processing, the system shall retain its latest state without exposing it as an active source deposit. The system shall resolve the missing data without requiring a plugin change.
+- **AP-026** The system shall mark a pending source bookmark as failed when identity resolution cannot continue. It shall not automatically retry a failed bookmark.
+- **AP-027** The system shall show the current player the pending source-bookmark count when it is greater than zero. It shall let the player view failed pending bookmarks, retry a selected failed bookmark explicitly, and remove a failed bookmark.
 
 ## 1.2 Plugin access key
 

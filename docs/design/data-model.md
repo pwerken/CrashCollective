@@ -241,10 +241,15 @@ The allowed commodity catalogue is application data keyed by planet type; it doe
 
 ## Operational table
 
+### `pending_source_deposits`
+
+- Fields: `id`, `account_id`, `plugin_deposit_id`, `payload_snapshot`, `status`, `last_error?`, `resolution_attempts`, `updated_at`, `received_at`, `created_at`
+- Constraints: unique `(account_id, plugin_deposit_id)`. `status` is `pending` or `failed`. Pending rows are private to `account_id` and are not bookmarks, browsing rows, sharing inputs, or plugin-feed deposits. Repeated uploads replace the latest pending state according to the normal source update-order rules and reset a failed row to `pending` because the new upload is an explicit new state. A failed row is not automatically placed back on the queue. Deleting a failed row removes only the pending upload. No source deposit or feed event exists until successful resolution promotes the row.
+
 ### `queue_jobs`
 
 - Fields: `id`, `job_type`, `payload`, `status`, `attempts`, `available_at`, `reserved_at?`, `completed_at?`, `last_error?`, `created_at`, `updated_at`
-- Constraints: this is the logical schema for the database-backed Spansh lookup queue. The selected CakePHP queue driver may use different physical names or add bookkeeping fields.
+- Constraints: this is the logical schema for the database-backed Spansh lookup queue. A pending source-deposit identity job stores the pending row ID in its payload. The selected CakePHP queue driver may use different physical names or add bookkeeping fields. Queue creation checks that the referenced pending row is `pending`; a `failed` row requires an explicit retry request.
 
 ## Cross-cutting constraints
 

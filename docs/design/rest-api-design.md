@@ -134,6 +134,17 @@ When an include rule is added or removed, apply the resulting sharing decision t
 
 Uploaded bookmark fields are read-only through this API. Players can remove only their own source bookmarks. Crash moderators cannot edit bookmark data.
 
+Pending source uploads are separate operational resources:
+
+| Method and path | Purpose |
+|---|---|
+| `GET /api/v1/account/pending-deposits` | List the current player's pending and failed deposits, with cursor pagination. |
+| `GET /api/v1/account/pending-deposits/{pendingDepositId}` | Read one pending or failed deposit owned by the current player. |
+| `POST /api/v1/account/pending-deposits/{pendingDepositId}/retry` | Explicitly queue one retry for a failed deposit. |
+| `DELETE /api/v1/account/pending-deposits/{pendingDepositId}` | Remove a failed pending deposit. |
+
+The overview response shall include `pending_deposit_count` only when the count is greater than zero. Pending rows are not returned by bookmark, system, body, location, or facet endpoints. A retry request accepts no body and returns `409 Conflict` unless the row is `failed`. A delete returns `409 Conflict` unless the row is `failed`. Successful retry transitions the row to `pending` and returns `202 Accepted` with a job resource.
+
 ## 7 Systems, bodies, and locations
 
 | Method and path | Purpose |

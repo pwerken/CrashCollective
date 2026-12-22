@@ -112,12 +112,12 @@ This milestone delivers a demoable upload and download loop for one test account
 
 1. [x] **Spansh body metadata contract:** Define the supported planet type, location count, gravity, temperature, volcanism, and radius. Persist the lookup result and test extraction from a Spansh system dump. Do not add manual entry.
    **Check:** Contract tests extract complete metadata, reject incomplete data, and accept an explicit zero count.
-2. [ ] **Spansh jobs:** Add a database-backed queue worker and explicit Spansh lookup jobs. Keep the job disabled until the integration is configured.
-   **Check:** A queued substitute-provider job completes and records its status.
+2. [ ] **Spansh jobs:** Add a database-backed queue worker and explicit Spansh lookup jobs. Keep the job disabled until the integration is configured. Add pending source-deposit staging with `pending` and `failed` states.
+   **Check:** A queued substitute-provider job completes and records its status. Failed pending deposits are not retried automatically.
 3. [ ] **Lookup rules:** Apply the documented source, incomplete-response, and failure rules for job results.
    **Check:** Tests cover successful, incomplete, and failed cases without changing a previous complete result.
-4. [ ] **Job status:** Show lookup status in the SPA and allow a new explicit lookup request.
-   **Check:** The user can start a lookup and observe its final state.
+4. [ ] **Job status:** Show lookup status in the SPA and allow a new explicit lookup request. Show pending-deposit counts, list failed uploads, and let the owner retry or remove a failed row.
+   **Check:** The user can start a lookup, observe its final state, and manage failed pending deposits.
 
 - [ ] **Exit check:** explicit Spansh job results follow the source and failure rules, and the worker restarts without losing queued work.
 
