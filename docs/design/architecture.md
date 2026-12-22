@@ -22,7 +22,7 @@ This document records the architecture decisions and the boundaries they establi
 - Backups are operator-managed and stored outside the app container. Use SQLite's online backup facility or the native MySQL/PostgreSQL tools; the operator sets backup frequency and retention. Document and test restore procedures; the application does not schedule backups.
 - Encrypt stored plugin access-key values so the account owner can view the current key. Use a keyed digest for authentication lookup. Never log plaintext keys, passwords, or full uploaded bookmark payloads unnecessarily.
 - Validate API inputs and enforce object-level authorization in every website and plugin API operation. Public crash discovery does not grant bookmark or commodity access.
-- Use transactions for plugin-key rotation and revocation, membership changes, ownership transfer, join-token consumption, and account deletion. A transaction must not expose a partial lifecycle change.
+- Use transactions for plugin-key issue and revocation, membership changes, ownership transfer, join-token consumption, and account deletion. A transaction must not expose a partial lifecycle change.
 
 ## Application responsibilities
 

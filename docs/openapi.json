@@ -188,8 +188,8 @@
         "tags": [
           "Account"
         ],
-        "summary": "Issue or rotate the plugin access key",
-        "operationId": "replacePluginAccessKey",
+        "summary": "Issue a plugin access key when none exists",
+        "operationId": "issuePluginAccessKey",
         "security": [
           {
             "browserSession": [],
@@ -197,16 +197,6 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "The plugin access key was rotated.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PluginAccessKeyResponse"
-                }
-              }
-            }
-          },
           "201": {
             "description": "The plugin access key was issued.",
             "content": {
@@ -222,6 +212,9 @@
           },
           "403": {
             "$ref": "#/components/responses/CsrfTokenInvalid"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
           }
         }
       },
@@ -843,6 +836,16 @@
       },
       "CsrfTokenInvalid": {
         "description": "The CSRF cookie or request token is missing or invalid.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "The requested state change conflicts with the current resource state.",
         "content": {
           "application/problem+json": {
             "schema": {

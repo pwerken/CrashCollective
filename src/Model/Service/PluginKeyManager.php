@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Model\Service;
 
 use App\Model\Entity\Account;
+use App\Model\Exception\PluginKeyAlreadyExistsException;
 use App\Security\PluginKeyCipher;
 use App\Security\PluginKeyDigest;
 use Cake\Chronos\Chronos;
@@ -13,7 +14,7 @@ use DateTimeInterface;
 use LogicException;
 
 /**
- * Issues, reveals, rotates, and revokes account plugin access keys.
+ * Issues, reveals, and revokes account plugin access keys.
  *
  * The manager owns key lifecycle transactions and digest storage. It uses
  * encryption and lookup helpers but never logs plaintext keys.
@@ -54,38 +55,44 @@ final class PluginKeyManager
     }
 
     /**
-     * Issue or rotate the account key.
+     * Issue an account key after the previous key has been revoked.
      *
      * @param \App\Model\Entity\Account $account Authenticated account.
-     * @return array{
-     *     access_key: string,
-     *     issued_at: string,
-     *     rotated: bool
-     * }
+     * @return array{access_key: string, issued_at: string}
+     * @throws \App\Model\Exception\PluginKeyAlreadyExistsException
      */
-    public function rotate(Account $account): array
+    public function issue(Account $account): array
     {
         /** @var \App\Model\Table\AccountsTable $accounts */
         $accounts = TableRegistry::getTableLocator()->get('Accounts');
 
         return $accounts->getConnection()->transactional(
             function () use ($account, $accounts): array {
-                $rotated = $account->plugin_key_digest !== null;
                 $pluginKey = 'cc_' . Security::randomString(64);
                 $issuedAt = Chronos::now();
-
-                $account->set(
-                    'plugin_key_ciphertext',
-                    PluginKeyCipher::encrypt($pluginKey),
-                );
-                $account->set('plugin_key_digest', PluginKeyDigest::hash($pluginKey));
+                $ciphertext = PluginKeyCipher::encrypt($pluginKey);
+                $digest = PluginKeyDigest::hash($pluginKey);
+                $updated = $accounts->updateAll([
+                    'plugin_key_ciphertext' => $ciphertext,
+                    'plugin_key_digest' => $digest,
+                    'plugin_key_issued_at' => $issuedAt,
+                    'updated_at' => $issuedAt,
+                ], [
+                    'id' => $account->id,
+                    'plugin_key_ciphertext IS' => null,
+                    'plugin_key_digest IS' => null,
+                    'plugin_key_issued_at IS' => null,
+                ]);
+                if ($updated !== 1) {
+                    throw new PluginKeyAlreadyExistsException();
+                }
+                $account->set('plugin_key_ciphertext', $ciphertext);
+                $account->set('plugin_key_digest', $digest);
                 $account->set('plugin_key_issued_at', $issuedAt);
-                $accounts->saveOrFail($account);
 
                 return [
                     'access_key' => $pluginKey,
                     'issued_at' => $issuedAt->format(DateTimeInterface::ATOM),
-                    'rotated' => $rotated,
                 ];
             },
         );

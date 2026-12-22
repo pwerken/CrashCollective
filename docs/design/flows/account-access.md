@@ -4,7 +4,7 @@
 
 1. A player creates an account through Frontier sign-in.
 2. When enabling plugin access, associate the account with its single commander identity and issue a plugin access key.
-3. Account settings let the player view the current key, rotate it, or revoke it. Rotation invalidates the previous key.
+3. Account settings let the player view or revoke the current key. After revocation, the player can generate a new key.
 
 ## Link Frontier
 

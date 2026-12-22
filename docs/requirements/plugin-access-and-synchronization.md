@@ -9,7 +9,7 @@
 
 ## 1.2 Plugin access key
 
-- **AP-021** The system shall let a player view, rotate, or revoke their EDRhinoSpotter access key. Rotation shall invalidate the previous key, and revocation shall immediately prevent further API use with that key.
+- **AP-021** The system shall let a player view, generate, or revoke their EDRhinoSpotter access key. The system shall reject key generation while a current key exists. The player shall revoke the current key before generating another. Revocation shall immediately prevent further API use with that key.
 
 ## 1.3 Authorization
 

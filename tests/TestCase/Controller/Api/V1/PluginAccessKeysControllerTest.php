@@ -36,7 +36,7 @@ class PluginAccessKeysControllerTest extends TestCase
         parent::tearDown();
     }
 
-    public function testPlayerCanIssueViewRotateAndRevokeAKey(): void
+    public function testPlayerCanIssueViewAndRevokeAKey(): void
     {
         $this->get('/api/v1/account/plugin-access-key');
 
@@ -69,17 +69,12 @@ class PluginAccessKeysControllerTest extends TestCase
 
         $this->post('/api/v1/account/plugin-access-key');
 
-        $this->assertResponseOk();
-        $this->assertContractResponse('/account/plugin-access-key', 'post', 200);
-        $secondKey = $this->responseBody()['data']['access_key'];
-        $this->assertNotSame($firstKey, $secondKey);
-        $this->assertNull(
-            $this->getTableLocator()->get('Accounts')->findByPluginKey($firstKey),
-        );
+        $this->assertResponseCode(409);
+        $this->assertContractResponse('/account/plugin-access-key', 'post', 409);
         $this->assertSame(
             $this->accountId(self::EMAIL),
             $this->getTableLocator()->get('Accounts')
-                ->findByPluginKey($secondKey)
+                ->findByPluginKey($firstKey)
                 ?->id,
         );
 
@@ -93,7 +88,7 @@ class PluginAccessKeysControllerTest extends TestCase
             204,
         );
         $this->assertNull(
-            $this->getTableLocator()->get('Accounts')->findByPluginKey($secondKey),
+            $this->getTableLocator()->get('Accounts')->findByPluginKey($firstKey),
         );
 
         $this->get('/api/v1/account/plugin-access-key');
@@ -101,19 +96,39 @@ class PluginAccessKeysControllerTest extends TestCase
         $this->assertResponseCode(404);
     }
 
-    public function testRotatedAndRevokedKeysCannotUseThePluginEndpoint(): void
+    public function testRevokedKeysCannotUseThePluginEndpoint(): void
     {
         $manager = new PluginKeyManager();
         $account = $this->accountEntity(self::EMAIL);
-        $first = $manager->rotate($account);
-        $second = $manager->rotate($account);
+        $key = $manager->issue($account);
 
-        $this->assertPluginKeyRejected($first['access_key']);
-        $this->assertPluginKeyAccepted($second['access_key']);
+        $this->assertPluginKeyAccepted($key['access_key']);
 
         $manager->revoke($account);
 
-        $this->assertPluginKeyRejected($second['access_key']);
+        $this->assertPluginKeyRejected($key['access_key']);
+    }
+
+    public function testPlayerCanGenerateANewKeyOnlyAfterRevocation(): void
+    {
+        $this->enableCsrfToken();
+        $this->post('/api/v1/account/plugin-access-key');
+        $firstKey = $this->responseBody()['data']['access_key'];
+
+        $this->delete('/api/v1/account/plugin-access-key');
+        $this->assertResponseCode(204);
+
+        $this->post('/api/v1/account/plugin-access-key');
+
+        $this->assertResponseCode(201);
+        $secondKey = $this->responseBody()['data']['access_key'];
+        $this->assertNotSame($firstKey, $secondKey);
+        $this->assertNull(
+            $this->getTableLocator()->get('Accounts')->findByPluginKey($firstKey),
+        );
+        $this->assertNotNull(
+            $this->getTableLocator()->get('Accounts')->findByPluginKey($secondKey),
+        );
     }
 
     public function testPluginKeyRoutesRequireAuthentication(): void

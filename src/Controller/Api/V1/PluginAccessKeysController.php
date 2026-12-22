@@ -5,12 +5,13 @@ namespace App\Controller\Api\V1;
 
 use App\Controller\AppController;
 use App\Model\Entity\Account;
+use App\Model\Exception\PluginKeyAlreadyExistsException;
 use App\Model\Service\AccountSessionManager;
 use App\Model\Service\PluginKeyManager;
 use Cake\Http\Response;
 
 /**
- * Handles plugin access-key view, issue, rotation, and revocation routes.
+ * Handles plugin access-key view, issue, and revocation routes.
  *
  * The controller owns no-store response handling. Key lifecycle transactions
  * and encryption stay in model and security services.
@@ -38,7 +39,7 @@ class PluginAccessKeysController extends AppController
     }
 
     /**
-     * Issue or rotate the plugin access key.
+     * Issue the plugin access key.
      *
      * @return \Cake\Http\Response
      */
@@ -49,18 +50,22 @@ class PluginAccessKeysController extends AppController
             return $this->authenticationProblem();
         }
 
-        $key = (new PluginKeyManager())->rotate($account);
-        $status = $key['rotated'] ? 200 : 201;
-        unset($key['rotated']);
+        try {
+            $key = (new PluginKeyManager())->issue($account);
+        } catch (PluginKeyAlreadyExistsException $exception) {
+            return $this->problemResponse(
+                409,
+                'https://crashcollective.invalid/problems/key-already-exists',
+                'Plugin access key already exists',
+                $exception->getMessage() . ' Revoke it before generating a new key.',
+            );
+        }
 
-        $response = $this->jsonResponse($status, ['data' => $key]);
-
-        return $status === 201
-            ? $response->withHeader(
+        return $this->jsonResponse(201, ['data' => $key])
+            ->withHeader(
                 'Location',
                 '/api/v1/account/plugin-access-key',
-            )
-            : $response;
+            );
     }
 
     /**

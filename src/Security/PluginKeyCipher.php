@@ -10,7 +10,7 @@ use RuntimeException;
  * Encrypts and decrypts plugin access-key values.
  *
  * The cipher owns reversible secret protection. Key generation, digest lookup,
- * rotation, revocation, and response disclosure stay in the key manager.
+ * revocation, and response disclosure stay in the key manager.
  */
 final class PluginKeyCipher
 {

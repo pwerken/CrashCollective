@@ -53,7 +53,7 @@ The main representations are:
 | `PATCH /api/v1/account` | Update allowed profile fields, including the account-wide attribution preference. |
 | `DELETE /api/v1/account` | Delete the authenticated account and its data when the player owns no crashes. |
 | `GET /api/v1/account/plugin-access-key` | Return the current plugin access key. Return `404` when no key exists. |
-| `POST /api/v1/account/plugin-access-key` | Issue a key when none exists, or rotate the current key. Return the plaintext key only in this response. |
+| `POST /api/v1/account/plugin-access-key` | Issue a key when none exists. Return `409 Conflict` when a key exists. Return the plaintext key only in this response. |
 | `DELETE /api/v1/account/plugin-access-key` | Revoke the current key. |
 
 `GET /api/v1/session` returns `{"data": {"authenticated": false}}` when no session exists. Frontier sign-in starts at `/auth/frontier` and creates the session after the provider callback.

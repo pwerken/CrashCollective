@@ -302,10 +302,7 @@ async function savePreferences(): Promise<void> {
 }
 
 async function generatePluginAccessKey(): Promise<void> {
-  if (
-    pluginKey.value !== null
-    && !window.confirm('Rotate the plugin access key? The old key will stop working.')
-  ) {
+  if (pluginKey.value !== null) {
     return;
   }
 
@@ -896,7 +893,7 @@ onUnmounted(() => clearTimeout(refreshTimer));
           <template v-else-if="pluginKey">
             <p>
               Issued {{ formatDate(pluginKey.issued_at) }}. Keep this key private.
-              Rotating it stops the old key from working.
+              Revoke it before generating a replacement.
             </p>
             <div class="key-value">
               <code>
@@ -922,13 +919,6 @@ onUnmounted(() => clearTimeout(refreshTimer));
                 @click="copyPluginAccessKey"
               >
                 Copy key
-              </button>
-              <button
-                type="button"
-                :disabled="changingPluginKey"
-                @click="generatePluginAccessKey"
-              >
-                {{ changingPluginKey ? 'Updating...' : 'Rotate key' }}
               </button>
               <button
                 type="button"
