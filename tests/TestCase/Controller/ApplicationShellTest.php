@@ -70,6 +70,8 @@ class ApplicationShellTest extends TestCase
             'delete bookmark' => ['delete', '/api/v1/bookmarks/1'],
             'sign out' => ['delete', '/api/v1/session'],
             'update account' => ['patch', '/api/v1/account'],
+            'issue plugin key' => ['post', '/api/v1/account/plugin-access-key'],
+            'revoke plugin key' => ['delete', '/api/v1/account/plugin-access-key'],
         ];
     }
 
@@ -113,6 +115,9 @@ class ApplicationShellTest extends TestCase
             'DELETE /session',
             'GET /account',
             'PATCH /account',
+            'GET /account/plugin-access-key',
+            'POST /account/plugin-access-key',
+            'DELETE /account/plugin-access-key',
             'GET /bookmarks',
             'GET /bookmark-facets',
             'GET /systems',

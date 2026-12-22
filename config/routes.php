@@ -57,6 +57,18 @@ return function (RouteBuilder $routes): void {
                 'controller' => 'Accounts',
                 'action' => 'update',
             ]);
+            $v1->get('/account/plugin-access-key', [
+                'controller' => 'PluginAccessKeys',
+                'action' => 'view',
+            ]);
+            $v1->post('/account/plugin-access-key', [
+                'controller' => 'PluginAccessKeys',
+                'action' => 'add',
+            ]);
+            $v1->delete('/account/plugin-access-key', [
+                'controller' => 'PluginAccessKeys',
+                'action' => 'delete',
+            ]);
         });
     });
 

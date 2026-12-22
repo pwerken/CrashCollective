@@ -11,7 +11,7 @@ The container deployment in milestone 7 is the first public release. Milestones 
 ## Implementation progress
 
 - Current milestone: 5. Frontier accounts and plugin credentials.
-- Next target: 5.5 Plugin keys. Issue, view, rotate, and revoke plugin keys. Store keys encrypted and use keyed digests for lookup.
+- Next target: 5.6 Key replacement. Use real key management for RhinoSpotter access.
 - [x] Publish the browser API contract as an OpenAPI document before implementing real account behavior in milestone 5. Define request and response schemas, validation errors, authentication, and status codes from the [REST API design](design/rest-api-design.md).
 
 Mark a target complete only after its check passes. Mark a milestone complete only after its exit check passes. Update the current milestone and next target as work progresses.
@@ -80,7 +80,7 @@ This milestone delivers a demoable upload and download loop for one test account
    **Check:** Contract tests reject requests without a valid CSRF token.
 4. [x] **OpenAPI enforcement:** Publish the browser API contract before enabling real account endpoints, then enforce it with contract tests.
    **Check:** The implemented API matches the published request and response schemas and status codes.
-5. [ ] **Plugin keys:** Issue, view, rotate, and revoke plugin keys. Store keys encrypted and use keyed digests for lookup.
+5. [x] **Plugin keys:** Issue, view, rotate, and revoke plugin keys. Store keys encrypted and use keyed digests for lookup.
    **Check:** Rotation invalidates the old key, and revocation prevents further use.
 6. [ ] **Key replacement:** Use real key management for RhinoSpotter access.
    **Check:** Test fixtures use the new key flow without exposing credentials.

@@ -158,6 +158,98 @@
         }
       }
     },
+    "/account/plugin-access-key": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Read the current plugin access key",
+        "operationId": "getPluginAccessKey",
+        "responses": {
+          "200": {
+            "description": "The current plugin access key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginAccessKeyResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Issue or rotate the plugin access key",
+        "operationId": "replacePluginAccessKey",
+        "security": [
+          {
+            "browserSession": [],
+            "csrfToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The plugin access key was rotated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginAccessKeyResponse"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "The plugin access key was issued.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginAccessKeyResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/CsrfTokenInvalid"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Revoke the plugin access key",
+        "operationId": "deletePluginAccessKey",
+        "security": [
+          {
+            "browserSession": [],
+            "csrfToken": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The plugin access key was revoked."
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/CsrfTokenInvalid"
+          }
+        }
+      }
+    },
     "/bookmarks": {
       "get": {
         "tags": [
@@ -909,6 +1001,38 @@
           },
           "attribution_enabled": {
             "type": "boolean"
+          }
+        }
+      },
+      "PluginAccessKeyResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PluginAccessKey"
+          }
+        }
+      },
+      "PluginAccessKey": {
+        "type": "object",
+        "required": [
+          "access_key",
+          "issued_at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "access_key": {
+            "type": "string",
+            "minLength": 67,
+            "maxLength": 67,
+            "pattern": "^cc_[0-9a-f]{64}$"
+          },
+          "issued_at": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },

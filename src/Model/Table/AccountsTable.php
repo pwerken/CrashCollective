@@ -61,6 +61,14 @@ class AccountsTable extends Table
             'unique_email',
             ['allowNullableNulls' => true],
         );
+        $rules->add(
+            $rules->isUnique(
+                ['plugin_key_digest'],
+                'This plugin access key is already in use.',
+            ),
+            'unique_plugin_key_digest',
+            ['allowNullableNulls' => true],
+        );
 
         return $rules;
     }

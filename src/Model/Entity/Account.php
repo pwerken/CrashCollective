@@ -27,6 +27,9 @@ class Account extends Entity
     protected array $_accessible = [
         '*' => true,
         'id' => false,
+        'plugin_key_ciphertext' => false,
+        'plugin_key_digest' => false,
+        'plugin_key_issued_at' => false,
         'frontier_identity' => false,
     ];
 
