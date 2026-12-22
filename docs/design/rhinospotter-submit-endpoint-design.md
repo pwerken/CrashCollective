@@ -13,7 +13,7 @@ RhinoSpotter 9.0.0 keeps the existing `access_key`, `deposits`, `rev`, `after`, 
 - Preserve uploaded field values and unknown fields. Store typed searchable fields separately from a serialized payload snapshot.
 - Do not infer deletions from a missing bookmark or upload batch: RhinoSpotter sends no upload deletion tombstones. Website removal is the explicit path for deleting a player's source bookmark.
 - Do not issue an upload token initially; RhinoSpotter continues using its configured access key.
-- Do not advertise the optional RhinoSpotter 9.0.0 `maps` feature. Coverage-map synchronization is outside the current product scope.
+- Do not advertise the optional RhinoSpotter 9.0.0 `maps` feature before implementation milestone 11 completes its requirements and design.
 - During the location commodities milestone, add support for `seen_owner` and advertise it only after the synchronization path is implemented. Map RhinoSpotter seen-material records to the existing location-commodity records, not to deposits.
 
 ## Download protocol
@@ -57,5 +57,5 @@ For system/body identity, match corresponding external IDs when both records hav
 - RhinoSpotter merges downloaded deposits by body, commodity (the wire field is `material`), and proximity, not by server ID. It does not retain a crash ID and may keep only the latest incoming `server_id` on a locally merged deposit. The server sends each accessible row under its own stable ID and must re-upsert matching rows that remain accessible after sending a tombstone.
 - A `deleted` tombstone marks a known local bookmark as `deleted_on_server`; RhinoSpotter does not immediately hard-delete it. The requirement is to stop returning it as active and send the supported tombstone; players can remove flagged bookmarks through the plugin's settings.
 - RhinoSpotter 9.0.0 can synchronize seen materials only when the server advertises `seen_owner`. This existing CrashCollective feature is planned for the location commodities milestone. Before implementation, define the mapping between private records, per-crash unions, and RhinoSpotter's single local material set for a location.
-- RhinoSpotter 9.0.0 can synchronize coverage maps only when the server advertises `maps`. CrashCollective does not advertise or process coverage maps.
+- RhinoSpotter 9.0.0 can synchronize coverage maps only when the server advertises `maps`. CrashCollective defers this feature until implementation milestone 11.
 - Deletion and membership changes must be tested with deposits that match across multiple crashes and with a personal deposit matching a crash copy, because the plugin may merge them locally.

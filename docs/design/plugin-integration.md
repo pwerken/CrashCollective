@@ -48,7 +48,7 @@ RhinoSpotter 9.0.0 adds two optional team protocol extensions:
 
 Seen-material synchronization belongs to the existing location commodities milestone. Until that milestone implements it, CrashCollective shall not advertise `seen_owner`. Once implemented, the endpoint shall map RhinoSpotter `seen` records to player-owned private commodity records and authorized crash commodity data.
 
-Coverage-map synchronization is outside the current product scope. CrashCollective shall not advertise `maps`. Coverage points and center or border values are separate from `rs_api.bookmarks()`. They do not become bookmark fields or change bookmark matching. Support for coverage maps requires a separate requirements and design decision.
+Coverage-map synchronization is planned for implementation milestone 11. CrashCollective shall not advertise `maps` before the milestone's requirements and design are complete. Coverage points and center or border values are separate from `rs_api.bookmarks()`. They do not become bookmark fields or change bookmark matching.
 
 RhinoSpotter's seen-material protocol does not include crash IDs. The location-commodities implementation must define how CrashCollective combines the player's private records and authorized crash unions into the plugin's single location-material view without weakening access control.
 

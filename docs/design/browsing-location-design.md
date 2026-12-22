@@ -15,7 +15,7 @@
 
 Render a non-interactive static image for a numbered deposit location at a local, zoomed-in scale comparable to RhinoSpotter's map images. Plot deposits with the same body and `location` using their latitude/longitude. Derive the map center and bounds from those coordinates, with padding; do not add separate center/edge fields. Use RhinoSpotter's local flat-earth projection: scale longitude offsets by the cosine of the center latitude and latitude offsets vertically, using planet radius to convert to metres. When planet radius is unavailable, still plot angular coordinates but omit metric scale/distance annotations; records with missing or invalid coordinates remain available in the list view only. The unassigned `location = 0` bucket is list-only because it can contain distant deposits.
 
-RhinoSpotter 9.0.0 can upload recorded map center, border, and drive-point data when a server advertises the optional `maps` feature. CrashCollective does not advertise or support that feature. The website therefore derives its map bounds from uploaded bookmarks.
+RhinoSpotter 9.0.0 can upload recorded map center, border, and drive-point data when a server advertises the optional `maps` feature. CrashCollective defers support to implementation milestone 11. Before that milestone, the website derives its map bounds from uploaded bookmarks.
 
 ## Body location counts
 

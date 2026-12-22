@@ -95,7 +95,7 @@ This milestone delivers a demoable upload and download loop for one test account
    **Check:** Ownership remains unique, and deletion fails while other members remain.
 3. [ ] **Join flows:** Add authenticated public discovery, direct links or codes, token expiry, use limits, revocation, immediate joining, and moderator approval. Do not add invitations or account search.
    **Check:** Tests cover discovery and each token or approval lifecycle.
-4. [ ] **RhinoSpotter matching and merging:** Apply RhinoSpotter 9.0.0 bookmark matching, including the 120 m threshold and radius or coordinate fallback. Merge matching shared bookmarks into crash-owned copies. Keep the optional `maps` feature outside the current scope.
+4. [ ] **RhinoSpotter matching and merging:** Apply RhinoSpotter 9.0.0 bookmark matching, including the 120 m threshold and radius or coordinate fallback. Merge matching shared bookmarks into crash-owned copies. Defer the optional `maps` feature to milestone 11.
    **Check:** Matching tests cover the required threshold and fallback cases and create the expected crash-owned copies.
 5. [ ] **Crash bookmark copies:** Create per-crash copies and add private-by-default share-everything and include rules for existing and future bookmarks.
    **Check:** Sharing changes affect the intended crash and no other crash.
@@ -156,7 +156,22 @@ This milestone delivers a demoable upload and download loop for one test account
 
 - [ ] **Exit check:** private and shared commodity data passes validation, website and RhinoSpotter synchronization, privacy, union, moderator, anonymization, and scouting tests.
 
-## 11. Post-release production hardening
+## 11. Team coverage maps
+
+Define the requirements and detailed design before implementation. This milestone shall preserve the privacy and authorization rules for private data and for each crash. It shall also account for RhinoSpotter's 9.0.0 map protocol without introducing a separate group identity into the plugin.
+
+1. [ ] **Coverage-map contract:** Define how private and crash coverage-map data maps to RhinoSpotter's `maps` upload and download records. Define ownership, replacement, deletion, and concurrent-update behavior.
+   **Check:** The reviewed design covers private data, each crash, multiple authorized crashes, and protocol retries without ambiguous ownership.
+2. [ ] **Coverage-map synchronization:** Advertise the `maps` feature after its endpoint support is complete. Upload, download, and retain authorized drive points and location center or border values.
+   **Check:** Protocol tests cover replacement, removal, pagination, retries, stale updates, and an older server response without the feature.
+3. [ ] **Coverage-map access:** Apply the same private and crash access rules to uploaded and downloaded map data.
+   **Check:** Access tests prove that players and current crash members receive only authorized map data.
+4. [ ] **Coverage-map browsing:** Show synchronized coverage on website maps without weakening the existing bookmark and crash authorization rules.
+   **Check:** A browser test shows the correct authorized coverage with bookmark map behavior.
+
+- [ ] **Exit check:** RhinoSpotter 9.0.0 and the website synchronize team coverage maps with correct ownership, privacy, crash access, retries, and stale-update handling.
+
+## 12. Post-release production hardening
 
 1. [ ] **Multi-database support:** Add MySQL and PostgreSQL integration setups and make all migrations and application tests pass on each supported engine.
    **Check:** The same schema and core feature contract tests pass on SQLite, MySQL, and PostgreSQL.
