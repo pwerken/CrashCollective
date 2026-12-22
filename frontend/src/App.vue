@@ -233,7 +233,8 @@ const joinTokenType = ref<'link' | 'code'>('link');
 const joinTokenPolicy = ref<'one-use' | 'time-limited' | 'permanent'>(
   'one-use',
 );
-const joinTokenExpiry = ref('');
+const joinTokenExpiryDate = ref('');
+const joinTokenExpiryTime = ref('');
 const crashJoinRequests = ref<CrashJoinRequest[]>([]);
 const loadingCrashJoinRequests = ref(false);
 const decidingJoinRequestId = ref<number | null>(null);
@@ -666,6 +667,45 @@ async function submitJoin(
   }
 }
 
+function selectJoinTokenExpiryDate(event: Event): void {
+  joinTokenExpiryDate.value = (event.target as HTMLInputElement).value;
+  if (
+    joinTokenExpiryDate.value !== ''
+    && joinTokenExpiryTime.value === ''
+  ) {
+    joinTokenExpiryTime.value = '23:59:59';
+  }
+}
+
+function parseExpiry(dateValue: string, timeValue: string): Date | null {
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(dateValue)
+    || !/^([01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(timeValue)
+  ) {
+    return null;
+  }
+
+  const date = new Date(`${dateValue}T${timeValue}`);
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+
+  const [year, month, day] = dateValue.split('-').map(Number);
+  const [hour, minute, second] = timeValue.split(':').map(Number);
+  if (
+    date.getFullYear() !== year
+    || date.getMonth() !== month - 1
+    || date.getDate() !== day
+    || date.getHours() !== hour
+    || date.getMinutes() !== minute
+    || date.getSeconds() !== second
+  ) {
+    return null;
+  }
+
+  return date;
+}
+
 async function loadCrashJoinSettings(crash: Crash): Promise<void> {
   loadingJoinSettings.value = true;
   try {
@@ -737,8 +777,10 @@ async function createCrashJoinToken(): Promise<void> {
   }
   let expiry: Date | null = null;
   if (joinTokenPolicy.value === 'time-limited') {
-    expiry = new Date(joinTokenExpiry.value);
-    expiry = Number.isNaN(expiry.getTime()) ? null : expiry;
+    expiry = parseExpiry(
+      joinTokenExpiryDate.value,
+      joinTokenExpiryTime.value,
+    );
     if (expiry === null) {
       error.value = 'Choose a valid expiry date and time.';
       return;
@@ -760,8 +802,11 @@ async function createCrashJoinToken(): Promise<void> {
       token_type: joinTokenType.value,
       use_policy: joinTokenPolicy.value,
     };
-    if (joinTokenPolicy.value === 'time-limited') {
-      body.expires_at = expiry?.toISOString();
+    if (
+      joinTokenPolicy.value === 'time-limited'
+      && expiry !== null
+    ) {
+      body.expires_at = expiry.toISOString();
     }
     const response = await fetch(`/api/v1/crashes/${crash.id}/join-tokens`, {
       method: 'POST',
@@ -2098,11 +2143,22 @@ onUnmounted(() => clearTimeout(refreshTimer));
                   </select>
                 </label>
                 <label v-if="joinTokenPolicy === 'time-limited'">
-                  Expires
+                  Expiry date
                   <input
-                    v-model="joinTokenExpiry"
-                    type="datetime-local"
-                    step="1"
+                    :value="joinTokenExpiryDate"
+                    type="date"
+                    required
+                    @change="selectJoinTokenExpiryDate"
+                  >
+                </label>
+                <label v-if="joinTokenPolicy === 'time-limited'">
+                  Expiry time
+                  <input
+                    v-model="joinTokenExpiryTime"
+                    type="text"
+                    inputmode="numeric"
+                    placeholder="HH:mm:ss"
+                    pattern="([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]"
                     required
                   >
                 </label>
