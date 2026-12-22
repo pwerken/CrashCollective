@@ -1,0 +1,388 @@
+<?php
+declare(strict_types=1);
+
+use Migrations\BaseSeed;
+
+class DevelopmentDataSeed extends BaseSeed
+{
+    /**
+     * Seed repeatable local accounts, crashes, memberships, and bookmarks.
+     *
+     * @return void
+     */
+    public function run(): void
+    {
+        $timestamp = '2026-12-22 16:00:00';
+        $accountRows = [
+            [
+                'frontier_subject' => 'development-owner',
+                'commander_display_name' => 'Demo Pathfinder',
+                'attribution_enabled' => true,
+                'plugin_feed_revision' => 0,
+                'created_at' => $timestamp,
+                'updated_at' => $timestamp,
+            ],
+            [
+                'frontier_subject' => 'development-moderator',
+                'commander_display_name' => 'Demo Surveyor',
+                'attribution_enabled' => true,
+                'plugin_feed_revision' => 0,
+                'created_at' => $timestamp,
+                'updated_at' => $timestamp,
+            ],
+            [
+                'frontier_subject' => 'development-member',
+                'commander_display_name' => 'Demo Prospector',
+                'attribution_enabled' => false,
+                'plugin_feed_revision' => 0,
+                'created_at' => $timestamp,
+                'updated_at' => $timestamp,
+            ],
+            [
+                'frontier_subject' => 'development-outsider',
+                'commander_display_name' => 'Demo Explorer',
+                'attribution_enabled' => false,
+                'plugin_feed_revision' => 0,
+                'created_at' => $timestamp,
+                'updated_at' => $timestamp,
+            ],
+        ];
+        $this->table('accounts')->insertOrSkip($accountRows)->save();
+
+        $accountIds = [];
+        foreach ($accountRows as $accountRow) {
+            $subject = $accountRow['frontier_subject'];
+            $account = $this->fetchRow(
+                "SELECT id FROM accounts WHERE frontier_subject = '{$subject}'",
+            );
+            if ($account === false) {
+                throw new RuntimeException("Seed account {$subject} was not created.");
+            }
+            $accountIds[$subject] = (int)$account['id'];
+        }
+        $localAccount = $this->fetchRow(
+            "SELECT id FROM accounts WHERE frontier_subject NOT LIKE 'development-%' "
+            . 'ORDER BY id ASC LIMIT 1',
+        );
+        $testerAccountId = $localAccount === false
+            ? $accountIds['development-owner']
+            : (int)$localAccount['id'];
+
+        $this->execute(
+            "DELETE FROM crashes WHERE name IN ('Demo Ring Miners', "
+            . "'Demo Survey Crew', 'Demo Solo Crash')",
+        );
+        $crashes = [
+            [
+                'name' => 'Demo Ring Miners',
+                'description' => 'A shared group for testing membership roles.',
+                'is_public' => false,
+            ],
+            [
+                'name' => 'Demo Survey Crew',
+                'description' => 'A second group with a different owner.',
+                'is_public' => true,
+            ],
+            [
+                'name' => 'Demo Solo Crash',
+                'description' => 'An owner-only crash for testing deletion.',
+                'is_public' => false,
+            ],
+        ];
+        $crashIds = [];
+        foreach ($crashes as $crash) {
+            $crash['created_at'] = $timestamp;
+            $crash['updated_at'] = $timestamp;
+            $this->table('crashes')->insert($crash)->save();
+            $row = $this->fetchRow(
+                "SELECT id FROM crashes WHERE name = '{$crash['name']}' "
+                . 'ORDER BY id DESC LIMIT 1',
+            );
+            if ($row === false) {
+                throw new RuntimeException("Seed crash {$crash['name']} was not created.");
+            }
+            $crashIds[$crash['name']] = (int)$row['id'];
+        }
+
+        $this->table('crash_memberships')->insert([
+            [
+                'crash_id' => $crashIds['Demo Ring Miners'],
+                'account_id' => $testerAccountId,
+                'role' => 'owner',
+                'created_at' => $timestamp,
+            ],
+            [
+                'crash_id' => $crashIds['Demo Ring Miners'],
+                'account_id' => $accountIds['development-moderator'],
+                'role' => 'moderator',
+                'created_at' => $timestamp,
+            ],
+            [
+                'crash_id' => $crashIds['Demo Ring Miners'],
+                'account_id' => $accountIds['development-member'],
+                'role' => 'member',
+                'created_at' => $timestamp,
+            ],
+            [
+                'crash_id' => $crashIds['Demo Survey Crew'],
+                'account_id' => $accountIds['development-moderator'],
+                'role' => 'owner',
+                'created_at' => $timestamp,
+            ],
+            [
+                'crash_id' => $crashIds['Demo Survey Crew'],
+                'account_id' => $testerAccountId,
+                'role' => 'member',
+                'created_at' => $timestamp,
+            ],
+            [
+                'crash_id' => $crashIds['Demo Solo Crash'],
+                'account_id' => $testerAccountId,
+                'role' => 'owner',
+                'created_at' => $timestamp,
+            ],
+        ])->save();
+
+        $bodies = [
+            [
+                'identity_key' => 'seed-hip-104941-4',
+                'system_address' => 7500720955275,
+                'system' => 'HIP 104941',
+                'body_id' => 17,
+                'body' => 'HIP 104941 4',
+            ],
+            [
+                'identity_key' => 'seed-col-173-a1',
+                'system_address' => 10477373803,
+                'system' => 'Col 173 Sector LY-Q d5-13',
+                'body_id' => 8,
+                'body' => 'Col 173 Sector LY-Q d5-13 A 1',
+            ],
+            [
+                'identity_key' => 'seed-eol-prou-ix-t-d3-1',
+                'system_address' => 11236781129979,
+                'system' => 'Eol Prou RS-T d3-94',
+                'body_id' => 5,
+                'body' => 'Eol Prou RS-T d3-94 5',
+            ],
+        ];
+        $this->table('bodies')->insertOrSkip($bodies)->save();
+
+        $bodyIds = [];
+        foreach ($bodies as $body) {
+            $identityKey = $body['identity_key'];
+            $row = $this->fetchRow(
+                "SELECT id FROM bodies WHERE identity_key = '{$identityKey}'",
+            );
+            if ($row === false) {
+                throw new RuntimeException("Seed body {$identityKey} was not created.");
+            }
+            $bodyIds[$identityKey] = (int)$row['id'];
+        }
+
+        $this->execute(
+            'DELETE FROM deposits WHERE plugin_deposit_id BETWEEN 900001 AND 900099 '
+            . "AND account_id IN ({$testerAccountId}, "
+            . "{$accountIds['development-moderator']}, "
+            . "{$accountIds['development-member']}, "
+            . "{$accountIds['development-owner']})",
+        );
+        $depositRows = $this->depositRows(
+            $accountIds,
+            $bodyIds,
+            $timestamp,
+            $testerAccountId,
+        );
+        $this->table('deposits')->insert($depositRows)->save();
+    }
+
+    /**
+     * @param array<string, int> $accountIds Seed account IDs.
+     * @param array<string, int> $bodyIds Seed body IDs.
+     * @param string $timestamp Seed timestamp.
+     * @param int $testerAccountId Account used for owner-focused test data.
+     * @return list<array<string, mixed>>
+     */
+    private function depositRows(
+        array $accountIds,
+        array $bodyIds,
+        string $timestamp,
+        int $testerAccountId,
+    ): array {
+        $rows = [
+            $this->deposit(
+                $testerAccountId,
+                $bodyIds['seed-hip-104941-4'],
+                900001,
+                'Demo Pathfinder',
+                4,
+                'Monazite',
+                'High',
+                'High',
+                5,
+                -23.4512,
+                81.2041,
+                $timestamp,
+            ),
+            $this->deposit(
+                $testerAccountId,
+                $bodyIds['seed-hip-104941-4'],
+                900002,
+                'Demo Pathfinder',
+                4,
+                'Alexandrite',
+                'Medium',
+                'High',
+                4,
+                -23.4478,
+                81.2107,
+                $timestamp,
+            ),
+            $this->deposit(
+                $testerAccountId,
+                $bodyIds['seed-col-173-a1'],
+                900003,
+                'Demo Pathfinder',
+                2,
+                'Bromellite',
+                'High',
+                'Medium',
+                6,
+                12.9042,
+                -44.1884,
+                $timestamp,
+            ),
+            $this->deposit(
+                $testerAccountId,
+                $bodyIds['seed-eol-prou-ix-t-d3-1'],
+                900004,
+                'Demo Pathfinder',
+                0,
+                'Rhodplumsite',
+                'Low',
+                'Depleted',
+                3,
+                null,
+                null,
+                $timestamp,
+            ),
+            $this->deposit(
+                $accountIds['development-moderator'],
+                $bodyIds['seed-hip-104941-4'],
+                900011,
+                'Demo Surveyor',
+                7,
+                'Monazite',
+                'High',
+                'Medium',
+                5,
+                -23.462,
+                81.2204,
+                $timestamp,
+            ),
+            $this->deposit(
+                $accountIds['development-moderator'],
+                $bodyIds['seed-col-173-a1'],
+                900012,
+                'Demo Surveyor',
+                3,
+                'Bromellite',
+                'Medium',
+                'High',
+                4,
+                12.9155,
+                -44.1702,
+                $timestamp,
+            ),
+            $this->deposit(
+                $accountIds['development-member'],
+                $bodyIds['seed-eol-prou-ix-t-d3-1'],
+                900021,
+                'Demo Prospector',
+                1,
+                'Tritium',
+                'High',
+                'High',
+                6,
+                4.5511,
+                33.1028,
+                $timestamp,
+            ),
+            $this->deposit(
+                $accountIds['development-member'],
+                $bodyIds['seed-col-173-a1'],
+                900022,
+                'Demo Prospector',
+                2,
+                'Painite',
+                'Medium',
+                'Medium',
+                3,
+                12.899,
+                -44.201,
+                $timestamp,
+            ),
+        ];
+
+        return $rows;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function deposit(
+        int $accountId,
+        int $bodyId,
+        int $pluginDepositId,
+        string $commander,
+        int $location,
+        string $material,
+        string $density,
+        string $amount,
+        int $rigs,
+        ?float $latitude,
+        ?float $longitude,
+        string $timestamp,
+    ): array {
+        $payload = [
+            'id' => $pluginDepositId,
+            'location' => $location,
+            'material' => $material,
+            'density' => $density,
+            'amount' => $amount,
+            'rigs' => $rigs,
+            'latitude' => $latitude,
+            'longitude' => $longitude,
+            'seeded' => true,
+        ];
+
+        return [
+            'deposit_type' => 'source',
+            'account_id' => $accountId,
+            'plugin_deposit_id' => $pluginDepositId,
+            'body_record_id' => $bodyId,
+            'location' => $location,
+            'commander' => $commander,
+            'latitude' => $latitude,
+            'longitude' => $longitude,
+            'heading' => 90.0,
+            'planet_radius' => 1870000.0,
+            'material' => $material,
+            'rigs' => $rigs,
+            'amount' => $amount,
+            'density' => $density,
+            'terrain' => 'Rocky',
+            'depleted' => $amount === 'Depleted',
+            'depleted_at' => null,
+            'mined_again_at' => null,
+            'marked_at' => $timestamp,
+            'updated_at' => $timestamp,
+            'received_at' => $timestamp,
+            'payload_snapshot' => (string)json_encode(
+                $payload,
+                JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION,
+            ),
+            'created_at' => $timestamp,
+        ];
+    }
+}

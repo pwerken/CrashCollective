@@ -39,6 +39,36 @@ Open `http://localhost:8765`. The browser API smoke endpoint is
 Open the local Swagger UI at `http://localhost:8765/api/docs`. The OpenAPI
 document is available at `http://localhost:8765/api/openapi.json`.
 
+## Development data
+
+The `make run` command starts local development with fresh demo data. It runs
+the startup migrations, forces the `DevelopmentData` seed, builds the SPA, and
+starts CakePHP:
+
+```bash
+make run
+```
+
+To run the seed without the server:
+
+```bash
+bin/cake migrations migrate
+bin/cake seeds run DevelopmentData --yes --force
+```
+
+The seed creates these development accounts:
+
+- `development-owner`
+- `development-moderator`
+- `development-member`
+- `development-outsider`
+
+Run the seed again with `--force` when you need to restore its dummy crashes and
+bookmarks. The seed does not delete unrelated accounts or bookmarks. When a
+local non-development account already exists, the seed makes that account the
+owner of the owner-focused demo crashes and assigns it the seeded personal
+bookmarks. Sign in with your regular Frontier account to use that data.
+
 ## Test
 
 ```bash
