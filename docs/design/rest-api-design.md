@@ -48,9 +48,7 @@ The main representations are:
 | Method and path | Purpose |
 |---|---|
 | `GET /api/v1/session` | Return the current authenticated account and session state. |
-| `POST /api/v1/sessions` | Sign in with email and password. Set the session cookie. |
 | `DELETE /api/v1/session` | Sign out and invalidate the current session. |
-| `POST /api/v1/accounts` | Register with email and password. |
 | `GET /api/v1/account` | Return the current player's account profile and preferences. |
 | `PATCH /api/v1/account` | Update allowed profile fields, including the account-wide attribution preference. |
 | `DELETE /api/v1/account` | Delete the authenticated account and its data when the player owns no crashes. |
@@ -58,7 +56,7 @@ The main representations are:
 | `POST /api/v1/account/plugin-access-key` | Issue a key when none exists, or rotate the current key. Return the plaintext key only in this response. |
 | `DELETE /api/v1/account/plugin-access-key` | Revoke the current key. |
 
-`GET /api/v1/session` returns `{"data": {"authenticated": false}}` when no session exists. `POST /api/v1/sessions` and `POST /api/v1/accounts` accept `email` and `password`. Registration returns `201 Created` but must not return an account representation unless it authenticates the player. Invalid credentials return `401`.
+`GET /api/v1/session` returns `{"data": {"authenticated": false}}` when no session exists. Frontier sign-in starts at `/auth/frontier` and creates the session after the provider callback.
 
 Return `409 Conflict` if registration uses an existing email. Return plugin key responses with `Cache-Control: no-store`. `DELETE /api/v1/account` requires no request body. Before requesting account deletion, the player must transfer ownership of each owned crash through the crash role endpoint or delete the crash through the crash deletion endpoint. When a crash has members but no moderator, first promote a selected member to moderator before transferring ownership. The account-deletion request must not transfer ownership or delete crashes. Check that the player owns no crashes in the same transaction as account deletion. Serialize this check with crash creation and ownership transfers to the account. If the player still owns a crash, return `409 Conflict` and leave the account unchanged. On success, return `204` and invalidate the session.
 

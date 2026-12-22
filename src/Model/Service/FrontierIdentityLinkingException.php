@@ -22,16 +22,4 @@ final class FrontierIdentityLinkingException extends DomainException
             'A verified email address is required to link a new Frontier identity.',
         );
     }
-
-    /**
-     * Create a failure when linking would replace an existing identity.
-     *
-     * @return self
-     */
-    public static function accountAlreadyLinked(): self
-    {
-        return new self(
-            'The account is already linked to a different Frontier identity.',
-        );
-    }
 }

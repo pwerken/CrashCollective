@@ -12,8 +12,6 @@ class AccountSessionControllerTest extends TestCase
     use IntegrationTestTrait;
 
     private const EMAIL = 'session-controller@example.test';
-    private const LINKED_EMAIL = 'session-linked@example.test';
-    private const PASSWORD = 'correct horse battery staple';
 
     protected function setUp(): void
     {
@@ -23,24 +21,10 @@ class AccountSessionControllerTest extends TestCase
         $connection = ConnectionManager::get('test');
         $connection->insert('accounts', [
             'email' => self::EMAIL,
-            'password_hash' => password_hash(self::PASSWORD, PASSWORD_DEFAULT),
             'attribution_enabled' => false,
             'plugin_feed_revision' => 0,
             'created_at' => date('Y-m-d H:i:s'),
             'updated_at' => date('Y-m-d H:i:s'),
-        ]);
-        $connection->insert('accounts', [
-            'email' => self::LINKED_EMAIL,
-            'password_hash' => password_hash(self::PASSWORD, PASSWORD_DEFAULT),
-            'attribution_enabled' => false,
-            'plugin_feed_revision' => 0,
-            'created_at' => date('Y-m-d H:i:s'),
-            'updated_at' => date('Y-m-d H:i:s'),
-        ]);
-        $connection->insert('frontier_identities', [
-            'account_id' => $this->accountId(self::LINKED_EMAIL),
-            'subject' => 'session-linked-subject',
-            'created_at' => date('Y-m-d H:i:s'),
         ]);
     }
 
@@ -66,42 +50,22 @@ class AccountSessionControllerTest extends TestCase
         $this->assertResponseCode(401);
     }
 
-    public function testLocalSignInCreatesAuthenticatedSession(): void
+    public function testLocalSignInEndpointDoesNotExist(): void
     {
         $this->enableCsrfToken();
 
-        $this->post('/api/v1/sessions', [
-            'email' => self::EMAIL,
-            'password' => self::PASSWORD,
-        ]);
+        $this->post('/api/v1/sessions');
 
-        $this->assertResponseOk();
-        $body = $this->responseBody();
-        $this->assertTrue($body['data']['authenticated']);
-        $this->assertSame($this->accountId(self::EMAIL), $body['data']['account']['id']);
-        $this->assertSame(
-            $this->accountId(self::EMAIL),
-            $this->getSession()->read('CrashCollective.account_id'),
-        );
+        $this->assertResponseCode(404);
     }
 
-    public function testInvalidCredentialsAndLinkedAccountsCannotSignInLocally(): void
+    public function testAccountRegistrationEndpointDoesNotExist(): void
     {
         $this->enableCsrfToken();
 
-        $this->post('/api/v1/sessions', [
-            'email' => self::EMAIL,
-            'password' => 'wrong-password',
-        ]);
+        $this->post('/api/v1/accounts');
 
-        $this->assertResponseCode(401);
-
-        $this->post('/api/v1/sessions', [
-            'email' => self::LINKED_EMAIL,
-            'password' => self::PASSWORD,
-        ]);
-
-        $this->assertResponseCode(401);
+        $this->assertResponseCode(404);
     }
 
     public function testSignOutInvalidatesTheSession(): void
@@ -145,44 +109,6 @@ class AccountSessionControllerTest extends TestCase
         $this->assertSame(self::EMAIL, $account->email);
     }
 
-    public function testRegistrationDoesNotExposeTheCreatedAccount(): void
-    {
-        $this->enableCsrfToken();
-
-        $this->post('/api/v1/accounts', [
-            'email' => 'new-session-controller@example.test',
-            'password' => self::PASSWORD,
-        ]);
-
-        $this->assertResponseCode(201);
-        $this->assertSame(
-            ['authenticated' => false],
-            $this->responseBody()['data'],
-        );
-        $this->assertHeader('Location', '/api/v1/session');
-
-        /** @var \App\Model\Entity\Account $account */
-        $account = $this->getTableLocator()
-            ->get('Accounts')
-            ->find()
-            ->where(['email' => 'new-session-controller@example.test'])
-            ->firstOrFail();
-        $this->assertNotSame(self::PASSWORD, $account->password_hash);
-        $this->assertTrue(password_verify(self::PASSWORD, $account->password_hash));
-    }
-
-    public function testDuplicateRegistrationReturnsConflict(): void
-    {
-        $this->enableCsrfToken();
-
-        $this->post('/api/v1/accounts', [
-            'email' => self::EMAIL,
-            'password' => self::PASSWORD,
-        ]);
-
-        $this->assertResponseCode(409);
-    }
-
     /**
      * @return array<string, mixed>
      */
@@ -210,15 +136,8 @@ class AccountSessionControllerTest extends TestCase
     private function removeTestAccounts(): void
     {
         $connection = ConnectionManager::get('test');
-        $connection->delete('frontier_identities', [
-            'subject' => 'session-linked-subject',
-        ]);
         $connection->delete('accounts', [
-            'email IN' => [
-                self::EMAIL,
-                self::LINKED_EMAIL,
-                'new-session-controller@example.test',
-            ],
+            'email' => self::EMAIL,
         ]);
     }
 }

@@ -5,6 +5,33 @@
   font-synthesis: none;
 }
 
+.access-panel {
+  max-width: 48rem;
+  margin-top: 8vh;
+}
+
+.access-panel .intro {
+  margin: 1.25rem 0 2rem;
+}
+
+.account-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.account-actions button {
+  margin-left: 0;
+}
+
+.account-name {
+  color: #cbd5e1;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -95,6 +122,16 @@ button {
   background: #7dd3fc;
   font-weight: 700;
   cursor: pointer;
+}
+
+.primary {
+  display: inline-block;
+  padding: 0.75rem 1.1rem;
+  border-radius: 0.5rem;
+  color: #082f49;
+  background: #7dd3fc;
+  font-weight: 700;
+  text-decoration: none;
 }
 
 button:disabled {

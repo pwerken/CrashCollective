@@ -66,53 +66,6 @@ class AccountsTable extends Table
     }
 
     /**
-     * Find an unlinked account with matching local credentials.
-     *
-     * @param mixed $email Submitted email address.
-     * @param mixed $password Submitted password.
-     * @return \App\Model\Entity\Account|null
-     */
-    public function authenticateLocal(mixed $email, mixed $password): ?Account
-    {
-        if (!is_string($email) || !is_string($password)) {
-            return null;
-        }
-
-        $account = $this->find()
-            ->contain(['FrontierIdentities'])
-            ->where(['Accounts.email' => trim($email)])
-            ->first();
-        if (
-            !$account instanceof Account
-            || $account->frontier_identity !== null
-            || !is_string($account->password_hash)
-            || !password_verify($password, $account->password_hash)
-        ) {
-            return null;
-        }
-
-        return $account;
-    }
-
-    /**
-     * Create an account with local credentials.
-     *
-     * @param string $email Account email.
-     * @param string $password Plaintext password.
-     * @return \App\Model\Entity\Account
-     */
-    public function register(string $email, string $password): Account
-    {
-        $account = $this->newEntity([
-            'email' => trim($email),
-            'password_hash' => password_hash($password, PASSWORD_DEFAULT),
-            'attribution_enabled' => false,
-        ]);
-
-        return $this->saveOrFail($account);
-    }
-
-    /**
      * Find the account that owns a plugin key.
      *
      * @param mixed $accessKey Submitted plugin key.

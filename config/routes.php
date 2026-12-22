@@ -45,17 +45,9 @@ return function (RouteBuilder $routes): void {
                 'controller' => 'Sessions',
                 'action' => 'view',
             ]);
-            $v1->post('/sessions', [
-                'controller' => 'Sessions',
-                'action' => 'create',
-            ]);
             $v1->delete('/session', [
                 'controller' => 'Sessions',
                 'action' => 'delete',
-            ]);
-            $v1->post('/accounts', [
-                'controller' => 'Accounts',
-                'action' => 'create',
             ]);
             $v1->get('/account', [
                 'controller' => 'Accounts',

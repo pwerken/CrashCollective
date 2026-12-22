@@ -7,83 +7,15 @@ use App\Controller\AppController;
 use App\Model\Entity\Account;
 use App\Model\Service\AccountSessionManager;
 use Cake\Http\Response;
-use Cake\ORM\Exception\PersistenceFailedException;
 
 /**
- * Handles registration, account profile, preference, and deletion routes.
+ * Handles account profile and preference routes.
  *
  * The controller owns HTTP translation. Credential and lifecycle rules stay in
  * account model services.
  */
 class AccountsController extends AppController
 {
-    /**
-     * Create a local account.
-     *
-     * @return \Cake\Http\Response
-     */
-    public function create(): Response
-    {
-        $email = $this->request->getData('email');
-        $password = $this->request->getData('password');
-        $errors = [];
-        if (
-            !is_string($email)
-            || trim($email) === ''
-            || !filter_var(
-                trim($email),
-                FILTER_VALIDATE_EMAIL,
-            )
-        ) {
-            $errors[] = [
-                'field' => 'email',
-                'code' => 'invalid',
-                'message' => 'Enter a valid email address.',
-            ];
-        }
-        if (!is_string($password) || strlen($password) < 12) {
-            $errors[] = [
-                'field' => 'password',
-                'code' => 'invalid',
-                'message' => 'The password must contain at least 12 characters.',
-            ];
-        }
-        if ($errors !== []) {
-            return $this->validationProblem($errors);
-        }
-
-        /** @var \App\Model\Table\AccountsTable $accounts */
-        $accounts = $this->fetchTable('Accounts');
-        try {
-            $accounts->register(trim($email), $password);
-        } catch (PersistenceFailedException $exception) {
-            $entity = $exception->getEntity();
-            if (isset($entity->getErrors()['email']['unique_email'])) {
-                return $this->problemResponse(
-                    409,
-                    'https://crashcollective.invalid/problems/account-conflict',
-                    'Account already exists',
-                    'An account already uses this email address.',
-                );
-            }
-
-            return $this->validationProblem([[
-                'field' => 'email',
-                'code' => 'invalid',
-                'message' => 'The account could not be created.',
-            ]]);
-        }
-
-        return $this->response
-            ->withStatus(201)
-            ->withType('application/json')
-            ->withHeader('Location', '/api/v1/session')
-            ->withHeader('Cache-Control', 'no-store')
-            ->withStringBody((string)json_encode([
-                'data' => ['authenticated' => false],
-            ], JSON_THROW_ON_ERROR));
-    }
-
     /**
      * Return the authenticated account.
      *

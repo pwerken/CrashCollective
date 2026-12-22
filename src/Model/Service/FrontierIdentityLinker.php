@@ -105,27 +105,10 @@ final class FrontierIdentityLinker
             throw FrontierIdentityLinkingException::verifiedEmailRequired();
         }
 
-        $account = $accounts->find()
-            ->contain(['FrontierIdentities'])
-            ->where(['Accounts.email' => $email])
-            ->first();
-
-        if ($account instanceof Account) {
-            if ($account->frontier_identity instanceof FrontierIdentity) {
-                throw FrontierIdentityLinkingException::accountAlreadyLinked();
-            }
-
-            $account = $accounts->patchEntity($account, [
-                'email' => null,
-                'password_hash' => null,
-            ]);
-            $accounts->saveOrFail($account);
-        } else {
-            $account = $accounts->newEntity([
-                'attribution_enabled' => false,
-            ]);
-            $accounts->saveOrFail($account);
-        }
+        $account = $accounts->newEntity([
+            'attribution_enabled' => false,
+        ]);
+        $accounts->saveOrFail($account);
 
         $identity = $identities->newEntity(
             [

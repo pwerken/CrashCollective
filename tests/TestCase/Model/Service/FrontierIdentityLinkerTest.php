@@ -49,7 +49,7 @@ class FrontierIdentityLinkerTest extends TestCase
         parent::tearDown();
     }
 
-    public function testLinksExistingAccountAndClearsLocalCredentials(): void
+    public function testDoesNotLinkOrChangeExistingAccountWithSameEmail(): void
     {
         $accounts = $this->getTableLocator()->get('Accounts');
         $existing = $accounts->saveOrFail($accounts->newEntity([
@@ -72,11 +72,9 @@ class FrontierIdentityLinkerTest extends TestCase
                 self::CODE_VERIFIER,
             );
 
-        $this->assertSame($existing->id, $linked->id);
-        $this->assertTrue($linked->attribution_enabled);
-        $this->assertSame('Existing Commander', $linked->commander_display_name);
+        $this->assertNotSame($existing->id, $linked->id);
+        $this->assertFalse($linked->attribution_enabled);
         $this->assertNull($linked->email);
-        $this->assertNull($linked->password_hash);
         $this->assertSame(
             [[
                 'authorization-code',
@@ -91,7 +89,15 @@ class FrontierIdentityLinkerTest extends TestCase
             ->find()
             ->where(['subject' => 'frontier-linker-existing'])
             ->firstOrFail();
-        $this->assertSame($existing->id, $identity->account_id);
+        $this->assertSame($linked->id, $identity->account_id);
+
+        $unchanged = $this->getTableLocator()
+            ->get('Accounts')
+            ->get($existing->id);
+        $this->assertSame('existing-frontier@example.test', $unchanged->email);
+        $this->assertSame('password-hash', $unchanged->password_hash);
+        $this->assertTrue($unchanged->attribution_enabled);
+        $this->assertSame('Existing Commander', $unchanged->commander_display_name);
     }
 
     public function testCreatesAccountWithoutPersistingFrontierEmail(): void
@@ -180,56 +186,6 @@ class FrontierIdentityLinkerTest extends TestCase
                     ->exists(['subject' => 'frontier-linker-unverified']),
             );
         }
-    }
-
-    public function testSignInDoesNotReplaceAnExistingLinkedIdentity(): void
-    {
-        $firstProvider = new SubstituteFrontierIdentityProvider(
-            new FrontierIdentityClaims(
-                'frontier-linker-original',
-                'linked-frontier@example.test',
-            ),
-        );
-        $account = (new FrontierIdentityLinker($firstProvider))
-            ->signIn('original-code', 'original-state', self::CODE_VERIFIER);
-
-        $accounts = $this->getTableLocator()->get('Accounts');
-        $accounts->saveOrFail($accounts->patchEntity($account, [
-            'email' => 'linked-frontier@example.test',
-        ]));
-        $replacementProvider = new SubstituteFrontierIdentityProvider(
-            new FrontierIdentityClaims(
-                'frontier-linker-replacement',
-                'linked-frontier@example.test',
-            ),
-        );
-
-        try {
-            (new FrontierIdentityLinker($replacementProvider))
-                ->signIn(
-                    'replacement-code',
-                    'replacement-state',
-                    self::CODE_VERIFIER,
-                );
-            $this->fail('Expected the existing identity link to be preserved.');
-        } catch (FrontierIdentityLinkingException $exception) {
-            $this->assertSame(
-                'The account is already linked to a different Frontier identity.',
-                $exception->getMessage(),
-            );
-        }
-
-        $identity = $this->getTableLocator()
-            ->get('FrontierIdentities')
-            ->find()
-            ->where(['account_id' => $account->id])
-            ->firstOrFail();
-        $this->assertSame('frontier-linker-original', $identity->subject);
-        $this->assertFalse(
-            $this->getTableLocator()
-                ->get('FrontierIdentities')
-                ->exists(['subject' => 'frontier-linker-replacement']),
-        );
     }
 
     public function testOrmRulesEnforceSubjectAndAccountUniqueness(): void

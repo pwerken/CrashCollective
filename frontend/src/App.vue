@@ -56,7 +56,24 @@ type ProblemResponse = {
   detail: string;
 };
 
+type Account = {
+  id: number;
+  email?: string;
+  commander_display_name: string | null;
+  attribution_enabled: boolean;
+};
+
+type SessionResponse = {
+  data: {
+    authenticated: boolean;
+    account?: Account;
+  };
+};
+
 const pageSize = 25;
+const authenticated = ref<boolean | null>(null);
+const account = ref<Account | null>(null);
+const signingOut = ref(false);
 const systemQuery = ref('');
 const filters = ref({
   commodity: '',
@@ -119,6 +136,10 @@ async function fetchJson<T>(url: string): Promise<T> {
     headers: { Accept: 'application/json' },
   });
   if (!response.ok) {
+    if (response.status === 401) {
+      authenticated.value = false;
+      account.value = null;
+    }
     const problem = (await response.json().catch(() => null)) as ProblemResponse | null;
     throw new Error(
       problem?.detail ?? `The server returned status ${response.status}.`,
@@ -126,6 +147,52 @@ async function fetchJson<T>(url: string): Promise<T> {
   }
 
   return await response.json() as T;
+}
+
+function csrfToken(): string | undefined {
+  return document
+    .querySelector<HTMLMetaElement>('meta[name="csrf-token"]')
+    ?.content;
+}
+
+async function loadSession(): Promise<void> {
+  try {
+    const session = await fetchJson<SessionResponse>('/api/v1/session');
+    authenticated.value = session.data.authenticated;
+    account.value = session.data.account ?? null;
+  } catch (cause) {
+    authenticated.value = false;
+    account.value = null;
+    reportError(cause);
+  }
+}
+
+async function signOut(): Promise<void> {
+  signingOut.value = true;
+  error.value = '';
+  try {
+    const token = csrfToken();
+    const response = await fetch('/api/v1/session', {
+      method: 'DELETE',
+      headers: token === undefined ? undefined : {
+        'X-CSRF-Token': token,
+      },
+    });
+    if (!response.ok) {
+      const problem = (await response.json().catch(() => null)) as ProblemResponse | null;
+      throw new Error(
+        problem?.detail ?? `The server returned status ${response.status}.`,
+      );
+    }
+
+    authenticated.value = false;
+    account.value = null;
+    closeHierarchy();
+  } catch (cause) {
+    reportError(cause);
+  } finally {
+    signingOut.value = false;
+  }
 }
 
 function reportError(cause: unknown): void {
@@ -498,6 +565,9 @@ async function removeBookmark(bookmark: Bookmark): Promise<void> {
 }
 
 function scheduleRefresh(): void {
+  if (authenticated.value !== true) {
+    return;
+  }
   clearTimeout(refreshTimer);
   refreshTimer = setTimeout(() => {
     closeHierarchy();
@@ -525,8 +595,13 @@ function rigAvailable(rigs: number): boolean {
   return facets.value.rigs.some(value => value >= rigs);
 }
 
-onMounted(() => {
-  void Promise.all([loadSystemPage(), loadFacets()]);
+onMounted(async () => {
+  await loadSession();
+  if (authenticated.value === true) {
+    await Promise.all([loadSystemPage(), loadFacets()]);
+  } else {
+    loadingSystems.value = false;
+  }
 });
 watch([systemQuery, filters], scheduleRefresh, { deep: true });
 onUnmounted(() => clearTimeout(refreshTimer));
@@ -534,21 +609,50 @@ onUnmounted(() => clearTimeout(refreshTimer));
 
 <template>
   <main class="shell">
-    <section class="panel">
+    <section v-if="authenticated === null" class="panel access-panel">
+      <p class="eyebrow">CrashCollective</p>
+      <h1>Checking session...</h1>
+    </section>
+
+    <section v-else-if="authenticated === false" class="panel access-panel">
+      <p class="eyebrow">Elite Dangerous RhinoSpotter bookmark synchronization</p>
+      <h1>CrashCollective</h1>
+      <p class="intro">
+        Sign in with your Frontier account to browse and manage your synchronized
+        bookmarks.
+      </p>
+      <p v-if="error" class="error" role="alert">{{ error }}</p>
+      <a class="primary" href="/auth/frontier">Sign in with Frontier</a>
+    </section>
+
+    <section v-else class="panel">
       <p class="eyebrow">Elite Dangerous RhinoSpotter bookmark synchronization</p>
       <div class="heading-row">
         <div>
           <h1>CrashCollective</h1>
           <p class="intro">Browse synchronized bookmarks by system, body, and location.</p>
         </div>
-        <button
-          type="button"
-          class="secondary"
-          :disabled="loadingSystems"
-          @click="loadSystemPage"
-        >
-          {{ loadingSystems ? 'Loading...' : 'Reload' }}
-        </button>
+        <div class="account-actions">
+          <span v-if="account?.commander_display_name" class="account-name">
+            {{ account.commander_display_name }}
+          </span>
+          <button
+            type="button"
+            class="secondary"
+            :disabled="loadingSystems"
+            @click="loadSystemPage"
+          >
+            {{ loadingSystems ? 'Loading...' : 'Reload' }}
+          </button>
+          <button
+            type="button"
+            class="secondary"
+            :disabled="signingOut"
+            @click="signOut"
+          >
+            {{ signingOut ? 'Signing out...' : 'Sign out' }}
+          </button>
+        </div>
       </div>
 
       <form class="filters" @submit.prevent>

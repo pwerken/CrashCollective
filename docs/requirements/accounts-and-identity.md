@@ -1,19 +1,19 @@
 # 1 Account and identity requirements
 
-## 1.1 Local sign-in and password recovery
+## 1.1 Browser access
 
-- **AP-001** During initial development, the system shall let players who have not linked a Frontier identity sign in with an email address and password.
-- **AP-013** During initial development, the system shall handle password resets for accounts that have not linked a Frontier identity through an administrator. It shall not provide a self-service reset email.
+- **AP-001** The system shall require Frontier sign-in for browser access. It shall not provide email and password sign-in or registration.
+- **AP-013** The system shall handle exceptional account recovery through an administrator. It shall not provide self-service recovery.
 - **AP-024** Before a visitor signs in, the system shall not provide application data to that visitor.
 
 ## 1.2 Frontier sign-in and identity linking
 
 - **AP-002** After the project obtains a Frontier Developments application key, the system shall let players sign in with a Frontier identity. Each Frontier identity shall represent one commander and shall have an optional one-to-one link to an account.
 - **AP-003** On a player's first sign-in with Frontier, the system shall require a verified Frontier email address before it links or creates an account.
-- **AP-004** On a player's first sign-in with Frontier and a verified email address, if an account has that email address, the system shall link the Frontier identity to that account and preserve the account's non-authentication data.
-- **AP-005** On a player's first sign-in with Frontier and a verified email address, if no account has that email address, the system shall create an account for the Frontier identity.
-- **AP-006** After linking or creating an account, the system shall not retain the verified Frontier email address. When it links an existing account, the system shall delete that account's stored email address.
-- **AP-007** When the system links an existing account to a Frontier identity, it shall delete that account's stored password credential.
+- **AP-004** On a player's first sign-in with Frontier and a verified email address, the system shall create a new account for the Frontier identity. It shall not use the email address to find or merge an existing account.
+- **AP-005** A different Frontier identity shall result in a separate account, even if it returns the same verified email address.
+- **AP-006** After creating an account, the system shall not retain the verified Frontier email address.
+- **AP-007** The system shall not provide email or password credential authentication for a Frontier account.
 - **AP-008** The system shall let players sign in to a Frontier-linked account only through Frontier.
 - **AP-009** If Frontier does not provide a verified email address, the system shall not automatically link or create an account.
 - **AP-010** After the first sign-in with Frontier, the system shall recognize future sign-ins as belonging to the account linked to that Frontier identity.

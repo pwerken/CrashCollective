@@ -9,7 +9,7 @@ use App\Model\Service\AccountSessionManager;
 use Cake\Http\Response;
 
 /**
- * Handles browser session creation, inspection, and deletion routes.
+ * Handles browser session inspection and deletion routes.
  *
  * The controller translates HTTP requests. Authentication state belongs to
  * the session model service and CakePHP session middleware.
@@ -33,42 +33,6 @@ class SessionsController extends AppController
                     'authenticated' => true,
                     'account' => $this->accountData($account),
                 ],
-        ]);
-    }
-
-    /**
-     * Sign in with local account credentials.
-     *
-     * @return \Cake\Http\Response
-     */
-    public function create(): Response
-    {
-        $email = $this->request->getData('email');
-        $password = $this->request->getData('password');
-        if (
-            !is_string($email)
-            || !is_string($password)
-            || trim($email) === ''
-            || $password === ''
-        ) {
-            return $this->credentialProblem();
-        }
-
-        /** @var \App\Model\Table\AccountsTable $accounts */
-        $accounts = $this->fetchTable('Accounts');
-        $account = $accounts->authenticateLocal($email, $password);
-        if ($account === null) {
-            return $this->credentialProblem();
-        }
-
-        (new AccountSessionManager($this->request->getSession()))
-            ->signIn($account);
-
-        return $this->jsonResponse(200, [
-            'data' => [
-                'authenticated' => true,
-                'account' => $this->accountData($account),
-            ],
         ]);
     }
 
@@ -102,20 +66,5 @@ class SessionsController extends AppController
         }
 
         return $data;
-    }
-
-    /**
-     * Return the standard invalid credential response.
-     *
-     * @return \Cake\Http\Response
-     */
-    private function credentialProblem(): Response
-    {
-        return $this->problemResponse(
-            401,
-            'https://crashcollective.invalid/problems/invalid-credentials',
-            'Invalid credentials',
-            'The email address or password is invalid.',
-        );
     }
 }
