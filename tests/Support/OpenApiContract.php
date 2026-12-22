@@ -268,6 +268,12 @@ final class OpenApiContract
         }
 
         if (is_array($value) && array_is_list($value)) {
+            if (isset($schema['minItems']) && count($value) < $schema['minItems']) {
+                $errors[] = "{$location} has too few items";
+            }
+            if (isset($schema['maxItems']) && count($value) > $schema['maxItems']) {
+                $errors[] = "{$location} has too many items";
+            }
             if (isset($schema['items']) && is_array($schema['items'])) {
                 foreach ($value as $index => $item) {
                     $errors = array_merge(

@@ -78,11 +78,22 @@ type PluginAccessKeyResponse = {
   data: PluginAccessKey;
 };
 
+type Overview = {
+  bookmark_count: number;
+  system_count: number;
+  body_count: number;
+  latest_received_at: string | null;
+  plugin_key_active: boolean;
+  recent_bookmarks: Bookmark[];
+};
+
 const pageSize = 25;
 const authenticated = ref<boolean | null>(null);
 const account = ref<Account | null>(null);
 const signingOut = ref(false);
-const activeView = ref<'bookmarks' | 'settings'>('bookmarks');
+const activeView = ref<'overview' | 'search' | 'settings'>('overview');
+const overview = ref<Overview | null>(null);
+const loadingOverview = ref(false);
 const savingPreferences = ref(false);
 const loadingPluginKey = ref(false);
 const changingPluginKey = ref(false);
@@ -194,7 +205,7 @@ async function loadSession(): Promise<void> {
   } catch (cause) {
     authenticated.value = false;
     account.value = null;
-    activeView.value = 'bookmarks';
+    activeView.value = 'overview';
     resetSettings(null);
     reportError(cause);
   }
@@ -219,7 +230,7 @@ async function signOut(): Promise<void> {
 
     authenticated.value = false;
     account.value = null;
-    activeView.value = 'bookmarks';
+    activeView.value = 'overview';
     resetSettings(null);
     closeHierarchy();
   } catch (cause) {
@@ -261,11 +272,37 @@ async function openSettings(): Promise<void> {
   await loadPluginAccessKey();
 }
 
-function closeSettings(): void {
-  activeView.value = 'bookmarks';
+async function openOverview(): Promise<void> {
+  activeView.value = 'overview';
   pluginKey.value = null;
   showPluginKey.value = false;
   error.value = '';
+  await loadOverview();
+}
+
+async function openSearch(): Promise<void> {
+  activeView.value = 'search';
+  pluginKey.value = null;
+  showPluginKey.value = false;
+  error.value = '';
+  closeHierarchy();
+  await Promise.all([loadSystemPage(), loadFacets()]);
+}
+
+async function closeSettings(): Promise<void> {
+  await openOverview();
+}
+
+async function loadOverview(): Promise<void> {
+  loadingOverview.value = true;
+  error.value = '';
+  try {
+    overview.value = (await fetchJson<{ data: Overview }>('/api/v1/overview')).data;
+  } catch (cause) {
+    reportError(cause);
+  } finally {
+    loadingOverview.value = false;
+  }
 }
 
 async function savePreferences(): Promise<void> {
@@ -777,7 +814,7 @@ function rigAvailable(rigs: number): boolean {
 onMounted(async () => {
   await loadSession();
   if (authenticated.value === true) {
-    await Promise.all([loadSystemPage(), loadFacets()]);
+    await loadOverview();
   } else {
     loadingSystems.value = false;
   }
@@ -809,7 +846,15 @@ onUnmounted(() => clearTimeout(refreshTimer));
       <div class="heading-row">
         <div>
           <h1>CrashCollective</h1>
-          <p class="intro">Browse synchronized bookmarks by system, body, and location.</p>
+          <p class="intro">
+            {{
+              activeView === 'search'
+                ? 'Browse synchronized bookmarks by system, body, and location.'
+                : activeView === 'settings'
+                  ? 'Manage account preferences and RhinoSpotter access.'
+                  : 'Your RhinoSpotter synchronization at a glance.'
+            }}
+          </p>
         </div>
         <div class="account-actions">
           <span v-if="account?.commander_display_name" class="account-name">
@@ -818,11 +863,29 @@ onUnmounted(() => clearTimeout(refreshTimer));
           <button
             type="button"
             class="secondary"
+            :class="{ active: activeView === 'overview' }"
+            @click="openOverview"
+          >
+            Overview
+          </button>
+          <button
+            type="button"
+            class="secondary"
+            :class="{ active: activeView === 'search' }"
+            @click="openSearch"
+          >
+            Search bookmarks
+          </button>
+          <button
+            type="button"
+            class="secondary"
+            :class="{ active: activeView === 'settings' }"
             @click="openSettings"
           >
             Account settings
           </button>
           <button
+            v-if="activeView === 'search'"
             type="button"
             class="secondary"
             :disabled="loadingSystems"
@@ -850,7 +913,7 @@ onUnmounted(() => clearTimeout(refreshTimer));
             <h2>Preferences</h2>
           </div>
           <button type="button" class="secondary" @click="closeSettings">
-            Back to bookmarks
+            Back to overview
           </button>
         </div>
 
@@ -940,6 +1003,107 @@ onUnmounted(() => clearTimeout(refreshTimer));
             </div>
           </template>
         </section>
+      </div>
+
+      <div v-else-if="activeView === 'overview'" class="overview">
+        <p v-if="loadingOverview" class="muted">Loading overview...</p>
+        <template v-else-if="overview">
+          <section class="overview-hero">
+            <div>
+              <p class="section-kicker">Synchronization</p>
+              <h2>
+                {{
+                  overview.latest_received_at
+                    ? 'Your bookmarks are synchronized'
+                    : 'Start synchronizing bookmarks'
+                }}
+              </h2>
+              <p v-if="overview.latest_received_at" class="overview-copy">
+                Latest bookmark received {{ formatDate(overview.latest_received_at) }}.
+              </p>
+              <p v-else class="overview-copy">
+                Configure RhinoSpotter with your plugin access key, then upload
+                your first bookmark.
+              </p>
+            </div>
+            <button type="button" @click="openSearch">
+              Search bookmarks
+            </button>
+          </section>
+
+          <div class="summary-grid">
+            <article class="summary-card">
+              <span>Bookmarks</span>
+              <strong>{{ overview.bookmark_count }}</strong>
+            </article>
+            <article class="summary-card">
+              <span>Systems</span>
+              <strong>{{ overview.system_count }}</strong>
+            </article>
+            <article class="summary-card">
+              <span>Bodies</span>
+              <strong>{{ overview.body_count }}</strong>
+            </article>
+            <article class="summary-card">
+              <span>RhinoSpotter key</span>
+              <strong class="summary-status">
+                {{ overview.plugin_key_active ? 'Active' : 'Not set' }}
+              </strong>
+            </article>
+          </div>
+
+          <section v-if="!overview.plugin_key_active" class="attention-card">
+            <div>
+              <p class="section-kicker">Action needed</p>
+              <h2>Connect RhinoSpotter</h2>
+              <p>Generate a plugin access key in account settings.</p>
+            </div>
+            <button type="button" @click="openSettings">Open account settings</button>
+          </section>
+
+          <section class="recent-section" aria-labelledby="recent-heading">
+            <div class="results-heading">
+              <div>
+                <p class="section-kicker">Activity</p>
+                <h2 id="recent-heading">Recent bookmarks</h2>
+              </div>
+              <button type="button" class="secondary" @click="openSearch">
+                View all
+              </button>
+            </div>
+            <p v-if="overview.recent_bookmarks.length === 0" class="muted">
+              No bookmarks have been synchronized yet.
+            </p>
+            <div v-else class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>System</th>
+                    <th>Body</th>
+                    <th>Location</th>
+                    <th>Material</th>
+                    <th>Received</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="bookmark in overview.recent_bookmarks" :key="bookmark.id">
+                    <td>{{ bookmark.system_name }}</td>
+                    <td>{{ bookmark.body_name }}</td>
+                    <td>
+                      {{
+                        bookmark.location_key === 0
+                          ? 'Unassigned'
+                          : `Location ${bookmark.location_key}`
+                      }}
+                    </td>
+                    <td>{{ bookmark.material || 'Unknown' }}</td>
+                    <td>{{ formatDate(bookmark.received_at) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </template>
       </div>
 
       <template v-else>

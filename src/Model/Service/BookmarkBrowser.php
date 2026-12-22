@@ -22,6 +22,66 @@ use LogicException;
 final class BookmarkBrowser
 {
     /**
+     * Build the authenticated account overview.
+     *
+     * @param \App\Model\Entity\Account $account Authorized account.
+     * @return array{
+     *     bookmark_count: int,
+     *     system_count: int,
+     *     body_count: int,
+     *     latest_received_at: string|null,
+     *     plugin_key_active: bool,
+     *     recent_bookmarks: list<array<string, bool|float|int|string|null>>
+     * }
+     */
+    public function overview(Account $account): array
+    {
+        /** @var \App\Model\Table\DepositsTable $deposits */
+        $deposits = TableRegistry::getTableLocator()->get('Deposits');
+        $accountId = (int)$account->id;
+        $bookmarkCount = $deposits
+            ->find('browser', account_id: $accountId)
+            ->count();
+        $systems = $deposits
+            ->find('browser', account_id: $accountId)
+            ->select(['Bodies.system_address', 'Bodies.system'])
+            ->groupBy(['Bodies.system_address', 'Bodies.system'])
+            ->disableHydration()
+            ->all()
+            ->count();
+        $bodies = $deposits
+            ->find('browser', account_id: $accountId)
+            ->select(['Deposits.body_record_id'])
+            ->groupBy(['Deposits.body_record_id'])
+            ->disableHydration()
+            ->all()
+            ->count();
+        $recent = $deposits
+            ->find('browser', account_id: $accountId)
+            ->contain(['Bodies'])
+            ->orderBy([
+                'Deposits.received_at' => 'DESC',
+                'Deposits.id' => 'DESC',
+            ])
+            ->limit(5)
+            ->all()
+            ->toList();
+        $recentBookmarks = array_values(array_map(
+            $this->bookmarkData(...),
+            $recent,
+        ));
+
+        return [
+            'bookmark_count' => $bookmarkCount,
+            'system_count' => $systems,
+            'body_count' => $bodies,
+            'latest_received_at' => $recentBookmarks[0]['received_at'] ?? null,
+            'plugin_key_active' => $account->plugin_key_digest !== null,
+            'recent_bookmarks' => $recentBookmarks,
+        ];
+    }
+
+    /**
      * Read one account-scoped page of bookmarks.
      *
      * @param \App\Model\Entity\Account $account Authorized account.

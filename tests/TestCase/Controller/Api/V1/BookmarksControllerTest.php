@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Controller\Api\V1;
 
+use App\Model\Service\PluginKeyManager;
 use App\Test\Support\OpenApiContract;
 use Cake\Datasource\ConnectionManager;
 use Cake\TestSuite\IntegrationTestTrait;
@@ -104,6 +105,37 @@ class BookmarksControllerTest extends TestCase
             self::OTHER_ACCOUNT_SUBJECT,
         ]]);
         parent::tearDown();
+    }
+
+    public function testOverviewReturnsAccountSummaryAndRecentBookmarks(): void
+    {
+        $this->get('/api/v1/overview');
+
+        $this->assertResponseOk();
+        $this->assertHeader('Cache-Control', 'no-store');
+        $this->assertContractResponse('/overview', 'get', 200);
+        $body = $this->responseBody()['data'];
+        $this->assertSame(28, $body['bookmark_count']);
+        $this->assertSame(1, $body['system_count']);
+        $this->assertSame(1, $body['body_count']);
+        $this->assertFalse($body['plugin_key_active']);
+        $this->assertSame(
+            $body['recent_bookmarks'][0]['received_at'],
+            $body['latest_received_at'],
+        );
+        $this->assertCount(5, $body['recent_bookmarks']);
+        $this->assertGreaterThan(
+            $body['recent_bookmarks'][1]['id'],
+            $body['recent_bookmarks'][0]['id'],
+        );
+
+        $account = $this->getTableLocator()
+            ->get('Accounts')
+            ->get($this->accountId(self::ACCOUNT_SUBJECT));
+        (new PluginKeyManager())->issue($account);
+        $this->get('/api/v1/overview');
+
+        $this->assertTrue($this->responseBody()['data']['plugin_key_active']);
     }
 
     public function testCollectionUsesContractEnvelopeAndCursorPagination(): void
@@ -540,6 +572,11 @@ class BookmarksControllerTest extends TestCase
         $this->assertContractResponse('/bookmarks', 'get', 401);
         $this->assertSame(401, $body['status']);
         $this->assertSame('Authentication required', $body['title']);
+
+        $this->get('/api/v1/overview');
+
+        $this->assertResponseCode(401);
+        $this->assertContractResponse('/overview', 'get', 401);
     }
 
     public function testAuthenticatedSessionUsesItsAccount(): void

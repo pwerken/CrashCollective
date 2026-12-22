@@ -49,6 +49,7 @@ The main representations are:
 |---|---|
 | `GET /api/v1/session` | Return the current authenticated account and session state. |
 | `DELETE /api/v1/session` | Sign out and invalidate the current session. |
+| `GET /api/v1/overview` | Return account bookmark counts, synchronization status, plugin-key status, and recent bookmarks. |
 | `GET /api/v1/account` | Return the current player's account profile and preferences. |
 | `PATCH /api/v1/account` | Update allowed profile fields, including the account-wide attribution preference. |
 | `DELETE /api/v1/account` | Delete the authenticated account and its data when the player owns no crashes. |

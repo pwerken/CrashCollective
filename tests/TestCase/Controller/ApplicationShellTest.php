@@ -118,6 +118,7 @@ class ApplicationShellTest extends TestCase
             'GET /account/plugin-access-key',
             'POST /account/plugin-access-key',
             'DELETE /account/plugin-access-key',
+            'GET /overview',
             'GET /bookmarks',
             'GET /bookmark-facets',
             'GET /systems',

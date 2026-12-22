@@ -228,6 +228,93 @@ button:disabled {
   border-top: 1px solid rgb(148 163 184 / 20%);
 }
 
+.account-actions button.active {
+  color: #082f49;
+  background: #7dd3fc;
+}
+
+.overview {
+  display: grid;
+  gap: 1.25rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid rgb(148 163 184 / 20%);
+}
+
+.overview-hero,
+.attention-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: 1.5rem;
+  border: 1px solid rgb(125 211 252 / 28%);
+  border-radius: 0.75rem;
+  background: linear-gradient(
+    135deg,
+    rgb(14 165 233 / 14%),
+    rgb(251 146 60 / 8%)
+  );
+}
+
+.overview-hero h2,
+.attention-card h2 {
+  margin: 0;
+}
+
+.overview-copy {
+  margin: 0.75rem 0 0;
+}
+
+.overview-hero button,
+.attention-card button {
+  flex: 0 0 auto;
+  margin-left: 0;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.summary-card {
+  display: grid;
+  gap: 0.45rem;
+  padding: 1.25rem;
+  border: 1px solid rgb(148 163 184 / 20%);
+  border-radius: 0.75rem;
+  background: rgb(8 15 29 / 58%);
+}
+
+.summary-card span {
+  color: #94a3b8;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.summary-card strong {
+  font-size: 2rem;
+}
+
+.summary-card .summary-status {
+  color: #7dd3fc;
+  font-size: 1.25rem;
+}
+
+.attention-card {
+  border-color: rgb(251 146 60 / 34%);
+  background: rgb(154 52 18 / 12%);
+}
+
+.attention-card p {
+  margin: 0.5rem 0 0;
+}
+
+.recent-section {
+  padding-top: 0.5rem;
+}
+
 .settings-card {
   display: grid;
   gap: 1rem;
@@ -455,6 +542,16 @@ th {
   .results-heading {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .overview-hero,
+  .attention-card {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .filters {

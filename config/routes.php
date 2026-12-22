@@ -13,6 +13,10 @@ return function (RouteBuilder $routes): void {
 
     $routes->prefix('Api', function (RouteBuilder $api): void {
         $api->prefix('V1', function (RouteBuilder $v1): void {
+            $v1->get('/overview', [
+                'controller' => 'Overview',
+                'action' => 'view',
+            ]);
             $v1->get('/bookmarks', [
                 'controller' => 'Bookmarks',
                 'action' => 'index',
