@@ -76,9 +76,18 @@ return [
         'developmentPluginKey' => env('DEVELOPMENT_PLUGIN_KEY'),
         'frontier' => [
             'clientId' => env('FRONTIER_CLIENT_ID'),
-            'authorizationEndpoint' => env('FRONTIER_AUTHORIZATION_ENDPOINT'),
-            'tokenEndpoint' => env('FRONTIER_TOKEN_ENDPOINT'),
-            'identityEndpoint' => env('FRONTIER_IDENTITY_ENDPOINT'),
+            'authorizationEndpoint' => env(
+                'FRONTIER_AUTHORIZATION_ENDPOINT',
+                'https://auth.frontierstore.net/auth',
+            ),
+            'tokenEndpoint' => env(
+                'FRONTIER_TOKEN_ENDPOINT',
+                'https://auth.frontierstore.net/token',
+            ),
+            'identityEndpoint' => env(
+                'FRONTIER_IDENTITY_ENDPOINT',
+                'https://auth.frontierstore.net/decode',
+            ),
             'redirectUri' => env('FRONTIER_REDIRECT_URI'),
         ],
     ],
