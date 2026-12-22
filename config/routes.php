@@ -41,6 +41,30 @@ return function (RouteBuilder $routes): void {
                 'controller' => 'Bookmarks',
                 'action' => 'delete',
             ])->setPass(['id']);
+            $v1->get('/session', [
+                'controller' => 'Sessions',
+                'action' => 'view',
+            ]);
+            $v1->post('/sessions', [
+                'controller' => 'Sessions',
+                'action' => 'create',
+            ]);
+            $v1->delete('/session', [
+                'controller' => 'Sessions',
+                'action' => 'delete',
+            ]);
+            $v1->post('/accounts', [
+                'controller' => 'Accounts',
+                'action' => 'create',
+            ]);
+            $v1->get('/account', [
+                'controller' => 'Accounts',
+                'action' => 'view',
+            ]);
+            $v1->patch('/account', [
+                'controller' => 'Accounts',
+                'action' => 'update',
+            ]);
         });
     });
 
@@ -53,5 +77,13 @@ return function (RouteBuilder $routes): void {
         'action' => 'index',
     ]);
     $routes->post('/submit', ['controller' => 'Submit', 'action' => 'submit']);
+    $routes->get('/auth/frontier', [
+        'controller' => 'Frontier',
+        'action' => 'start',
+    ]);
+    $routes->get('/auth/frontier/callback', [
+        'controller' => 'Frontier',
+        'action' => 'callback',
+    ]);
     $routes->get('/', ['controller' => 'Spa', 'action' => 'index']);
 };

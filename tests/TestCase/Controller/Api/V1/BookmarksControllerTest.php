@@ -40,6 +40,7 @@ class BookmarksControllerTest extends TestCase
         $connection->insert('accounts', $this->account(self::OTHER_ACCOUNT_EMAIL));
 
         $accountId = $this->accountId(self::ACCOUNT_EMAIL);
+        $this->session(['CrashCollective.account_id' => $accountId]);
         $otherAccountId = $this->accountId(self::OTHER_ACCOUNT_EMAIL);
         $bodyId = $this->createBody();
         for ($index = 1; $index <= 28; $index++) {
@@ -525,9 +526,9 @@ class BookmarksControllerTest extends TestCase
         $this->assertValidationProblem('deposit_id');
     }
 
-    public function testMissingDevelopmentAccountReturnsProblemResponse(): void
+    public function testMissingSessionAccountReturnsProblemResponse(): void
     {
-        Configure::write('CrashCollective.developmentAccountEmail', 'missing@example.test');
+        $this->session(['CrashCollective.account_id' => 999999]);
 
         $this->get('/api/v1/bookmarks');
 
@@ -538,7 +539,7 @@ class BookmarksControllerTest extends TestCase
         $this->assertSame('Authentication required', $body['title']);
     }
 
-    public function testOnlyDevelopmentSeedIsUsedInDebugMode(): void
+    public function testAuthenticatedSessionUsesItsAccountInDebugMode(): void
     {
         $accounts = $this->getTableLocator()->get('Accounts');
         $accounts->updateAll(
@@ -549,15 +550,13 @@ class BookmarksControllerTest extends TestCase
             ['plugin_key_digest' => 'development-digest'],
             ['email' => self::ACCOUNT_EMAIL],
         );
-        Configure::write('CrashCollective.developmentAccountEmail', '');
-
         $this->get('/api/v1/bookmarks');
 
         $this->assertResponseOk();
         $this->assertCount(25, $this->responseBody()['data']);
     }
 
-    public function testAmbiguousDevelopmentSeedsRequireConfiguration(): void
+    public function testInvalidSessionDoesNotUseDevelopmentSeed(): void
     {
         $accounts = $this->getTableLocator()->get('Accounts');
         $accounts->updateAll(
@@ -568,7 +567,7 @@ class BookmarksControllerTest extends TestCase
             ['plugin_key_digest' => 'development-digest-b'],
             ['email' => self::OTHER_ACCOUNT_EMAIL],
         );
-        Configure::write('CrashCollective.developmentAccountEmail', '');
+        $this->session(['CrashCollective.account_id' => 999999]);
 
         $this->get('/api/v1/bookmarks');
 

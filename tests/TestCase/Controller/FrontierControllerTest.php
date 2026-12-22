@@ -1,0 +1,144 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Test\TestCase\Controller;
+
+use Cake\Core\Configure;
+use Cake\Datasource\ConnectionManager;
+use Cake\Http\Client;
+use Cake\Http\Client\Response;
+use Cake\TestSuite\IntegrationTestTrait;
+use Cake\TestSuite\TestCase;
+
+class FrontierControllerTest extends TestCase
+{
+    use IntegrationTestTrait;
+
+    private mixed $frontierConfig;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->frontierConfig = Configure::read('CrashCollective.frontier');
+        $this->removeCallbackData();
+    }
+
+    protected function tearDown(): void
+    {
+        Configure::write('CrashCollective.frontier', $this->frontierConfig);
+        Client::clearMockResponses();
+        $this->removeCallbackData();
+
+        parent::tearDown();
+    }
+
+    public function testUnconfiguredProviderReturnsUnavailable(): void
+    {
+        Configure::write('CrashCollective.frontier', []);
+
+        $this->get('/auth/frontier');
+
+        $this->assertResponseCode(503);
+        $this->assertContentType('application/problem+json');
+    }
+
+    public function testCallbackRejectsMissingOrInvalidState(): void
+    {
+        $this->get('/auth/frontier/callback?code=code&state=wrong');
+
+        $this->assertResponseCode(400);
+        $this->assertContentType('application/problem+json');
+    }
+
+    public function testCallbackReportsProviderFailure(): void
+    {
+        $this->configureProvider();
+        $this->session(['CrashCollective.frontier_state' => 'expected-state']);
+        Client::addMockResponse(
+            'POST',
+            'https://frontier.example.test/token',
+            new Response(['HTTP/1.1 502 Bad Gateway'], 'Provider failure'),
+        );
+
+        $this->get(
+            '/auth/frontier/callback?code=code&state=expected-state',
+        );
+
+        $this->assertResponseCode(502);
+        $this->assertContentType('application/problem+json');
+    }
+
+    public function testCallbackLinksIdentityAndStartsSession(): void
+    {
+        $this->configureProvider();
+        $this->session(['CrashCollective.frontier_state' => 'expected-state']);
+        Client::addMockResponse(
+            'POST',
+            'https://frontier.example.test/token',
+            new Response(
+                ['HTTP/1.1 200 OK', 'Content-Type: application/json'],
+                (string)json_encode(['access_token' => 'access-token']),
+            ),
+        );
+        Client::addMockResponse(
+            'GET',
+            'https://frontier.example.test/identity',
+            new Response(
+                ['HTTP/1.1 200 OK', 'Content-Type: application/json'],
+                (string)json_encode([
+                    'sub' => 'controller-frontier-subject',
+                    'email' => 'controller-frontier@example.test',
+                    'email_verified' => true,
+                ]),
+            ),
+        );
+
+        $this->get(
+            '/auth/frontier/callback?code=code&state=expected-state',
+        );
+
+        $this->assertRedirect('/');
+        $accountId = $this->getSession()->read('CrashCollective.account_id');
+        $this->assertIsInt($accountId);
+        $this->assertTrue(
+            $this->getTableLocator()
+                ->get('FrontierIdentities')
+                ->exists([
+                    'account_id' => $accountId,
+                    'subject' => 'controller-frontier-subject',
+                ]),
+        );
+    }
+
+    private function configureProvider(): void
+    {
+        Configure::write('CrashCollective.frontier', [
+            'clientId' => 'client-id',
+            'clientSecret' => 'client-secret',
+            'authorizationEndpoint' => 'https://frontier.example.test/authorize',
+            'tokenEndpoint' => 'https://frontier.example.test/token',
+            'identityEndpoint' => 'https://frontier.example.test/identity',
+            'redirectUri' => 'http://localhost/auth/frontier/callback',
+        ]);
+    }
+
+    private function removeCallbackData(): void
+    {
+        $connection = ConnectionManager::get('test');
+        $rows = $connection
+            ->selectQuery()
+            ->select(['account_id'])
+            ->from('frontier_identities')
+            ->where(['subject' => 'controller-frontier-subject'])
+            ->execute()
+            ->fetchAll('assoc');
+        $accountIds = array_column($rows, 'account_id');
+        $connection->delete('frontier_identities', [
+            'subject' => 'controller-frontier-subject',
+        ]);
+        if ($accountIds !== []) {
+            $connection->delete('accounts', ['id IN' => $accountIds]);
+        }
+    }
+}

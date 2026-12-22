@@ -17,6 +17,8 @@ declare(strict_types=1);
 namespace App;
 
 use App\Middleware\HostHeaderMiddleware;
+use App\Model\Integration\FrontierIdentityProvider;
+use App\Model\Integration\FrontierOAuthProvider;
 use Cake\Core\Configure;
 use Cake\Core\ContainerInterface;
 use Cake\Datasource\FactoryLocator;
@@ -115,8 +117,10 @@ class Application extends BaseApplication
      */
     public function services(ContainerInterface $container): void
     {
-        // Allow your Tables to be dependency injected
-        //$container->delegate(new \Cake\ORM\Locator\TableContainer());
+        $container->add(
+            FrontierIdentityProvider::class,
+            static fn(): FrontierIdentityProvider => FrontierOAuthProvider::fromConfig(),
+        );
     }
 
     /**

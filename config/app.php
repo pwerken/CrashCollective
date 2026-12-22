@@ -74,6 +74,14 @@ return [
         'developmentAccountEmail' => env('DEVELOPMENT_ACCOUNT_EMAIL'),
         'developmentCommanderDisplayName' => env('DEVELOPMENT_COMMANDER_DISPLAY_NAME'),
         'developmentPluginKey' => env('DEVELOPMENT_PLUGIN_KEY'),
+        'frontier' => [
+            'clientId' => env('FRONTIER_CLIENT_ID'),
+            'clientSecret' => env('FRONTIER_CLIENT_SECRET'),
+            'authorizationEndpoint' => env('FRONTIER_AUTHORIZATION_ENDPOINT'),
+            'tokenEndpoint' => env('FRONTIER_TOKEN_ENDPOINT'),
+            'identityEndpoint' => env('FRONTIER_IDENTITY_ENDPOINT'),
+            'redirectUri' => env('FRONTIER_REDIRECT_URI'),
+        ],
     ],
 
     'Migrations' => [
@@ -431,6 +439,17 @@ return [
      */
     'Session' => [
         'defaults' => 'php',
+        'ini' => [
+            'session.cookie_httponly' => '1',
+            'session.cookie_secure' => filter_var(
+                env('SESSION_COOKIE_SECURE', !filter_var(
+                    env('DEBUG', false),
+                    FILTER_VALIDATE_BOOLEAN,
+                )),
+                FILTER_VALIDATE_BOOLEAN,
+            ) ? '1' : '0',
+            'session.cookie_samesite' => 'Lax',
+        ],
     ],
 
     /**

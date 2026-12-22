@@ -1113,6 +1113,9 @@ class SubmitControllerTest extends TestCase
         $this->upload([$deposit]);
         $this->assertResponseOk();
 
+        $this->session([
+            'CrashCollective.account_id' => $this->developmentAccountId(),
+        ]);
         $this->get('/api/v1/bookmarks');
 
         $this->assertResponseOk();

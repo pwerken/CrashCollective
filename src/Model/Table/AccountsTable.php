@@ -5,7 +5,9 @@ namespace App\Model\Table;
 
 use App\Model\Entity\Account;
 use App\Security\PluginKeyDigest;
+use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
+use Cake\Validation\Validator;
 
 class AccountsTable extends Table
 {
@@ -31,6 +33,83 @@ class AccountsTable extends Table
                 ],
             ],
         ]);
+    }
+
+    /**
+     * @param \Cake\Validation\Validator $validator Validator.
+     * @return \Cake\Validation\Validator
+     */
+    public function validationDefault(Validator $validator): Validator
+    {
+        return $validator
+            ->allowEmptyString('email')
+            ->email('email')
+            ->maxLength('email', 320)
+            ->allowEmptyString('commander_display_name')
+            ->maxLength('commander_display_name', 255)
+            ->boolean('attribution_enabled');
+    }
+
+    /**
+     * @param \Cake\ORM\RulesChecker $rules Rules.
+     * @return \Cake\ORM\RulesChecker
+     */
+    public function buildRules(RulesChecker $rules): RulesChecker
+    {
+        $rules->add(
+            $rules->isUnique(['email'], 'This email address is already in use.'),
+            'unique_email',
+            ['allowNullableNulls' => true],
+        );
+
+        return $rules;
+    }
+
+    /**
+     * Find an unlinked account with matching local credentials.
+     *
+     * @param mixed $email Submitted email address.
+     * @param mixed $password Submitted password.
+     * @return \App\Model\Entity\Account|null
+     */
+    public function authenticateLocal(mixed $email, mixed $password): ?Account
+    {
+        if (!is_string($email) || !is_string($password)) {
+            return null;
+        }
+
+        $account = $this->find()
+            ->contain(['FrontierIdentities'])
+            ->where(['Accounts.email' => trim($email)])
+            ->first();
+        if (
+            !$account instanceof Account
+            || $account->frontier_identity !== null
+            || !is_string($account->password_hash)
+            || !password_verify($password, $account->password_hash)
+        ) {
+            return null;
+        }
+
+        return $account;
+    }
+
+    /**
+     * Create an account with local credentials.
+     *
+     * @param string $email Account email.
+     * @param string $password Plaintext password.
+     * @return \App\Model\Entity\Account
+     */
+    public function register(string $email, string $password): Account
+    {
+        $account = $this->newEntity([
+            'email' => trim($email),
+            'password_hash' => password_hash($password, PASSWORD_DEFAULT),
+            'attribution_enabled' => false,
+        ]);
+
+        return $this->saveOrFail($account);
     }
 
     /**

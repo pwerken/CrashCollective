@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controller\Api\V1;
 
 use App\Controller\AppController;
+use App\Model\Entity\Account;
 use App\Model\Exception\InvalidBookmarkCursorException;
 use App\Model\Service\AccountSessionManager;
 use App\Model\Service\BookmarkBrowser;
@@ -25,7 +26,7 @@ class BookmarksController extends AppController
      */
     public function index(): Response
     {
-        $account = (new AccountSessionManager())->currentAccount();
+        $account = $this->currentAccount();
         if ($account === null) {
             return $this->problemResponse(
                 401,
@@ -70,7 +71,7 @@ class BookmarksController extends AppController
      */
     public function systems(): Response
     {
-        $account = (new AccountSessionManager())->currentAccount();
+        $account = $this->currentAccount();
         if ($account === null) {
             return $this->problemResponse(
                 401,
@@ -122,7 +123,7 @@ class BookmarksController extends AppController
      */
     public function bodies(): Response
     {
-        $account = (new AccountSessionManager())->currentAccount();
+        $account = $this->currentAccount();
         if ($account === null) {
             return $this->problemResponse(
                 401,
@@ -170,7 +171,7 @@ class BookmarksController extends AppController
      */
     public function locations(string $id): Response
     {
-        $account = (new AccountSessionManager())->currentAccount();
+        $account = $this->currentAccount();
         if ($account === null) {
             return $this->problemResponse(
                 401,
@@ -224,7 +225,7 @@ class BookmarksController extends AppController
      */
     public function facets(): Response
     {
-        $account = (new AccountSessionManager())->currentAccount();
+        $account = $this->currentAccount();
         if ($account === null) {
             return $this->problemResponse(
                 401,
@@ -267,7 +268,7 @@ class BookmarksController extends AppController
      */
     public function view(string $id): Response
     {
-        $account = (new AccountSessionManager())->currentAccount();
+        $account = $this->currentAccount();
         if ($account === null) {
             return $this->problemResponse(
                 401,
@@ -306,7 +307,7 @@ class BookmarksController extends AppController
      */
     public function delete(string $id): Response
     {
-        $account = (new AccountSessionManager())->currentAccount();
+        $account = $this->currentAccount();
         if ($account === null) {
             return $this->problemResponse(
                 401,
@@ -337,6 +338,17 @@ class BookmarksController extends AppController
         return $this->response
             ->withStatus(204)
             ->withHeader('Cache-Control', 'no-store');
+    }
+
+    /**
+     * Return the account stored in the browser session.
+     *
+     * @return \App\Model\Entity\Account|null
+     */
+    private function currentAccount(): ?Account
+    {
+        return (new AccountSessionManager($this->request->getSession()))
+            ->currentAccount();
     }
 
     /**
