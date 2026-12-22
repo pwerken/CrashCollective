@@ -3,7 +3,9 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Controller\Api\V1;
 
+use App\Test\Support\OpenApiContract;
 use Cake\Datasource\ConnectionManager;
+use Cake\Http\Middleware\CsrfProtectionMiddleware;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
 
@@ -12,11 +14,13 @@ class AccountSessionControllerTest extends TestCase
     use IntegrationTestTrait;
 
     private const EMAIL = 'session-controller@example.test';
+    private OpenApiContract $contract;
 
     protected function setUp(): void
     {
         parent::setUp();
 
+        $this->contract = OpenApiContract::load();
         $this->removeTestAccounts();
         $connection = ConnectionManager::get('test');
         $connection->insert('accounts', [
@@ -44,6 +48,7 @@ class AccountSessionControllerTest extends TestCase
             ['authenticated' => false],
             $this->responseBody()['data'],
         );
+        $this->assertContractResponse('/session', 'get', 200);
 
         $this->get('/api/v1/bookmarks');
 
@@ -76,6 +81,7 @@ class AccountSessionControllerTest extends TestCase
         $this->delete('/api/v1/session');
 
         $this->assertResponseCode(204);
+        $this->assertContractResponse('/session', 'delete', 204);
         $this->assertNull(
             $this->getSession()->read('CrashCollective.account_id'),
         );
@@ -84,29 +90,71 @@ class AccountSessionControllerTest extends TestCase
     public function testAccountPreferencesAreAuthenticatedAndRestricted(): void
     {
         $this->session(['CrashCollective.account_id' => $this->accountId(self::EMAIL)]);
-        $this->enableCsrfToken();
-
-        $this->patch('/api/v1/account', [
-            'commander_display_name' => 'Session Commander',
-            'attribution_enabled' => true,
-        ]);
+        $this->get('/api/v1/account');
 
         $this->assertResponseOk();
+        $this->assertContractResponse('/account', 'get', 200);
+
+        $this->enableCsrfToken();
+        $update = [
+            'commander_display_name' => 'Session Commander',
+            'attribution_enabled' => true,
+        ];
+        $this->contract->assertRequest($this, '/account', 'patch', $update);
+        $this->jsonPatch('/api/v1/account', $update);
+
+        $this->assertResponseOk();
+        $this->assertContractResponse('/account', 'patch', 200);
         $this->assertSame(
             'Session Commander',
             $this->responseBody()['data']['commander_display_name'],
         );
         $this->assertTrue($this->responseBody()['data']['attribution_enabled']);
 
-        $this->patch('/api/v1/account', [
+        $invalidUpdate = [
             'email' => 'replacement@example.test',
-        ]);
+        ];
+        $this->contract->assertInvalidRequest(
+            $this,
+            '/account',
+            'patch',
+            $invalidUpdate,
+        );
+        $this->patch('/api/v1/account', $invalidUpdate);
 
         $this->assertResponseCode(422);
+        $this->assertContractResponse('/account', 'patch', 422);
         $account = $this->getTableLocator()
             ->get('Accounts')
             ->get($this->accountId(self::EMAIL));
         $this->assertSame(self::EMAIL, $account->email);
+    }
+
+    public function testAuthenticatedSessionUsesTheAccountSchema(): void
+    {
+        $this->session(['CrashCollective.account_id' => $this->accountId(self::EMAIL)]);
+
+        $this->get('/api/v1/session');
+
+        $this->assertResponseOk();
+        $body = $this->responseBody();
+        $this->assertTrue($body['data']['authenticated']);
+        $this->assertContractResponse('/session', 'get', 200);
+    }
+
+    public function testAccountRequiresAuthenticationAndRejectsEmptyUpdates(): void
+    {
+        $this->get('/api/v1/account');
+
+        $this->assertResponseCode(401);
+        $this->assertContractResponse('/account', 'get', 401);
+
+        $this->session(['CrashCollective.account_id' => $this->accountId(self::EMAIL)]);
+        $this->contract->assertInvalidRequest($this, '/account', 'patch', []);
+        $this->jsonPatch('/api/v1/account', []);
+
+        $this->assertResponseCode(422);
+        $this->assertContractResponse('/account', 'patch', 422);
     }
 
     /**
@@ -119,6 +167,43 @@ class AccountSessionControllerTest extends TestCase
             true,
             512,
             JSON_THROW_ON_ERROR,
+        );
+    }
+
+    private function assertContractResponse(
+        string $path,
+        string $method,
+        int $status,
+    ): void {
+        $this->contract->assertResponse(
+            $this,
+            $path,
+            $method,
+            $status,
+            $this->_response->getHeaderLine('Content-Type'),
+            (string)$this->_response->getBody(),
+        );
+    }
+
+    /**
+     * @param string $path Request path.
+     * @param array<string, mixed> $body JSON body.
+     * @return void
+     */
+    private function jsonPatch(string $path, array $body): void
+    {
+        $token = (new CsrfProtectionMiddleware())->createToken();
+        $this->cookie('csrfToken', $token);
+        $this->configRequest([
+            'headers' => [
+                'Accept' => 'application/json',
+                'Content-Type' => 'application/json',
+                'X-CSRF-Token' => $token,
+            ],
+        ]);
+        $this->patch(
+            $path,
+            (string)json_encode($body, JSON_THROW_ON_ERROR),
         );
     }
 

@@ -44,6 +44,13 @@ class AccountsController extends AppController
         }
 
         $data = $this->request->getData();
+        if (!is_array($data) || array_is_list($data) || $data === []) {
+            return $this->validationProblem([[
+                'field' => 'account',
+                'code' => 'invalid',
+                'message' => 'The request shall contain an account object with a field to update.',
+            ]]);
+        }
         $allowed = array_intersect_key($data, array_flip([
             'commander_display_name',
             'attribution_enabled',

@@ -17,6 +17,12 @@
     },
     {
       "name": "Bookmarks"
+    },
+    {
+      "name": "Session"
+    },
+    {
+      "name": "Account"
     }
   ],
   "paths": {
@@ -38,6 +44,116 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/session": {
+      "get": {
+        "tags": [
+          "Session"
+        ],
+        "summary": "Read the current browser session state",
+        "operationId": "getSession",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The current browser session state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Session"
+        ],
+        "summary": "Sign out and invalidate the browser session",
+        "operationId": "deleteSession",
+        "security": [
+          {
+            "csrfToken": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The browser session was invalidated."
+          },
+          "403": {
+            "$ref": "#/components/responses/CsrfTokenInvalid"
+          }
+        }
+      }
+    },
+    "/account": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Read the authenticated account",
+        "operationId": "getAccount",
+        "responses": {
+          "200": {
+            "description": "The authenticated account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Update account preferences",
+        "operationId": "updateAccount",
+        "security": [
+          {
+            "browserSession": [],
+            "csrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/CsrfTokenInvalid"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationProblem"
           }
         }
       }
@@ -690,6 +806,112 @@
           }
         }
       },
+      "SessionResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LoggedOutSession"
+              },
+              {
+                "$ref": "#/components/schemas/AuthenticatedSession"
+              }
+            ]
+          }
+        }
+      },
+      "LoggedOutSession": {
+        "type": "object",
+        "required": [
+          "authenticated"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "authenticated": {
+            "type": "boolean",
+            "const": false
+          }
+        }
+      },
+      "AuthenticatedSession": {
+        "type": "object",
+        "required": [
+          "authenticated",
+          "account"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "authenticated": {
+            "type": "boolean",
+            "const": true
+          },
+          "account": {
+            "$ref": "#/components/schemas/Account"
+          }
+        }
+      },
+      "AccountResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Account"
+          }
+        }
+      },
+      "Account": {
+        "type": "object",
+        "required": [
+          "id",
+          "commander_display_name",
+          "attribution_enabled"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 320
+          },
+          "commander_display_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "attribution_enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AccountUpdate": {
+        "type": "object",
+        "minProperties": 1,
+        "additionalProperties": false,
+        "properties": {
+          "commander_display_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "attribution_enabled": {
+            "type": "boolean"
+          }
+        }
+      },
       "BookmarkCollection": {
         "type": "object",
         "required": [
@@ -901,6 +1123,7 @@
       },
       "Bookmark": {
         "type": "object",
+        "additionalProperties": false,
         "required": [
           "id",
           "deposit_type",
@@ -952,6 +1175,10 @@
           },
           "body_name": {
             "type": "string"
+          },
+          "body_record_id": {
+            "type": "integer",
+            "minimum": 1
           },
           "location_key": {
             "type": "integer",

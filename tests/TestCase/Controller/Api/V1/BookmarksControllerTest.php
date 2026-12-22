@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Controller\Api\V1;
 
+use App\Test\Support\OpenApiContract;
 use Cake\Datasource\ConnectionManager;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
@@ -13,11 +14,13 @@ class BookmarksControllerTest extends TestCase
 
     private const ACCOUNT_EMAIL = 'browser-account@example.test';
     private const OTHER_ACCOUNT_EMAIL = 'browser-other-account@example.test';
+    private OpenApiContract $contract;
 
     protected function setUp(): void
     {
         parent::setUp();
 
+        $this->contract = OpenApiContract::load();
         $connection = ConnectionManager::get('test');
         $connection->delete('deposits', ['commander' => 'Browser Commander']);
         $connection->delete('bodies', ['identity_key' => 'browser-body']);
@@ -108,6 +111,7 @@ class BookmarksControllerTest extends TestCase
         $this->assertContentType('application/json');
         $this->assertHeader('Cache-Control', 'no-store');
         $firstPage = $this->responseBody();
+        $this->assertContractResponse('/bookmarks', 'get', 200);
         $this->assertArrayHasKey('data', $firstPage);
         $this->assertArrayHasKey('meta', $firstPage);
         $this->assertCount(25, $firstPage['data']);
@@ -225,6 +229,7 @@ class BookmarksControllerTest extends TestCase
         $this->assertSame('Browser System', $systems['data'][0]['system_name']);
         $this->assertSame(2, $systems['data'][0]['body_count']);
         $this->assertSame(30, $systems['data'][0]['bookmark_count']);
+        $this->assertContractResponse('/systems', 'get', 200);
 
         $this->get('/api/v1/systems?query=Private');
         $this->assertResponseOk();
@@ -241,6 +246,7 @@ class BookmarksControllerTest extends TestCase
         $this->assertSame('Browser Body 3', $firstBodyPage['data'][0]['body_name']);
         $this->assertSame(28, $firstBodyPage['data'][0]['bookmark_count']);
         $this->assertIsString($firstBodyPage['meta']['next_cursor']);
+        $this->assertContractResponse('/bodies', 'get', 200);
 
         $this->get('/api/v1/bodies?' . http_build_query([
             'system_address' => '123456',
@@ -264,6 +270,7 @@ class BookmarksControllerTest extends TestCase
         $this->assertSame(100, $firstLocationPage['data'][0]['location_key']);
         $this->assertSame(1, $firstLocationPage['data'][0]['bookmark_count']);
         $this->assertIsString($firstLocationPage['meta']['next_cursor']);
+        $this->assertContractResponse('/bodies/{bodyId}/locations', 'get', 200);
 
         $this->get("/api/v1/bodies/{$secondBodyId}/locations?" . http_build_query([
             'limit' => '1',
@@ -303,6 +310,7 @@ class BookmarksControllerTest extends TestCase
         $this->assertSame(['High'], $facets['densities']);
         $this->assertSame(['Medium'], $facets['amounts']);
         $this->assertSame([5, 6], $facets['rigs']);
+        $this->assertContractResponse('/bookmark-facets', 'get', 200);
     }
 
     public function testSystemFilterMatchesTextAsItIsTyped(): void
@@ -428,11 +436,13 @@ class BookmarksControllerTest extends TestCase
 
         $this->assertResponseOk();
         $this->assertSame((int)$owned['id'], $this->responseBody()['data']['id']);
+        $this->assertContractResponse('/bookmarks/{depositId}', 'get', 200);
 
         $this->get('/api/v1/bookmarks/' . $other['id']);
 
         $this->assertResponseCode(404);
         $this->assertContentType('application/problem+json');
+        $this->assertContractResponse('/bookmarks/{depositId}', 'get', 404);
     }
 
     public function testDeleteHardDeletesOnlyTheOwnedSource(): void
@@ -454,6 +464,7 @@ class BookmarksControllerTest extends TestCase
 
         $this->assertResponseCode(204);
         $this->assertHeader('Cache-Control', 'no-store');
+        $this->assertContractResponse('/bookmarks/{depositId}', 'delete', 204);
         $stored = ConnectionManager::get('test')->selectQuery()
             ->select(['id'])
             ->from('deposits')
@@ -507,7 +518,11 @@ class BookmarksControllerTest extends TestCase
         $this->enableCsrfToken();
         $this->delete('/api/v1/bookmarks/not-an-id');
 
-        $this->assertValidationProblem('deposit_id');
+        $this->assertValidationProblem(
+            'deposit_id',
+            '/bookmarks/{depositId}',
+            'delete',
+        );
     }
 
     public function testMissingSessionAccountReturnsProblemResponse(): void
@@ -519,6 +534,7 @@ class BookmarksControllerTest extends TestCase
         $this->assertResponseCode(401);
         $this->assertContentType('application/problem+json');
         $body = $this->responseBody();
+        $this->assertContractResponse('/bookmarks', 'get', 401);
         $this->assertSame(401, $body['status']);
         $this->assertSame('Authentication required', $body['title']);
     }
@@ -695,8 +711,11 @@ class BookmarksControllerTest extends TestCase
      * @param string $field Invalid field.
      * @return void
      */
-    private function assertValidationProblem(string $field): void
-    {
+    private function assertValidationProblem(
+        string $field,
+        string $path = '/bookmarks',
+        string $method = 'get',
+    ): void {
         $this->assertResponseCode(422);
         $this->assertContentType('application/problem+json');
         $body = $this->responseBody();
@@ -704,5 +723,21 @@ class BookmarksControllerTest extends TestCase
         $this->assertSame($field, $body['errors'][0]['field']);
         $this->assertArrayHasKey('code', $body['errors'][0]);
         $this->assertArrayHasKey('message', $body['errors'][0]);
+        $this->assertContractResponse($path, $method, 422);
+    }
+
+    private function assertContractResponse(
+        string $path,
+        string $method,
+        int $status,
+    ): void {
+        $this->contract->assertResponse(
+            $this,
+            $path,
+            $method,
+            $status,
+            $this->_response->getHeaderLine('Content-Type'),
+            (string)$this->_response->getBody(),
+        );
     }
 }

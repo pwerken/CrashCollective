@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Controller;
 
+use App\Test\Support\OpenApiContract;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -31,6 +32,14 @@ class ApplicationShellTest extends TestCase
         $this->assertContentType('application/json');
         $this->assertJsonStringEqualsJsonString(
             '{"data":{"status":"ok","service":"crash-collective"}}',
+            (string)$this->_response->getBody(),
+        );
+        OpenApiContract::load()->assertResponse(
+            $this,
+            '/smoke',
+            'get',
+            200,
+            $this->_response->getHeaderLine('Content-Type'),
             (string)$this->_response->getBody(),
         );
     }
@@ -90,6 +99,46 @@ class ApplicationShellTest extends TestCase
             'X-CSRF-Token',
             $schema['components']['securitySchemes']['csrfToken']['name'],
         );
+        $operations = [];
+        foreach ($schema['paths'] as $path => $pathItem) {
+            foreach (['get', 'post', 'put', 'patch', 'delete'] as $method) {
+                if (isset($pathItem[$method])) {
+                    $operations[] = strtoupper($method) . ' ' . $path;
+                }
+            }
+        }
+        $this->assertSame([
+            'GET /smoke',
+            'GET /session',
+            'DELETE /session',
+            'GET /account',
+            'PATCH /account',
+            'GET /bookmarks',
+            'GET /bookmark-facets',
+            'GET /systems',
+            'GET /bodies',
+            'GET /bodies/{bodyId}/locations',
+            'GET /bookmarks/{depositId}',
+            'DELETE /bookmarks/{depositId}',
+        ], $operations);
+        foreach ($schema['paths'] as $pathItem) {
+            foreach (['post', 'put', 'patch', 'delete'] as $method) {
+                if (!isset($pathItem[$method])) {
+                    continue;
+                }
+                $security = $pathItem[$method]['security'] ?? $schema['security'];
+                $this->assertTrue(
+                    array_any(
+                        $security,
+                        static fn(array $requirement): bool => array_key_exists(
+                            'csrfToken',
+                            $requirement,
+                        ),
+                    ),
+                    "OpenAPI does not require CSRF protection for {$method}.",
+                );
+            }
+        }
     }
 
     public function testSwaggerUiUsesTheLocalOpenApiDocument(): void
