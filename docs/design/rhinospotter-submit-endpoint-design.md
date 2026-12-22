@@ -1,7 +1,7 @@
 # RhinoSpotter /submit endpoint design
 
-Design for CrashCollective's RhinoSpotter-compatible `/submit` endpoint, based on RhinoSpotter 8.5.0.
-RhinoSpotter 8.5.0 keeps the existing `access_key`, `deposits`, `rev`, `after`, `features`, and `deleted` behavior.
+Design for CrashCollective's RhinoSpotter-compatible `/submit` endpoint, based on RhinoSpotter 9.0.0.
+RhinoSpotter 9.0.0 keeps the existing `access_key`, `deposits`, `rev`, `after`, `features`, and `deleted` bookmark behavior.
 
 ## Upload API
 
@@ -13,10 +13,11 @@ RhinoSpotter 8.5.0 keeps the existing `access_key`, `deposits`, `rev`, `after`, 
 - Preserve uploaded field values and unknown fields. Store typed searchable fields separately from a serialized payload snapshot.
 - Do not infer deletions from a missing bookmark or upload batch: RhinoSpotter sends no upload deletion tombstones. Website removal is the explicit path for deleting a player's source bookmark.
 - Do not issue an upload token initially; RhinoSpotter continues using its configured access key.
+- Do not advertise the optional RhinoSpotter 9.0.0 `seen_owner` or `maps` features. Their seen-material and coverage-map payloads are deferred and are outside the current product scope.
 
 ## Download protocol
 
-RhinoSpotter 8.5.0 treats a successful response containing an integer `rev` as support for team downloads. It initializes its cursor to `0`, then sends empty-deposit requests with `after` and `features: ["deleted"]`. It follows pages while `more` is true and sends up to 50 download requests per check.
+RhinoSpotter 9.0.0 treats a successful response containing an integer `rev` as support for team downloads. It initializes its cursor to `0`, then sends empty-deposit requests with `after` and `features: ["deleted"]`. It follows pages while `more` is true and sends up to 50 download requests per check.
 
 Responses should use the existing shape:
 
@@ -44,7 +45,7 @@ The download feed must include the player's own source deposits and the deposits
 
 ## Sharing and matching
 
-On each eligible source upload, evaluate the player's effective rule for each crash and update only that crash's independent copy. Use the supported RhinoSpotter matching behavior: body and commodity (the wire field is `material`) plus the 120 m threshold for version 8.5.0. When radius data is missing, use the plugin's fallback: a radius from another bookmark on the body when available, otherwise equal latitude/longitude rounded to four decimals.
+On each eligible source upload, evaluate the player's effective rule for each crash and update only that crash's independent copy. Use the supported RhinoSpotter matching behavior: body and commodity (the wire field is `material`) plus the 120 m threshold for version 9.0.0. When radius data is missing, use the plugin's fallback: a radius from another bookmark on the body when available, otherwise equal latitude/longitude rounded to four decimals.
 
 Store RhinoSpotter's `updated_at` value directly and record the server receipt time in `received_at`. Ignore older source state when updating a crash copy. Compare `updated_at` first; a non-null timestamp outranks null, and the most recently received upload breaks ties, including when both timestamps are null. Store the accepted source data and its ordering fields on the crash deposit row so they remain available if the source row is deleted.
 
@@ -54,4 +55,5 @@ For system/body identity, match corresponding external IDs when both records hav
 
 - RhinoSpotter merges downloaded deposits by body, commodity (the wire field is `material`), and proximity, not by server ID. It does not retain a crash ID and may keep only the latest incoming `server_id` on a locally merged deposit. The server sends each accessible row under its own stable ID and must re-upsert matching rows that remain accessible after sending a tombstone.
 - A `deleted` tombstone marks a known local bookmark as `deleted_on_server`; RhinoSpotter does not immediately hard-delete it. The requirement is to stop returning it as active and send the supported tombstone; players can remove flagged bookmarks through the plugin's settings.
+- RhinoSpotter 9.0.0 can synchronize seen materials and coverage maps only when the server advertises their feature names. CrashCollective does not advertise or process these optional data sets.
 - Deletion and membership changes must be tested with deposits that match across multiple crashes and with a personal deposit matching a crash copy, because the plugin may merge them locally.

@@ -2,7 +2,7 @@
 
 These notes summarize the current RhinoSpotter implementation and its implications for CrashCollective. They are technical compatibility findings, not a proposed CrashCollective architecture. Verify them against the plugin version in use before designing the API.
 
-Version basis: RhinoSpotter `8.5.0` (`VERSION` in `rs_core/update.py`).
+Version basis: RhinoSpotter `9.0.0` (`VERSION` in `rs_core/update.py`).
 
 The inspected plugin documents the contract in `docs/UPLOAD.md` and `docs/API.md`; relevant implementation is in `rs_core/upload.py`, `rs_core/team.py`, `rs_core/database.py`, and `rs_api.py`.
 
@@ -12,7 +12,7 @@ The inspected plugin documents the contract in `docs/UPLOAD.md` and `docs/API.md
 - Identify an uploaded source bookmark by `(authenticated commander, plugin bookmark ID)`. The authenticated `access_key` identifies the commander; the display `commander` field may be anonymous.
 - A repeated upload of the same source identity updates that source bookmark.
 - A shared crash copy has a new identity within its crash and retains its source identity and owner separately. IDs sent as downloaded deposits must be integers and unique across the CrashCollective server: RhinoSpotter's local hide list identifies downloaded bookmarks by server ID alone.
-- For RhinoSpotter 8.5.0, matching uses body and commodity (the API wire field is `material`) and considers deposits within 120 m the same bookmark.
+- For RhinoSpotter 9.0.0, matching uses body and commodity (the API wire field is `material`) and considers deposits within 120 m the same bookmark.
 - The download field `spotted_by` is display attribution and may be anonymous. The plugin stores downloaded bookmarks as team bookmarks, assigns its own local row ID, and does not retain a crash/group ID. Crash membership and authoritative provenance must therefore remain server-side.
 
 ## Upload and download contract
@@ -39,8 +39,17 @@ The inspected plugin documents the contract in `docs/UPLOAD.md` and `docs/API.md
 This is the plugin's exposed bookmark shape. It includes fields used only for downloaded team bookmarks as well as fields in uploaded bookmarks.
 RhinoSpotter stores this value locally as `commodity`; its API and upload format expose it as `material`. CrashCollective stores the uploaded field as `material` and preserves the original wire payload.
 
-## Local coverage maps
+## 9.0.0 optional team data
 
-RhinoSpotter's coverage-map center and border are local map state, not bookmark fields. The plugin stores map points and optional center/border data in its local database and saves a local PNG; neither `rs_api.bookmarks()` nor the upload request includes them. CrashCollective cannot receive those center/edge values without a plugin protocol change.
+RhinoSpotter 9.0.0 adds two optional team protocol extensions:
+
+- Seen materials: RhinoSpotter can upload and download shared location material notes when the server advertises the `seen_owner` feature.
+- Coverage maps: RhinoSpotter can upload and download drive points and location center and border values when the server advertises the `maps` feature.
+
+These extensions are outside the current CrashCollective product scope. CrashCollective shall not advertise `seen_owner` or `maps` in a successful `/submit` response. RhinoSpotter will then continue the existing bookmark synchronization contract without sending or requesting those data sets.
+
+Coverage points and center or border values are separate from `rs_api.bookmarks()`. They do not become bookmark fields or change bookmark matching. Support for either extension requires a separate requirements and design decision.
+
+## Website coverage maps
 
 The local map projects coordinates to a flat surface around its center: longitude offsets are scaled by the cosine of the center latitude, latitude offsets are vertical, and planet radius converts degrees to metres. CrashCollective's static map uses the same projection, with its center derived from the uploaded bookmark coordinates.
