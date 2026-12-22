@@ -70,10 +70,27 @@ type SessionResponse = {
   };
 };
 
+type PluginAccessKey = {
+  access_key: string;
+  issued_at: string;
+};
+
+type PluginAccessKeyResponse = {
+  data: PluginAccessKey;
+};
+
 const pageSize = 25;
 const authenticated = ref<boolean | null>(null);
 const account = ref<Account | null>(null);
 const signingOut = ref(false);
+const activeView = ref<'bookmarks' | 'settings'>('bookmarks');
+const savingPreferences = ref(false);
+const loadingPluginKey = ref(false);
+const changingPluginKey = ref(false);
+const pluginKey = ref<PluginAccessKey | null>(null);
+const showPluginKey = ref(false);
+const commanderDisplayName = ref('');
+const attributionEnabled = ref(false);
 const systemQuery = ref('');
 const filters = ref({
   commodity: '',
@@ -160,14 +177,26 @@ function csrfToken(): string {
   return token;
 }
 
+function resetSettings(accountData: Account | null, clearPluginKey = true): void {
+  commanderDisplayName.value = accountData?.commander_display_name ?? '';
+  attributionEnabled.value = accountData?.attribution_enabled ?? false;
+  if (clearPluginKey) {
+    pluginKey.value = null;
+    showPluginKey.value = false;
+  }
+}
+
 async function loadSession(): Promise<void> {
   try {
     const session = await fetchJson<SessionResponse>('/api/v1/session');
     authenticated.value = session.data.authenticated;
     account.value = session.data.account ?? null;
+    resetSettings(account.value);
   } catch (cause) {
     authenticated.value = false;
     account.value = null;
+    activeView.value = 'bookmarks';
+    resetSettings(null);
     reportError(cause);
   }
 }
@@ -191,11 +220,164 @@ async function signOut(): Promise<void> {
 
     authenticated.value = false;
     account.value = null;
+    activeView.value = 'bookmarks';
+    resetSettings(null);
     closeHierarchy();
   } catch (cause) {
     reportError(cause);
   } finally {
     signingOut.value = false;
+  }
+}
+
+async function loadPluginAccessKey(): Promise<void> {
+  loadingPluginKey.value = true;
+  error.value = '';
+  try {
+    const response = await fetch('/api/v1/account/plugin-access-key', {
+      headers: { Accept: 'application/json' },
+    });
+    if (response.status === 404) {
+      pluginKey.value = null;
+      return;
+    }
+    if (!response.ok) {
+      const problem = (await response.json().catch(() => null)) as ProblemResponse | null;
+      throw new Error(
+        problem?.detail ?? `The server returned status ${response.status}.`,
+      );
+    }
+
+    pluginKey.value = (await response.json() as PluginAccessKeyResponse).data;
+  } catch (cause) {
+    reportError(cause);
+  } finally {
+    loadingPluginKey.value = false;
+  }
+}
+
+async function openSettings(): Promise<void> {
+  activeView.value = 'settings';
+  resetSettings(account.value);
+  await loadPluginAccessKey();
+}
+
+function closeSettings(): void {
+  activeView.value = 'bookmarks';
+  pluginKey.value = null;
+  showPluginKey.value = false;
+  error.value = '';
+}
+
+async function savePreferences(): Promise<void> {
+  savingPreferences.value = true;
+  error.value = '';
+  try {
+    const response = await fetch('/api/v1/account', {
+      method: 'PATCH',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': csrfToken(),
+      },
+      body: JSON.stringify({
+        commander_display_name: commanderDisplayName.value.trim() || null,
+        attribution_enabled: attributionEnabled.value,
+      }),
+    });
+    if (!response.ok) {
+      const problem = (await response.json().catch(() => null)) as ProblemResponse | null;
+      throw new Error(
+        problem?.detail ?? `The server returned status ${response.status}.`,
+      );
+    }
+
+    account.value = (await response.json() as { data: Account }).data;
+    resetSettings(account.value, false);
+  } catch (cause) {
+    reportError(cause);
+  } finally {
+    savingPreferences.value = false;
+  }
+}
+
+async function generatePluginAccessKey(): Promise<void> {
+  if (
+    pluginKey.value !== null
+    && !window.confirm('Rotate the plugin access key? The old key will stop working.')
+  ) {
+    return;
+  }
+
+  changingPluginKey.value = true;
+  error.value = '';
+  try {
+    const response = await fetch('/api/v1/account/plugin-access-key', {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'X-CSRF-Token': csrfToken(),
+      },
+    });
+    if (!response.ok) {
+      const problem = (await response.json().catch(() => null)) as ProblemResponse | null;
+      throw new Error(
+        problem?.detail ?? `The server returned status ${response.status}.`,
+      );
+    }
+
+    pluginKey.value = (await response.json() as PluginAccessKeyResponse).data;
+    showPluginKey.value = true;
+  } catch (cause) {
+    reportError(cause);
+  } finally {
+    changingPluginKey.value = false;
+  }
+}
+
+async function revokePluginAccessKey(): Promise<void> {
+  if (
+    pluginKey.value === null
+    || !window.confirm(
+      'Revoke the plugin access key? RhinoSpotter will stop synchronizing until a new key is configured.',
+    )
+  ) {
+    return;
+  }
+
+  changingPluginKey.value = true;
+  error.value = '';
+  try {
+    const response = await fetch('/api/v1/account/plugin-access-key', {
+      method: 'DELETE',
+      headers: {
+        'X-CSRF-Token': csrfToken(),
+      },
+    });
+    if (!response.ok) {
+      const problem = (await response.json().catch(() => null)) as ProblemResponse | null;
+      throw new Error(
+        problem?.detail ?? `The server returned status ${response.status}.`,
+      );
+    }
+
+    pluginKey.value = null;
+    showPluginKey.value = false;
+  } catch (cause) {
+    reportError(cause);
+  } finally {
+    changingPluginKey.value = false;
+  }
+}
+
+async function copyPluginAccessKey(): Promise<void> {
+  if (pluginKey.value === null) {
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(pluginKey.value.access_key);
+  } catch (cause) {
+    reportError(cause);
   }
 }
 
@@ -640,6 +822,13 @@ onUnmounted(() => clearTimeout(refreshTimer));
           <button
             type="button"
             class="secondary"
+            @click="openSettings"
+          >
+            Account settings
+          </button>
+          <button
+            type="button"
+            class="secondary"
             :disabled="loadingSystems"
             @click="loadSystemPage"
           >
@@ -656,6 +845,119 @@ onUnmounted(() => clearTimeout(refreshTimer));
         </div>
       </div>
 
+      <p v-if="error" class="error" role="alert">{{ error }}</p>
+
+      <div v-if="activeView === 'settings'" class="settings">
+        <div class="results-heading">
+          <div>
+            <p class="section-kicker">Account</p>
+            <h2>Preferences</h2>
+          </div>
+          <button type="button" class="secondary" @click="closeSettings">
+            Back to bookmarks
+          </button>
+        </div>
+
+        <form class="settings-card" @submit.prevent="savePreferences">
+          <label>
+            Email
+            <input type="email" :value="account?.email ?? ''" disabled>
+          </label>
+          <label>
+            Commander display name
+            <input
+              v-model="commanderDisplayName"
+              type="text"
+              maxlength="255"
+              autocomplete="nickname"
+            >
+          </label>
+          <label class="checkbox-label">
+            <input v-model="attributionEnabled" type="checkbox">
+            Include my commander name when bookmarks are shared.
+          </label>
+          <div class="settings-actions">
+            <button type="submit" :disabled="savingPreferences">
+              {{ savingPreferences ? 'Saving...' : 'Save preferences' }}
+            </button>
+          </div>
+        </form>
+
+        <section class="settings-card" aria-labelledby="plugin-key-heading">
+          <div class="settings-heading">
+            <div>
+              <p class="section-kicker">RhinoSpotter</p>
+              <h2 id="plugin-key-heading">Plugin access key</h2>
+            </div>
+            <span v-if="pluginKey" class="key-status">Active</span>
+          </div>
+
+          <p v-if="loadingPluginKey" class="muted">Loading plugin access key...</p>
+          <template v-else-if="pluginKey">
+            <p>
+              Issued {{ formatDate(pluginKey.issued_at) }}. Keep this key private.
+              Rotating it stops the old key from working.
+            </p>
+            <div class="key-value">
+              <code>
+                {{
+                  showPluginKey
+                    ? pluginKey.access_key
+                    : 'cc_' + '•'.repeat(64)
+                }}
+              </code>
+            </div>
+            <div class="settings-actions wrap">
+              <button
+                type="button"
+                class="secondary"
+                @click="showPluginKey = !showPluginKey"
+              >
+                {{ showPluginKey ? 'Hide key' : 'View key' }}
+              </button>
+              <button
+                v-if="showPluginKey"
+                type="button"
+                class="secondary"
+                @click="copyPluginAccessKey"
+              >
+                Copy key
+              </button>
+              <button
+                type="button"
+                :disabled="changingPluginKey"
+                @click="generatePluginAccessKey"
+              >
+                {{ changingPluginKey ? 'Updating...' : 'Rotate key' }}
+              </button>
+              <button
+                type="button"
+                class="remove"
+                :disabled="changingPluginKey"
+                @click="revokePluginAccessKey"
+              >
+                Revoke key
+              </button>
+            </div>
+          </template>
+          <template v-else>
+            <p>
+              Generate a key to connect RhinoSpotter to your CrashCollective account.
+            </p>
+            <div class="settings-actions">
+              <button
+                type="button"
+                :disabled="changingPluginKey"
+                @click="generatePluginAccessKey"
+              >
+                {{ changingPluginKey ? 'Generating...' : 'Generate key' }}
+              </button>
+            </div>
+          </template>
+        </section>
+      </div>
+
+      <template v-else>
       <form class="filters" @submit.prevent>
         <label class="system-search">
           System
@@ -747,8 +1049,6 @@ onUnmounted(() => clearTimeout(refreshTimer));
           </select>
         </label>
       </form>
-
-      <p v-if="error" class="error" role="alert">{{ error }}</p>
 
       <section class="results" aria-labelledby="systems-heading">
         <div class="results-heading">
@@ -981,6 +1281,7 @@ onUnmounted(() => clearTimeout(refreshTimer));
           </button>
         </nav>
       </section>
+      </template>
     </section>
   </main>
 </template>
