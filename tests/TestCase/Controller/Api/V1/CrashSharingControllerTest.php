@@ -106,6 +106,14 @@ class CrashSharingControllerTest extends TestCase
             '2026-12-23 12:00:00',
             $this->copyForSource($sourceOneId, $this->crashId)['updated_at'],
         );
+
+        $this->putJson("/api/v1/crashes/{$this->crashId}/sharing", [
+            'share_everything' => false,
+            'attribution_override' => null,
+        ]);
+        $this->assertResponseOk();
+        $this->uploadDeposit(103, 'Painite');
+        $this->assertSame(2, $this->crashCopyCount($this->crashId));
     }
 
     public function testIncludeRulesApplyToExistingSourcesAndStopOnlyFutureUpdates(): void
