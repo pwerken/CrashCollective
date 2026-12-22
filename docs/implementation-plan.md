@@ -10,10 +10,10 @@ The container deployment in milestone 7 is the first public release. Milestones 
 
 ## Implementation progress
 
-- Current milestone: 6. Frontier accounts and plugin credentials.
-- Next target: 6.1-6.2 Frontier account login. Complete the integration boundary and real account sign-in flow next.
+- Current milestone: 5. Frontier accounts and plugin credentials.
+- Next target: 5.1-5.2 Frontier account login. Complete the integration boundary and real account sign-in flow next.
 - [x] Keep the initial development account and key outside source control.
-- [x] Publish the browser API contract as an OpenAPI document before implementing real account behavior in milestone 6. Define request and response schemas, validation errors, authentication, and status codes from the [REST API design](design/rest-api-design.md).
+- [x] Publish the browser API contract as an OpenAPI document before implementing real account behavior in milestone 5. Define request and response schemas, validation errors, authentication, and status codes from the [REST API design](design/rest-api-design.md).
 
 Mark a target complete only after its check passes. Mark a milestone complete only after its exit check passes. Update the current milestone and next target as work progresses.
 
@@ -71,7 +71,24 @@ This milestone delivers a demoable upload and download loop for one development 
 
 - [x] **Exit check:** the development user can browse, filter, group, remove, and resynchronize personal bookmarks.
 
-## 5. Crash membership and sharing
+## 5. Frontier accounts and plugin credentials
+
+1. [ ] **Frontier integration boundary:** Add the one-to-one Frontier identity relationship and an identity-provider boundary. Keep OAuth disabled until the application key is available.
+   **Check:** Substitute-provider tests cover account linking, sign-in, and recovery rules.
+2. [ ] **Real accounts:** Replace development-only access with Frontier account sign-in, sign-out, session handling, and account preferences. Do not expose application data to logged-out visitors.
+   **Check:** Session, logged-out access, and provider failure tests pass.
+3. [ ] **CSRF protection:** Add CSRF protection to all state-changing browser requests.
+   **Check:** Contract tests reject requests without a valid CSRF token.
+4. [ ] **OpenAPI enforcement:** Publish the browser API contract before enabling real account endpoints, then enforce it with contract tests.
+   **Check:** The implemented API matches the published request and response schemas and status codes.
+5. [ ] **Plugin keys:** Issue, view, rotate, and revoke plugin keys. Store keys encrypted and use keyed digests for lookup.
+   **Check:** Rotation invalidates the old key, and revocation prevents further use.
+6. [ ] **Key replacement:** Replace the fixed development key with real key management.
+   **Check:** Development fixtures use the new key flow without exposing credentials.
+
+- [ ] **Exit check:** a Frontier user can sign in, issue a plugin key, upload and download bookmarks, and browse personal data. Session, CSRF, provider, key rotation, and revocation tests pass.
+
+## 6. Crash membership and sharing
 
 1. [ ] **Crash membership:** Create crashes with owner memberships. Add member and moderator roles, member removal, and leaving a crash.
    **Check:** Membership and role permissions prevent unauthorized access and changes.
@@ -90,24 +107,7 @@ This milestone delivers a demoable upload and download loop for one development 
 8. [ ] **Attribution:** Add account-wide and per-crash attribution preferences while preserving string attribution on crash records.
    **Check:** Attribution and source-removal tests preserve the expected crash records.
 
-- [ ] **Exit check:** multiple development identities can join a crash, match and share selected bookmarks, browse shared data, and receive correct additions, tombstones, and re-upserts. Permission, token-concurrency, matching, and cross-crash isolation tests pass.
-
-## 6. Frontier accounts and plugin credentials
-
-1. [ ] **Frontier integration boundary:** Add the one-to-one Frontier identity relationship and an identity-provider boundary. Keep OAuth disabled until the application key is available.
-   **Check:** Substitute-provider tests cover account linking, sign-in, and recovery rules.
-2. [ ] **Real accounts:** Replace development-only access with Frontier account sign-in, sign-out, session handling, and account preferences. Do not expose application data to logged-out visitors.
-   **Check:** Session, logged-out access, and provider failure tests pass.
-3. [ ] **CSRF protection:** Add CSRF protection to all state-changing browser requests.
-   **Check:** Contract tests reject requests without a valid CSRF token.
-4. [ ] **OpenAPI enforcement:** Publish the browser API contract before enabling real account endpoints, then enforce it with contract tests.
-   **Check:** The implemented API matches the published request and response schemas and status codes.
-5. [ ] **Plugin keys:** Issue, view, rotate, and revoke plugin keys. Store keys encrypted and use keyed digests for lookup.
-   **Check:** Rotation invalidates the old key, and revocation prevents further use.
-6. [ ] **Key replacement:** Replace the fixed development key with real key management.
-   **Check:** Development fixtures use the new key flow without exposing credentials.
-
-- [ ] **Exit check:** a Frontier user can sign in, issue a plugin key, upload and download bookmarks, browse personal data, and join or manage crash data. Session, CSRF, provider, key rotation, and revocation tests pass.
+- [ ] **Exit check:** multiple Frontier users can join a crash, match and share selected bookmarks, browse shared data, and receive correct additions, tombstones, and re-upserts. Permission, token-concurrency, matching, and cross-crash isolation tests pass.
 
 ## 7. Container deployment and first public release
 
