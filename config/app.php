@@ -89,7 +89,7 @@ return [
                 'FRONTIER_IDENTITY_ENDPOINT',
                 'https://auth.frontierstore.net/decode',
             ),
-            'redirectUri' => env('FRONTIER_REDIRECT_URI'),
+            'redirectPath' => '/auth/frontier/callback',
         ],
     ],
 

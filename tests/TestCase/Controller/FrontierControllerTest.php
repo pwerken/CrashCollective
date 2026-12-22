@@ -174,7 +174,7 @@ class FrontierControllerTest extends TestCase
             'authorizationEndpoint' => 'https://frontier.example.test/authorize',
             'tokenEndpoint' => 'https://frontier.example.test/token',
             'identityEndpoint' => 'https://frontier.example.test/identity',
-            'redirectUri' => 'http://localhost/auth/frontier/callback',
+            'redirectPath' => '/auth/frontier/callback',
         ]);
     }
 

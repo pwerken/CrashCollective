@@ -18,7 +18,7 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
      * @param string $authorizationEndpoint Provider authorization URL.
      * @param string $tokenEndpoint Provider token URL.
      * @param string $identityEndpoint Provider identity URL.
-     * @param string $redirectUri Application callback URL.
+     * @param string $redirectPath Application callback path.
      * @param \Cake\Http\Client $client HTTP client.
      */
     public function __construct(
@@ -26,7 +26,7 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
         private string $authorizationEndpoint,
         private string $tokenEndpoint,
         private string $identityEndpoint,
-        private string $redirectUri,
+        private string $redirectPath,
         private Client $client = new Client(),
     ) {
     }
@@ -44,7 +44,7 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
                 $this->authorizationEndpoint,
                 $this->tokenEndpoint,
                 $this->identityEndpoint,
-                $this->redirectUri,
+                $this->redirectUri(),
             ] as $requiredValue
         ) {
             if ($requiredValue === '') {
@@ -76,10 +76,7 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
                 'CrashCollective.frontier.identityEndpoint',
                 '',
             ),
-            (string)Configure::read(
-                'CrashCollective.frontier.redirectUri',
-                '',
-            ),
+            (string)Configure::read('CrashCollective.frontier.redirectPath', ''),
         );
     }
 
@@ -94,7 +91,7 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
         return $this->authorizationEndpoint . '?' . http_build_query([
             'response_type' => 'code',
             'client_id' => $this->clientId,
-            'redirect_uri' => $this->redirectUri,
+            'redirect_uri' => $this->redirectUri(),
             'scope' => 'auth',
             'state' => $state,
             'code_challenge' => $this->codeChallenge($codeVerifier),
@@ -117,7 +114,7 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
             $tokenResponse = $this->client->post($this->tokenEndpoint, [
                 'grant_type' => 'authorization_code',
                 'code' => $authorizationCode,
-                'redirect_uri' => $this->redirectUri,
+                'redirect_uri' => $this->redirectUri(),
                 'client_id' => $this->clientId,
                 'code_verifier' => $codeVerifier,
             ]);
@@ -248,6 +245,23 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
             ),
             '=',
         );
+    }
+
+    /**
+     * Build the callback URL from the configured application origin.
+     *
+     * @return string
+     */
+    private function redirectUri(): string
+    {
+        $fullBaseUrl = (string)Configure::read('App.fullBaseUrl', '');
+        if ($fullBaseUrl === '') {
+            throw new FrontierIdentityProviderException(
+                'The application base URL is not configured.',
+            );
+        }
+
+        return rtrim($fullBaseUrl, '/') . $this->redirectPath;
     }
 
     /**

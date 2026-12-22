@@ -5,6 +5,7 @@ namespace App\Test\TestCase\Model\Integration;
 
 use App\Model\Integration\FrontierIdentityProviderException;
 use App\Model\Integration\FrontierOAuthProvider;
+use Cake\Core\Configure;
 use Cake\Http\Client;
 use Cake\Http\Client\Response;
 use Cake\TestSuite\TestCase;
@@ -14,9 +15,23 @@ class FrontierOAuthProviderTest extends TestCase
     private const CODE_VERIFIER =
         'pkce-verifier-1234567890-abcdefghijklmnopqrstuvwxyz';
 
+    private mixed $fullBaseUrl;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->fullBaseUrl = Configure::read('App.fullBaseUrl');
+        Configure::write(
+            'App.fullBaseUrl',
+            'https://crashcollective.example.test',
+        );
+    }
+
     protected function tearDown(): void
     {
         Client::clearMockResponses();
+        Configure::write('App.fullBaseUrl', $this->fullBaseUrl);
 
         parent::tearDown();
     }
@@ -36,6 +51,10 @@ class FrontierOAuthProviderTest extends TestCase
         );
         parse_str((string)parse_url($url, PHP_URL_QUERY), $query);
         $this->assertSame('client-id', $query['client_id']);
+        $this->assertSame(
+            'https://crashcollective.example.test/auth/frontier/callback',
+            $query['redirect_uri'],
+        );
         $this->assertSame('state-value', $query['state']);
         $this->assertSame('auth', $query['scope']);
         $this->assertSame('S256', $query['code_challenge_method']);
@@ -200,7 +219,7 @@ class FrontierOAuthProviderTest extends TestCase
             'https://frontier.example.test/authorize',
             'https://frontier.example.test/token',
             'https://frontier.example.test/identity',
-            'https://crashcollective.example.test/auth/frontier/callback',
+            '/auth/frontier/callback',
         );
     }
 
