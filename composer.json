@@ -51,15 +51,15 @@
         "frontend:build": "npm run build",
         "frontend:check": "npm run check",
         "start": [
-            "@php bin/cake startup",
+            "@php bin/cake.php startup",
             "@frontend:build",
-            "@php bin/cake server"
+            "@php bin/cake.php server"
         ],
         "start:dev": [
-            "@php bin/cake startup",
-            "@php bin/cake seeds run DevelopmentData --yes --force",
+            "@php bin/cake.php startup",
+            "@php bin/cake.php seeds run DevelopmentData --yes --force",
             "@frontend:build",
-            "@php bin/cake server"
+            "@php bin/cake.php server"
         ],
         "check": [
             "@test",
