@@ -31,15 +31,25 @@ composer check
 
 ## Run from source
 
-Start local development with fresh demo data:
+Start the application without seeding development data:
 
 ```bash
-make run
+composer start
 ```
 
-This command runs startup migrations, forces the `DevelopmentData` seed, builds
-the SPA, and starts CakePHP. The startup command aborts when a database
-migration fails.
+This command runs startup migrations, builds the SPA, and starts CakePHP. A
+fresh database remains empty. Existing data remains in place because the
+regular run command does not reset the database.
+
+Start development with fresh demo data:
+
+```bash
+composer start:dev
+```
+
+This command performs the regular startup and then forces the
+`DevelopmentData` seed before it starts CakePHP. Both commands abort when a
+database migration fails.
 
 Open `http://localhost:8765`. The browser API smoke endpoint is
 `http://localhost:8765/api/v1/smoke`. RhinoSpotter uploads use
@@ -48,7 +58,7 @@ Open `http://localhost:8765`. The browser API smoke endpoint is
 Open the local Swagger UI at `http://localhost:8765/api/docs`. The OpenAPI
 document is available at `http://localhost:8765/api/openapi.json`.
 
-To run the seed without the server:
+To refresh the seed without the server:
 
 ```bash
 bin/cake migrations migrate

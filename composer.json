@@ -50,6 +50,17 @@
         "post-create-project-cmd": "App\\Console\\Installer::postInstall",
         "frontend:build": "npm run build",
         "frontend:check": "npm run check",
+        "start": [
+            "@php bin/cake startup",
+            "@frontend:build",
+            "@php bin/cake server"
+        ],
+        "start:dev": [
+            "@php bin/cake startup",
+            "@php bin/cake seeds run DevelopmentData --yes --force",
+            "@frontend:build",
+            "@php bin/cake server"
+        ],
         "check": [
             "@test",
             "@cs-check",
