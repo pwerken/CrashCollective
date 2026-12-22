@@ -57,6 +57,30 @@ return function (RouteBuilder $routes): void {
                 'controller' => 'Accounts',
                 'action' => 'view',
             ]);
+            $v1->get('/crashes', [
+                'controller' => 'Crashes',
+                'action' => 'index',
+            ]);
+            $v1->post('/crashes', [
+                'controller' => 'Crashes',
+                'action' => 'add',
+            ]);
+            $v1->get('/crashes/{crashId}/members', [
+                'controller' => 'CrashMemberships',
+                'action' => 'index',
+            ])->setPass(['crashId']);
+            $v1->patch('/crashes/{crashId}/members/{accountId}', [
+                'controller' => 'CrashMemberships',
+                'action' => 'update',
+            ])->setPass(['crashId', 'accountId']);
+            $v1->delete('/crashes/{crashId}/members/current', [
+                'controller' => 'CrashMemberships',
+                'action' => 'leave',
+            ])->setPass(['crashId']);
+            $v1->delete('/crashes/{crashId}/members/{accountId}', [
+                'controller' => 'CrashMemberships',
+                'action' => 'delete',
+            ])->setPass(['crashId', 'accountId']);
             $v1->patch('/account', [
                 'controller' => 'Accounts',
                 'action' => 'update',

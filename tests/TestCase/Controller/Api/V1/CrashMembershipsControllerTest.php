@@ -1,0 +1,393 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Test\TestCase\Controller\Api\V1;
+
+use App\Test\Support\OpenApiContract;
+use Cake\Datasource\ConnectionManager;
+use Cake\Http\Middleware\CsrfProtectionMiddleware;
+use Cake\TestSuite\IntegrationTestTrait;
+use Cake\TestSuite\TestCase;
+
+class CrashMembershipsControllerTest extends TestCase
+{
+    use IntegrationTestTrait;
+
+    private const OWNER_SUBJECT = 'crash-owner-subject';
+    private const MODERATOR_SUBJECT = 'crash-moderator-subject';
+    private const MEMBER_SUBJECT = 'crash-member-subject';
+    private const SECOND_MEMBER_SUBJECT = 'crash-second-member-subject';
+    private const OUTSIDER_SUBJECT = 'crash-outsider-subject';
+    private const SUBJECTS = [
+        self::OWNER_SUBJECT,
+        self::MODERATOR_SUBJECT,
+        self::MEMBER_SUBJECT,
+        self::SECOND_MEMBER_SUBJECT,
+        self::OUTSIDER_SUBJECT,
+    ];
+
+    private OpenApiContract $contract;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->contract = OpenApiContract::load();
+        $connection = ConnectionManager::get('test');
+        $connection->delete('crashes', ['name LIKE' => 'Membership Test%']);
+        $connection->delete('accounts', ['frontier_subject IN' => self::SUBJECTS]);
+        foreach (self::SUBJECTS as $subject) {
+            $connection->insert('accounts', $this->account($subject));
+        }
+    }
+
+    protected function tearDown(): void
+    {
+        $connection = ConnectionManager::get('test');
+        $connection->delete('crashes', ['name LIKE' => 'Membership Test%']);
+        $connection->delete('accounts', ['frontier_subject IN' => self::SUBJECTS]);
+
+        parent::tearDown();
+    }
+
+    public function testCrashCreationCreatesOwnerMembershipAndListEntry(): void
+    {
+        $this->get('/api/v1/crashes');
+
+        $this->assertResponseCode(401);
+        $this->assertContractResponse('/crashes', 'get', 401);
+
+        $this->session([
+            'CrashCollective.account_id' => $this->accountId(self::OWNER_SUBJECT),
+        ]);
+        $this->enableCsrfToken();
+        $request = [
+            'name' => '  Membership Test Crash  ',
+            'description' => 'Private by default.',
+        ];
+        $this->contract->assertRequest($this, '/crashes', 'post', $request);
+        $this->jsonPost('/api/v1/crashes', $request);
+
+        $this->assertResponseCode(201);
+        $this->assertHeader('Cache-Control', 'no-store');
+        $this->assertNotSame('', $this->_response->getHeaderLine('Location'));
+        $this->assertContractResponse('/crashes', 'post', 201);
+        $crash = $this->responseBody()['data'];
+        $this->assertSame('Membership Test Crash', $crash['name']);
+        $this->assertSame('owner', $crash['role']);
+        $this->assertFalse($crash['is_public']);
+
+        $memberships = ConnectionManager::get('test')->selectQuery()
+            ->select(['role'])
+            ->from('crash_memberships')
+            ->where([
+                'crash_id' => $crash['id'],
+                'account_id' => $this->accountId(self::OWNER_SUBJECT),
+            ])
+            ->execute()
+            ->fetchAll('assoc');
+        $this->assertCount(1, $memberships);
+        $this->assertSame('owner', $memberships[0]['role']);
+
+        $this->get('/api/v1/crashes');
+
+        $this->assertResponseOk();
+        $this->assertContractResponse('/crashes', 'get', 200);
+        $this->assertSame($crash['id'], $this->responseBody()['data'][0]['id']);
+    }
+
+    public function testCrashCreationRejectsInvalidFields(): void
+    {
+        $this->session([
+            'CrashCollective.account_id' => $this->accountId(self::OWNER_SUBJECT),
+        ]);
+        $this->enableCsrfToken();
+
+        $this->jsonPost('/api/v1/crashes', [
+            'name' => ' ',
+            'is_public' => true,
+        ]);
+
+        $this->assertResponseCode(422);
+        $this->assertContractResponse('/crashes', 'post', 422);
+        $fields = array_column($this->responseBody()['errors'], 'field');
+        $this->assertContains('name', $fields);
+        $this->assertContains('is_public', $fields);
+    }
+
+    public function testMembersCanReadButRolesControlChangesAndRemoval(): void
+    {
+        $crashId = $this->createCrash();
+        $this->session([
+            'CrashCollective.account_id' => $this->accountId(self::MEMBER_SUBJECT),
+        ]);
+        $this->get("/api/v1/crashes/{$crashId}/members");
+
+        $this->assertResponseOk();
+        $this->assertContractResponse('/crashes/{crashId}/members', 'get', 200);
+        $this->assertCount(4, $this->responseBody()['data']);
+
+        $this->enableCsrfToken();
+        $this->jsonPatch(
+            "/api/v1/crashes/{$crashId}/members/"
+            . $this->accountId(self::SECOND_MEMBER_SUBJECT),
+            ['role' => 'moderator'],
+        );
+
+        $this->assertResponseCode(403);
+        $this->assertContractResponse(
+            '/crashes/{crashId}/members/{accountId}',
+            'patch',
+            403,
+        );
+
+        $this->session([
+            'CrashCollective.account_id' => $this->accountId(self::OWNER_SUBJECT),
+        ]);
+        $this->enableCsrfToken();
+        $this->jsonPatch(
+            "/api/v1/crashes/{$crashId}/members/"
+            . $this->accountId(self::MEMBER_SUBJECT),
+            ['role' => 'moderator'],
+        );
+
+        $this->assertResponseOk();
+        $this->assertContractResponse(
+            '/crashes/{crashId}/members/{accountId}',
+            'patch',
+            200,
+        );
+        $this->assertSame('moderator', $this->responseBody()['data']['role']);
+
+        $this->session([
+            'CrashCollective.account_id' => $this->accountId(self::MODERATOR_SUBJECT),
+        ]);
+        $this->enableCsrfToken();
+        $this->delete(
+            "/api/v1/crashes/{$crashId}/members/"
+            . $this->accountId(self::MEMBER_SUBJECT),
+        );
+
+        $this->assertResponseCode(403);
+        $this->assertContractResponse(
+            '/crashes/{crashId}/members/{accountId}',
+            'delete',
+            403,
+        );
+
+        $this->session([
+            'CrashCollective.account_id' => $this->accountId(self::OWNER_SUBJECT),
+        ]);
+        $this->enableCsrfToken();
+        $this->delete(
+            "/api/v1/crashes/{$crashId}/members/"
+            . $this->accountId(self::MEMBER_SUBJECT),
+        );
+
+        $this->assertResponseCode(204);
+        $this->assertContractResponse(
+            '/crashes/{crashId}/members/{accountId}',
+            'delete',
+            204,
+        );
+        $this->assertMembershipMissing(
+            $crashId,
+            $this->accountId(self::MEMBER_SUBJECT),
+        );
+    }
+
+    public function testMembersCanLeaveAndOwnersMustRemain(): void
+    {
+        $crashId = $this->createCrash();
+        $memberId = $this->accountId(self::MEMBER_SUBJECT);
+        $this->session(['CrashCollective.account_id' => $memberId]);
+        $this->enableCsrfToken();
+        $this->delete("/api/v1/crashes/{$crashId}/members/current");
+
+        $this->assertResponseCode(204);
+        $this->assertContractResponse(
+            '/crashes/{crashId}/members/current',
+            'delete',
+            204,
+        );
+        $this->assertMembershipMissing($crashId, $memberId);
+
+        $this->session([
+            'CrashCollective.account_id' => $this->accountId(self::OWNER_SUBJECT),
+        ]);
+        $this->enableCsrfToken();
+        $this->delete("/api/v1/crashes/{$crashId}/members/current");
+
+        $this->assertResponseCode(409);
+        $this->assertContractResponse(
+            '/crashes/{crashId}/members/current',
+            'delete',
+            409,
+        );
+    }
+
+    public function testNonMembersCannotDiscoverPrivateCrashMemberships(): void
+    {
+        $crashId = $this->createCrash();
+        $this->session([
+            'CrashCollective.account_id' => $this->accountId(self::OUTSIDER_SUBJECT),
+        ]);
+        $this->get("/api/v1/crashes/{$crashId}/members");
+
+        $this->assertResponseCode(404);
+        $this->assertContractResponse('/crashes/{crashId}/members', 'get', 404);
+
+        $this->enableCsrfToken();
+        $this->delete(
+            "/api/v1/crashes/{$crashId}/members/"
+            . $this->accountId(self::MEMBER_SUBJECT),
+        );
+
+        $this->assertResponseCode(404);
+        $this->assertContractResponse(
+            '/crashes/{crashId}/members/{accountId}',
+            'delete',
+            404,
+        );
+    }
+
+    private function createCrash(): int
+    {
+        $connection = ConnectionManager::get('test');
+        $timestamp = date('Y-m-d H:i:s');
+        $connection->insert('crashes', [
+            'name' => 'Membership Test Fixture',
+            'description' => null,
+            'is_public' => false,
+            'created_at' => $timestamp,
+            'updated_at' => $timestamp,
+        ]);
+        $crashId = (int)$connection->selectQuery()
+            ->select(['id'])
+            ->from('crashes')
+            ->where(['name' => 'Membership Test Fixture'])
+            ->orderBy(['id' => 'DESC'])
+            ->limit(1)
+            ->execute()
+            ->fetch('assoc')['id'];
+        foreach (
+            [
+                self::OWNER_SUBJECT => 'owner',
+                self::MODERATOR_SUBJECT => 'moderator',
+                self::MEMBER_SUBJECT => 'member',
+                self::SECOND_MEMBER_SUBJECT => 'member',
+            ] as $subject => $role
+        ) {
+            $connection->insert('crash_memberships', [
+                'crash_id' => $crashId,
+                'account_id' => $this->accountId($subject),
+                'role' => $role,
+                'created_at' => $timestamp,
+            ]);
+        }
+
+        return $crashId;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function account(string $subject): array
+    {
+        $timestamp = date('Y-m-d H:i:s');
+
+        return [
+            'frontier_subject' => $subject,
+            'commander_display_name' => str_replace('-subject', '', $subject),
+            'attribution_enabled' => false,
+            'plugin_feed_revision' => 0,
+            'created_at' => $timestamp,
+            'updated_at' => $timestamp,
+        ];
+    }
+
+    private function accountId(string $subject): int
+    {
+        return (int)ConnectionManager::get('test')->selectQuery()
+            ->select(['id'])
+            ->from('accounts')
+            ->where(['frontier_subject' => $subject])
+            ->execute()
+            ->fetch('assoc')['id'];
+    }
+
+    private function assertMembershipMissing(int $crashId, int $accountId): void
+    {
+        $count = ConnectionManager::get('test')->selectQuery()
+            ->select(['count' => 'COUNT(*)'])
+            ->from('crash_memberships')
+            ->where([
+                'crash_id' => $crashId,
+                'account_id' => $accountId,
+            ])
+            ->execute()
+            ->fetch('assoc')['count'];
+        $this->assertSame(0, (int)$count);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function responseBody(): array
+    {
+        return json_decode(
+            (string)$this->_response->getBody(),
+            true,
+            512,
+            JSON_THROW_ON_ERROR,
+        );
+    }
+
+    private function assertContractResponse(
+        string $path,
+        string $method,
+        int $status,
+    ): void {
+        $this->contract->assertResponse(
+            $this,
+            $path,
+            $method,
+            $status,
+            (string)$this->_response->getHeaderLine('Content-Type'),
+            (string)$this->_response->getBody(),
+        );
+    }
+
+    private function enableCsrfToken(): void
+    {
+        $token = (new CsrfProtectionMiddleware())->createToken();
+        $this->cookie('csrfToken', $token);
+        $this->configRequest([
+            'headers' => [
+                'Accept' => 'application/json',
+                'Content-Type' => 'application/json',
+                'X-CSRF-Token' => $token,
+            ],
+        ]);
+    }
+
+    /**
+     * @param string $path Request path.
+     * @param array<string, mixed> $body JSON body.
+     * @return void
+     */
+    private function jsonPost(string $path, array $body): void
+    {
+        $this->post($path, (string)json_encode($body, JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * @param string $path Request path.
+     * @param array<string, mixed> $body JSON body.
+     * @return void
+     */
+    private function jsonPatch(string $path, array $body): void
+    {
+        $this->patch($path, (string)json_encode($body, JSON_THROW_ON_ERROR));
+    }
+}

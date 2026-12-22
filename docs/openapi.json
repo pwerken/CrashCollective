@@ -23,6 +23,9 @@
     },
     {
       "name": "Account"
+    },
+    {
+      "name": "Crashes"
     }
   ],
   "paths": {
@@ -239,6 +242,254 @@
           },
           "403": {
             "$ref": "#/components/responses/CsrfTokenInvalid"
+          }
+        }
+      }
+    },
+    "/crashes": {
+      "get": {
+        "tags": [
+          "Crashes"
+        ],
+        "summary": "List crashes for the authenticated account",
+        "operationId": "listCrashes",
+        "responses": {
+          "200": {
+            "description": "The player's crash memberships.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrashCollection"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Crashes"
+        ],
+        "summary": "Create a crash with an owner membership",
+        "operationId": "createCrash",
+        "security": [
+          {
+            "browserSession": [],
+            "csrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CrashCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The crash and owner membership were created.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrashResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/CsrfTokenInvalid"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationProblem"
+          }
+        }
+      }
+    },
+    "/crashes/{crashId}/members": {
+      "get": {
+        "tags": [
+          "Crashes"
+        ],
+        "summary": "List memberships in a crash",
+        "operationId": "listCrashMemberships",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CrashPathId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The crash memberships.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrashMembershipCollection"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationProblem"
+          }
+        }
+      }
+    },
+    "/crashes/{crashId}/members/{accountId}": {
+      "patch": {
+        "tags": [
+          "Crashes"
+        ],
+        "summary": "Change a crash membership role",
+        "operationId": "updateCrashMembership",
+        "security": [
+          {
+            "browserSession": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CrashPathId"
+          },
+          {
+            "$ref": "#/components/parameters/AccountPathId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CrashMembershipUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated crash membership.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrashMembershipResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationProblem"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Crashes"
+        ],
+        "summary": "Remove a member from a crash",
+        "operationId": "deleteCrashMembership",
+        "security": [
+          {
+            "browserSession": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CrashPathId"
+          },
+          {
+            "$ref": "#/components/parameters/AccountPathId"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The membership was removed."
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationProblem"
+          }
+        }
+      }
+    },
+    "/crashes/{crashId}/members/current": {
+      "delete": {
+        "tags": [
+          "Crashes"
+        ],
+        "summary": "Leave a crash",
+        "operationId": "leaveCrash",
+        "security": [
+          {
+            "browserSession": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CrashPathId"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The current membership was removed."
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationProblem"
           }
         }
       }
@@ -845,6 +1096,24 @@
           "minimum": 1,
           "maximum": 6
         }
+      },
+      "CrashPathId": {
+        "name": "crashId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "AccountPathId": {
+        "name": "accountId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        }
       }
     },
     "responses": {
@@ -878,6 +1147,16 @@
           }
         }
       },
+      "Forbidden": {
+        "description": "The authenticated account cannot perform this action.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
       "NotFound": {
         "description": "The resource does not exist or is not visible.",
         "content": {
@@ -900,6 +1179,170 @@
       }
     },
     "schemas": {
+      "CrashCollection": {
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Crash"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/CursorMeta"
+          }
+        }
+      },
+      "CrashResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Crash"
+          }
+        }
+      },
+      "Crash": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "is_public",
+          "role"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2000
+          },
+          "is_public": {
+            "type": "boolean"
+          },
+          "role": {
+            "$ref": "#/components/schemas/CrashRole"
+          }
+        }
+      },
+      "CrashCreate": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2000
+          }
+        }
+      },
+      "CrashMembershipCollection": {
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CrashMembership"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/CursorMeta"
+          }
+        }
+      },
+      "CrashMembershipResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CrashMembership"
+          }
+        }
+      },
+      "CrashMembership": {
+        "type": "object",
+        "required": [
+          "account_id",
+          "role",
+          "created_at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "role": {
+            "$ref": "#/components/schemas/CrashRole"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "CrashMembershipUpdate": {
+        "type": "object",
+        "required": [
+          "role"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "member",
+              "moderator"
+            ]
+          }
+        }
+      },
+      "CrashRole": {
+        "type": "string",
+        "enum": [
+          "owner",
+          "moderator",
+          "member"
+        ]
+      },
       "SmokeResponse": {
         "type": "object",
         "required": [
