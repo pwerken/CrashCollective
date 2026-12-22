@@ -8,7 +8,7 @@
 
 ## 1.2 Frontier sign-in and identity linking
 
-- **AP-002** After the project obtains a Frontier Developments application key, the system shall let players sign in with a Frontier identity. Each Frontier identity shall represent one commander and shall have an optional one-to-one link to an account.
+- **AP-002** The system shall associate each account with exactly one stable Frontier subject. Each Frontier subject shall identify at most one account.
 - **AP-003** On a player's first sign-in, the system shall create an account from the stable Frontier subject.
 - **AP-004** The system shall use the stable Frontier subject for account lookup and shall not use an email address or another provider claim to find or merge accounts.
 - **AP-005** A different Frontier subject shall result in a separate account.
