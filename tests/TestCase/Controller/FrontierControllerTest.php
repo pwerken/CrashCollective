@@ -143,6 +143,7 @@ class FrontierControllerTest extends TestCase
     {
         Configure::write('CrashCollective.frontier', [
             'clientId' => 'client-id',
+            'clientSecret' => 'client-secret',
             'authorizationEndpoint' => 'https://frontier.example.test/authorize',
             'tokenEndpoint' => 'https://frontier.example.test/token',
             'identityEndpoint' => 'https://frontier.example.test/identity',

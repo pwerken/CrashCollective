@@ -9,6 +9,7 @@ use App\Model\Service\AccountSessionManager;
 use App\Model\Service\FrontierIdentityLinker;
 use App\Model\Service\FrontierIdentityLinkingException;
 use Cake\Http\Response;
+use Cake\Log\Log;
 use Cake\Utility\Security;
 
 /**
@@ -42,6 +43,8 @@ class FrontierController extends AppController
                 $provider->authorizationUrl($state, $codeVerifier),
             );
         } catch (FrontierIdentityProviderException $exception) {
+            Log::warning('Frontier sign-in provider failure: ' . $exception->getMessage());
+
             return $this->problemResponse(
                 503,
                 'https://crashcollective.invalid/problems/provider-unavailable',

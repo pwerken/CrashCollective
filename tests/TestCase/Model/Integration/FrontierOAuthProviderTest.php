@@ -59,7 +59,7 @@ class FrontierOAuthProviderTest extends TestCase
                     parse_str((string)$request->getBody(), $body);
 
                     return $body['code_verifier'] === self::CODE_VERIFIER
-                        && !array_key_exists('client_secret', $body)
+                        && $body['client_secret'] === 'client-secret'
                         && $body['client_id'] === 'client-id';
                 },
             ],
@@ -131,7 +131,9 @@ class FrontierOAuthProviderTest extends TestCase
         );
 
         $this->expectException(FrontierIdentityProviderException::class);
-        $this->expectExceptionMessage('The Frontier token exchange failed.');
+        $this->expectExceptionMessage(
+            'The Frontier token exchange failed with status 502.',
+        );
 
         $this->provider()->exchange(
             'authorization-code',
@@ -144,6 +146,7 @@ class FrontierOAuthProviderTest extends TestCase
     {
         return new FrontierOAuthProvider(
             'client-id',
+            'client-secret',
             'https://frontier.example.test/authorize',
             'https://frontier.example.test/token',
             'https://frontier.example.test/identity',

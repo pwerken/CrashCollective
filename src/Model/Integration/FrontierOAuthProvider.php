@@ -15,6 +15,7 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
 {
     /**
      * @param string $clientId OAuth client ID.
+     * @param string $clientSecret OAuth client secret.
      * @param string $authorizationEndpoint Provider authorization URL.
      * @param string $tokenEndpoint Provider token URL.
      * @param string $identityEndpoint Provider identity URL.
@@ -23,6 +24,7 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
      */
     public function __construct(
         private string $clientId,
+        private string $clientSecret,
         private string $authorizationEndpoint,
         private string $tokenEndpoint,
         private string $identityEndpoint,
@@ -41,6 +43,7 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
         foreach (
             [
                 $this->clientId,
+                $this->clientSecret,
                 $this->authorizationEndpoint,
                 $this->tokenEndpoint,
                 $this->identityEndpoint,
@@ -64,6 +67,7 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
     {
         return new self(
             (string)Configure::read('CrashCollective.frontier.clientId', ''),
+            (string)Configure::read('CrashCollective.frontier.clientSecret', ''),
             (string)Configure::read(
                 'CrashCollective.frontier.authorizationEndpoint',
                 '',
@@ -119,6 +123,7 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
                 'code' => $authorizationCode,
                 'redirect_uri' => $this->redirectUri,
                 'client_id' => $this->clientId,
+                'client_secret' => $this->clientSecret,
                 'code_verifier' => $codeVerifier,
             ]);
         } catch (ClientExceptionInterface $exception) {
@@ -129,7 +134,11 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
         }
         if (!$tokenResponse->isOk()) {
             throw new FrontierIdentityProviderException(
-                'The Frontier token exchange failed.',
+                sprintf(
+                    'The Frontier token exchange failed with status %d%s.',
+                    $tokenResponse->getStatusCode(),
+                    $this->providerErrorDetail($tokenResponse->getStringBody()),
+                ),
             );
         }
         $token = $this->decodeResponse($tokenResponse->getStringBody());
@@ -158,7 +167,11 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
         }
         if (!$identityResponse->isOk()) {
             throw new FrontierIdentityProviderException(
-                'The Frontier identity request failed.',
+                sprintf(
+                    'The Frontier identity request failed with status %d%s.',
+                    $identityResponse->getStatusCode(),
+                    $this->providerErrorDetail($identityResponse->getStringBody()),
+                ),
             );
         }
         $identity = $this->decodeResponse($identityResponse->getStringBody());
@@ -217,6 +230,37 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
             ),
             '=',
         );
+    }
+
+    /**
+     * Extract an OAuth error without logging provider response contents.
+     *
+     * @param string $body Provider response body.
+     * @return string
+     */
+    private function providerErrorDetail(string $body): string
+    {
+        try {
+            $decoded = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            return '';
+        }
+        if (!is_array($decoded)) {
+            return '';
+        }
+
+        $error = $decoded['error'] ?? null;
+        $description = $decoded['error_description'] ?? null;
+        if (!is_string($error) && !is_string($description)) {
+            return '';
+        }
+
+        $detail = is_string($error) ? $error : '';
+        if (is_string($description) && $description !== '') {
+            $detail .= $detail === '' ? $description : ': ' . $description;
+        }
+
+        return $detail === '' ? '' : ' (' . $detail . ')';
     }
 
     /**
