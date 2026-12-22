@@ -40,6 +40,7 @@ final class RhinoSpotterUploadService
         $feedEvents = TableRegistry::getTableLocator()->get('PluginFeedEvents');
         $uploads = $this->depositEntities($account, $deposits, $bodies, $depositTable);
         $storedSources = $this->storeUploads(
+            $account,
             $uploads,
             $bodies,
             $depositTable,
@@ -159,6 +160,7 @@ final class RhinoSpotterUploadService
      * @return list<\App\Model\Entity\Deposit>
      */
     private function storeUploads(
+        Account $account,
         array $uploads,
         BodiesTable $bodies,
         DepositsTable $deposits,
@@ -167,6 +169,7 @@ final class RhinoSpotterUploadService
         $storedSources = [];
         $deposits->getConnection()->transactional(
             function () use (
+                $account,
                 $uploads,
                 $bodies,
                 $deposits,
@@ -201,6 +204,8 @@ final class RhinoSpotterUploadService
 
                     $storedDeposit->body_record_id = $storedBody->id;
                     $saved = $deposits->saveOrFail($storedDeposit);
+                    (new CrashBookmarkSynchronizer())
+                        ->synchronizeSource($account, $saved);
                     if ($changed) {
                         $feedEvents->upsert(
                             (int)$saved->account_id,

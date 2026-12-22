@@ -132,6 +132,29 @@ return function (RouteBuilder $routes): void {
                 'controller' => 'CrashJoin',
                 'action' => 'requestDecide',
             ])->setPass(['crashId', 'requestId']);
+            $v1->get('/crashes/{crashId}/sharing', [
+                'controller' => 'CrashSharing',
+                'action' => 'view',
+            ])->setPass(['crashId']);
+            $v1->put('/crashes/{crashId}/sharing', [
+                'controller' => 'CrashSharing',
+                'action' => 'update',
+            ])->setPass(['crashId']);
+            $v1->get('/crashes/{crashId}/sharing/include-rules', [
+                'controller' => 'CrashSharing',
+                'action' => 'ruleIndex',
+            ])->setPass(['crashId']);
+            $v1->post('/crashes/{crashId}/sharing/include-rules', [
+                'controller' => 'CrashSharing',
+                'action' => 'ruleAdd',
+            ])->setPass(['crashId']);
+            $v1->delete(
+                '/crashes/{crashId}/sharing/include-rules/{ruleId}',
+                [
+                    'controller' => 'CrashSharing',
+                    'action' => 'ruleDelete',
+                ],
+            )->setPass(['crashId', 'ruleId']);
             $v1->get('/account/join-requests', [
                 'controller' => 'CrashJoin',
                 'action' => 'accountRequestIndex',
