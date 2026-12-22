@@ -52,6 +52,13 @@ class StartupMigratorTest extends TestCase
             $this->assertContains('frontier_subject', $accountColumns);
             $this->assertNotContains('email', $accountColumns);
             $this->assertNotContains('password_hash', $accountColumns);
+            $depositColumns = array_column(
+                $connection->execute('PRAGMA table_info(deposits)')->fetchAll('assoc'),
+                'type',
+                'name',
+            );
+            $this->assertSame('FLOAT', strtoupper($depositColumns['planet_radius']));
+            $this->assertArrayNotHasKey('removed_at', $depositColumns);
             $table = $connection
                 ->execute(
                     "SELECT name FROM sqlite_master WHERE type = 'table' "
