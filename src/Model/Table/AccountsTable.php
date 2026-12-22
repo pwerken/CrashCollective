@@ -20,6 +20,9 @@ class AccountsTable extends Table
         $this->setTable('accounts');
         $this->setDisplayField('commander_display_name');
         $this->setPrimaryKey('id');
+        $this->hasOne('FrontierIdentities', [
+            'foreignKey' => 'account_id',
+        ]);
         $this->addBehavior('Timestamp', [
             'events' => [
                 'Model.beforeSave' => [

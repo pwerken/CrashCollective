@@ -9,6 +9,25 @@ namespace App\Model\Integration;
  * The provider owns authorization redirects and verified identity exchange.
  * It does not create, link, or recover CrashCollective accounts.
  */
-final class FrontierIdentityProvider
+interface FrontierIdentityProvider
 {
+    /**
+     * Build the provider authorization URL.
+     *
+     * @param string $state Opaque authorization state.
+     * @return string
+     */
+    public function authorizationUrl(string $state): string;
+
+    /**
+     * Exchange a provider callback for verified identity claims.
+     *
+     * @param string $authorizationCode Provider authorization code.
+     * @param string $state Opaque authorization state.
+     * @return \App\Model\Integration\FrontierIdentityClaims
+     */
+    public function exchange(
+        string $authorizationCode,
+        string $state,
+    ): FrontierIdentityClaims;
 }

@@ -17,6 +17,7 @@ use Cake\ORM\Entity;
  * @property int $plugin_feed_revision
  * @property \Cake\Chronos\Chronos $created_at
  * @property \Cake\Chronos\Chronos $updated_at
+ * @property \App\Model\Entity\FrontierIdentity|null $frontier_identity
  */
 class Account extends Entity
 {
@@ -26,6 +27,7 @@ class Account extends Entity
     protected array $_accessible = [
         '*' => true,
         'id' => false,
+        'frontier_identity' => false,
     ];
 
     /**
@@ -36,5 +38,6 @@ class Account extends Entity
         'plugin_key_ciphertext',
         'plugin_key_digest',
         'plugin_feed_revision',
+        'frontier_identity',
     ];
 }
