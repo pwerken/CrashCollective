@@ -4,14 +4,14 @@
 
 This plan delivers demoable product increments. Each milestone adds one usable flow before the project starts the next flow. Technical work belongs to the milestone that first needs it.
 
-Milestones 1 through 7 are pre-release development. They may include breaking changes. They do not require backwards compatibility or upgrade migrations.
+Milestones 1 through 10 are pre-release development. They may include breaking changes. They do not require backwards compatibility or upgrade migrations.
 
-The container deployment in milestone 7 is the first public release. Milestones 8 and later shall preserve compatibility for released behavior and provide upgrade migrations for released persistent data.
+The container deployment in milestone 11 is the first public release. Milestone 12 and later shall preserve compatibility for released behavior and provide upgrade migrations for released persistent data.
 
 ## Implementation progress
 
-- Current milestone: 7. Container deployment and first public release.
-- Next target: 7.1 Application image. Create the production Docker image after Frontier accounts work from source. Include the CakePHP application and built SPA assets.
+- Current milestone: 7. Body metadata and scouting data.
+- Next target: 7.1 Manual body metadata. Add manual body count and planet-type entry.
 - [x] Publish the browser API contract as an OpenAPI document before implementing real account behavior in milestone 5. Define request and response schemas, validation errors, authentication, and status codes from the [REST API design](design/rest-api-design.md).
 
 Mark a target complete only after its check passes. Mark a milestone complete only after its exit check passes. Update the current milestone and next target as work progresses.
@@ -108,18 +108,7 @@ This milestone delivers a demoable upload and download loop for one test account
 
 - [x] **Exit check:** multiple Frontier users can join a crash, match and share selected bookmarks, browse shared data, and receive correct additions, tombstones, and re-upserts. Permission, token-concurrency, matching, and cross-crash isolation tests pass.
 
-## 7. Container deployment and first public release
-
-1. [ ] **Application image:** Create the production Docker image after Frontier accounts work from source. Include the CakePHP application and built SPA assets.
-   **Check:** The container serves the SPA, browser API, and RhinoSpotter endpoint.
-2. [ ] **Persistent container data:** Store the SQLite database and other persistent data on a host bind mount.
-   **Check:** Replacing the application container retains data.
-3. [ ] **Container startup:** Run migrations once during startup before the web and worker processes. Prevent concurrent migration runs and abort startup on failure.
-   **Check:** Concurrent startup is safe, and migration failure prevents process startup.
-
-- [ ] **Exit check:** the first public release delivers the completed Frontier account and synchronization flows from a container, retains persistent data across replacement, and starts processes only after successful migrations.
-
-## 8. Body metadata and scouting data
+## 7. Body metadata and scouting data
 
 1. [ ] **Manual body metadata:** Add manual body count and planet-type entry.
    **Check:** Manual values appear in browsing and scouting results.
@@ -132,18 +121,7 @@ This milestone delivers a demoable upload and download loop for one test account
 
 - [ ] **Exit check:** manual metadata and explicit job results follow the source and failure rules, and the worker restarts without losing queued work.
 
-## 9. Location maps
-
-1. [ ] **Numbered location maps:** Add static maps for numbered locations with valid coordinate and radius data.
-   **Check:** Map tests cover valid coordinate bounds and missing radius behavior.
-2. [ ] **Unmapped records:** Keep unassigned locations and records without valid coordinates in list views only.
-   **Check:** List results retain unmapped records without rendering an invalid map point.
-3. [ ] **Map browsing:** Add maps to the private and crash bookmark views without weakening access control.
-   **Check:** A browser test shows only authorized map points.
-
-- [ ] **Exit check:** authorized mapped deposits appear on maps, while missing or invalid map data remains available in list results.
-
-## 10. Location commodities
+## 8. Location commodities
 
 1. [ ] **Commodity catalogue:** Add the planet-type catalogue and shared multi-select validation.
    **Check:** Catalogue validation tests reject unsupported values.
@@ -156,7 +134,7 @@ This milestone delivers a demoable upload and download loop for one test account
 
 - [ ] **Exit check:** private and shared commodity data passes validation, website and RhinoSpotter synchronization, privacy, union, moderator, anonymization, and scouting tests.
 
-## 11. Team coverage maps
+## 9. Team coverage maps
 
 Define the requirements and detailed design before implementation. This milestone shall preserve the privacy and authorization rules for private data and for each crash. It shall also account for RhinoSpotter's 9.0.0 map protocol without introducing a separate group identity into the plugin.
 
@@ -171,7 +149,7 @@ Define the requirements and detailed design before implementation. This mileston
 
 - [ ] **Exit check:** RhinoSpotter 9.0.0 and the website synchronize team coverage maps with correct ownership, privacy, crash access, retries, and stale-update handling.
 
-## 12. Post-release production hardening
+## 10. Post-release production hardening
 
 1. [ ] **Multi-database support:** Add MySQL and PostgreSQL integration setups and make all migrations and application tests pass on each supported engine.
    **Check:** The same schema and core feature contract tests pass on SQLite, MySQL, and PostgreSQL.
@@ -185,3 +163,25 @@ Define the requirements and detailed design before implementation. This mileston
    **Check:** A restored backup for SQLite, MySQL, and PostgreSQL contains the expected data.
 
 - [ ] **Exit check:** the complete user and plugin flows pass on every supported database. Deletion, concurrency, rate-limit, logging, startup, and restore checks pass.
+
+## 11. Container deployment and first public release
+
+1. [ ] **Application image:** Create the production Docker image after Frontier accounts work from source. Include the CakePHP application and built SPA assets.
+   **Check:** The container serves the SPA, browser API, and RhinoSpotter endpoint.
+2. [ ] **Persistent container data:** Store the SQLite database and other persistent data on a host bind mount.
+   **Check:** Replacing the application container retains data.
+3. [ ] **Container startup:** Run migrations once during startup before the web and worker processes. Prevent concurrent migration runs and abort startup on failure.
+   **Check:** Concurrent startup is safe, and migration failure prevents process startup.
+
+- [ ] **Exit check:** the first public release delivers the completed Frontier account and synchronization flows from a container, retains persistent data across replacement, and starts processes only after successful migrations.
+
+## 12. Location maps
+
+1. [ ] **Numbered location maps:** Add static maps for numbered locations with valid coordinate and radius data.
+   **Check:** Map tests cover valid coordinate bounds and missing radius behavior.
+2. [ ] **Unmapped records:** Keep unassigned locations and records without valid coordinates in list views only.
+   **Check:** List results retain unmapped records without rendering an invalid map point.
+3. [ ] **Map browsing:** Add maps to the private and crash bookmark views without weakening access control.
+   **Check:** A browser test shows only authorized map points.
+
+- [ ] **Exit check:** authorized mapped deposits appear on maps, while missing or invalid map data remains available in list results.
