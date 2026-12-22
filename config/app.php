@@ -71,7 +71,6 @@ return [
     ],
 
     'CrashCollective' => [
-        'dataPath' => DATA_DIR,
         'developmentAccountEmail' => env('DEVELOPMENT_ACCOUNT_EMAIL'),
         'developmentCommanderDisplayName' => env('DEVELOPMENT_COMMANDER_DISPLAY_NAME'),
         'developmentPluginKey' => env('DEVELOPMENT_PLUGIN_KEY'),

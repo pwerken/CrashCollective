@@ -43,14 +43,13 @@ class StartupMigrator
     }
 
     /**
-     * Create configured paths before SQLite opens its database file.
+     * Create persistent paths before SQLite opens its database file.
      *
      * @return void
      */
     private function ensurePersistentPathsExist(): void
     {
-        $dataPath = (string)Configure::read('CrashCollective.dataPath');
-        $this->ensureDirectoryExists($dataPath);
+        $this->ensureDirectoryExists(DATA_DIR);
 
         $connection = (string)Configure::read('Migrations.startup.connection', 'default');
         $config = ConnectionManager::getConfig($connection);
