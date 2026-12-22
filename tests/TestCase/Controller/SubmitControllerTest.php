@@ -9,6 +9,8 @@ use App\Model\Service\SourceBookmarkRemover;
 use Cake\Chronos\Chronos;
 use Cake\Core\Configure;
 use Cake\Datasource\ConnectionManager;
+use Cake\Log\Engine\ArrayLog;
+use Cake\Log\Log;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
 
@@ -20,12 +22,20 @@ class SubmitControllerTest extends TestCase
     private const SECOND_ACCOUNT_SUBJECT = 'submit-second-account-subject';
     private string $pluginKey;
     private string $secondPluginKey;
+    private ArrayLog $submitLog;
     private mixed $testNow;
 
     protected function setUp(): void
     {
         parent::setUp();
 
+        Log::setConfig('submit_test', [
+            'className' => ArrayLog::class,
+            'scopes' => ['submit'],
+        ]);
+        $engine = Log::engine('submit_test');
+        $this->assertInstanceOf(ArrayLog::class, $engine);
+        $this->submitLog = $engine;
         $this->testNow = Chronos::getTestNow();
 
         $connection = ConnectionManager::get('test');
@@ -55,6 +65,7 @@ class SubmitControllerTest extends TestCase
         );
         $connection->delete('bodies', ['system' => 'Test System']);
         Chronos::setTestNow($this->testNow);
+        Log::drop('submit_test');
 
         parent::tearDown();
     }
@@ -94,6 +105,12 @@ class SubmitControllerTest extends TestCase
             $this->assertSame($deposit['future_field'], $response['deposits'][0]['future_field']);
             $serverDepositId = $response['deposits'][0]['id'];
             $this->assertIsInt($serverDepositId);
+            $log = $this->lastSubmitLog();
+            $this->assertStringContainsString('result=success', $log);
+            $this->assertStringContainsString('action=upload', $log);
+            $this->assertStringContainsString('deposit_count=1', $log);
+            $this->assertStringNotContainsString($this->pluginKey, $log);
+            $this->assertStringNotContainsString('Fixture Commander', $log);
         }
 
         $connection = ConnectionManager::get('test');
@@ -155,6 +172,10 @@ class SubmitControllerTest extends TestCase
             );
             $this->assertSame(1, $response['rev']);
             $this->assertFalse($response['more']);
+            $this->assertStringContainsString(
+                'action=probe',
+                $this->lastSubmitLog(),
+            );
             if ($cursor === 0) {
                 $this->assertCount(1, $response['deposits']);
                 $this->assertSame($serverDepositId, $response['deposits'][0]['id']);
@@ -813,6 +834,16 @@ class SubmitControllerTest extends TestCase
 
         $this->assertResponseCode(401);
         $this->assertResponseNotContains('invalid-key');
+        $requestId = $this->_response->getHeaderLine('X-Request-Id');
+        $this->assertMatchesRegularExpression('/\A[0-9a-f]{16}\z/', $requestId);
+        $log = $this->lastSubmitLog();
+        $this->assertStringContainsString('result=rejected', $log);
+        $this->assertStringContainsString('status=401', $log);
+        $this->assertStringContainsString('code=invalid_access_key', $log);
+        $this->assertStringContainsString("request_id={$requestId}", $log);
+        $this->assertStringContainsString('key_present=true', $log);
+        $this->assertStringContainsString('key_length=11', $log);
+        $this->assertStringNotContainsString('invalid-key', $log);
         $this->assertJsonStringEqualsJsonString(
             '{"error":{"code":"invalid_access_key","message":"The access key is not valid."}}',
             (string)$this->_response->getBody(),
@@ -826,6 +857,10 @@ class SubmitControllerTest extends TestCase
         ]);
 
         $this->assertResponseCode(400);
+        $log = $this->lastSubmitLog();
+        $this->assertStringContainsString('code=invalid_deposits', $log);
+        $this->assertStringContainsString('account_id=', $log);
+        $this->assertStringNotContainsString($this->pluginKey, $log);
         $this->assertJsonStringEqualsJsonString(
             '{"error":{"code":"invalid_deposits","message":"The deposits field shall be an array."}}',
             (string)$this->_response->getBody(),
@@ -1466,5 +1501,13 @@ class SubmitControllerTest extends TestCase
         return $this->getTableLocator()
             ->get('Accounts')
             ->get($this->accountId());
+    }
+
+    private function lastSubmitLog(): string
+    {
+        $messages = $this->submitLog->read();
+        $this->assertNotEmpty($messages);
+
+        return $messages[array_key_last($messages)];
     }
 }

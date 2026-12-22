@@ -7,6 +7,8 @@ use App\Model\Exception\InvalidFeedCursorException;
 use App\Model\Exception\InvalidUploadException;
 use App\Model\Service\RhinoSpotterUploadService;
 use Cake\Http\Response;
+use Cake\Log\Log;
+use Cake\Utility\Security;
 
 class SubmitController extends AppController
 {
@@ -17,15 +19,33 @@ class SubmitController extends AppController
      */
     public function submit(): Response
     {
+        $requestId = bin2hex(Security::randomBytes(8));
+        $this->response = $this->response->withHeader(
+            'X-Request-Id',
+            $requestId,
+        );
         $accessKey = $this->request->getData('access_key');
         $account = $this->fetchTable('Accounts')->findByPluginKey($accessKey);
 
         if ($account === null) {
+            $this->logRejected(
+                $requestId,
+                'invalid_access_key',
+                $accessKey,
+            );
+
             return $this->invalidAccessKeyResponse();
         }
 
         $deposits = $this->request->getData('deposits');
         if (!is_array($deposits) || !array_is_list($deposits)) {
+            $this->logRejected(
+                $requestId,
+                'invalid_deposits',
+                accountId: (int)$account->id,
+                depositCount: is_countable($deposits) ? count($deposits) : null,
+            );
+
             return $this->jsonResponse(400, [
                 'error' => [
                     'code' => 'invalid_deposits',
@@ -35,6 +55,13 @@ class SubmitController extends AppController
         }
 
         if (count($deposits) > 50) {
+            $this->logRejected(
+                $requestId,
+                'too_many_deposits',
+                accountId: (int)$account->id,
+                depositCount: count($deposits),
+            );
+
             return $this->jsonResponse(400, [
                 'error' => [
                     'code' => 'too_many_deposits',
@@ -46,6 +73,12 @@ class SubmitController extends AppController
         if ($deposits === []) {
             $after = $this->afterCursor();
             if ($after === null) {
+                $this->logRejected(
+                    $requestId,
+                    'invalid_after',
+                    accountId: (int)$account->id,
+                );
+
                 return $this->invalidCursorResponse(
                     'The after field shall be a non-negative integer.',
                 );
@@ -61,8 +94,26 @@ class SubmitController extends AppController
                     $includeDeleted,
                 );
             } catch (InvalidFeedCursorException $exception) {
+                $this->logRejected(
+                    $requestId,
+                    'invalid_after',
+                    accountId: (int)$account->id,
+                );
+
                 return $this->invalidCursorResponse($exception->getMessage());
             }
+
+            Log::info($this->eventMessage([
+                'result' => 'success',
+                'request_id' => $requestId,
+                'status' => 200,
+                'account_id' => (int)$account->id,
+                'action' => 'probe',
+                'after' => $after,
+                'returned' => count($page['deposits']),
+                'revision' => $page['revision'],
+                'more' => $page['more'] ? 'true' : 'false',
+            ]), ['scope' => 'submit']);
 
             return $this->jsonResponse(200, [
                 'rev' => $page['revision'],
@@ -74,6 +125,14 @@ class SubmitController extends AppController
         try {
             $body = (new RhinoSpotterUploadService())->upload($account, $deposits);
         } catch (InvalidUploadException $exception) {
+            $this->logRejected(
+                $requestId,
+                'invalid_deposit',
+                accountId: (int)$account->id,
+                depositCount: count($deposits),
+                index: $exception->index,
+            );
+
             return $this->jsonResponse(400, [
                 'error' => [
                     'code' => 'invalid_deposit',
@@ -83,7 +142,89 @@ class SubmitController extends AppController
             ]);
         }
 
+        Log::info($this->eventMessage([
+            'result' => 'success',
+            'request_id' => $requestId,
+            'status' => 200,
+            'account_id' => (int)$account->id,
+            'action' => 'upload',
+            'deposit_count' => count($deposits),
+            'revision' => $body['rev'],
+            'returned' => count($body['deposits']),
+        ]), ['scope' => 'submit']);
+
         return $this->jsonResponse(200, $body);
+    }
+
+    /**
+     * Log a rejected request without logging request credentials or payloads.
+     *
+     * @param string $requestId Request correlation ID.
+     * @param string $code Response error code.
+     * @param mixed $accessKey Submitted key, when the rejection is authentication.
+     * @param int|null $accountId Authenticated account ID.
+     * @param int|null $depositCount Submitted deposit count.
+     * @param int|null $index Invalid deposit index.
+     * @return void
+     */
+    private function logRejected(
+        string $requestId,
+        string $code,
+        mixed $accessKey = null,
+        ?int $accountId = null,
+        ?int $depositCount = null,
+        ?int $index = null,
+    ): void {
+        $fields = [
+            'result' => 'rejected',
+            'request_id' => $requestId,
+            'status' => $code === 'invalid_access_key' ? 401 : 400,
+            'code' => $code,
+        ];
+        if ($accountId !== null) {
+            $fields['account_id'] = $accountId;
+        }
+        if ($depositCount !== null) {
+            $fields['deposit_count'] = $depositCount;
+        }
+        if ($index !== null) {
+            $fields['index'] = $index;
+        }
+        if ($code === 'invalid_access_key') {
+            $fields['key_present'] = is_string($accessKey) && $accessKey !== ''
+                ? 'true'
+                : 'false';
+            if (is_string($accessKey)) {
+                $fields['key_length'] = strlen($accessKey);
+                if ($accessKey !== '') {
+                    $fields['key_fingerprint'] = substr(
+                        hash_hmac('sha256', $accessKey, Security::getSalt()),
+                        0,
+                        12,
+                    );
+                }
+            }
+        }
+
+        Log::warning($this->eventMessage($fields), ['scope' => 'submit']);
+    }
+
+    /**
+     * Build a single-line structured log event.
+     *
+     * @param array<string, bool|int|string> $fields Event fields.
+     * @return string
+     */
+    private function eventMessage(array $fields): string
+    {
+        $pairs = [];
+        foreach ($fields as $name => $value) {
+            $pairs[] = $name . '=' . (is_bool($value)
+                ? ($value ? 'true' : 'false')
+                : $value);
+        }
+
+        return 'RhinoSpotter submit: ' . implode(' ', $pairs);
     }
 
     /**

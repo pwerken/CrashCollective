@@ -7,6 +7,8 @@ RhinoSpotter 8.5.0 keeps the existing `access_key`, `deposits`, `rev`, `after`, 
 
 - Implement the configured upload endpoint using RhinoSpotter's existing `POST` JSON shape: `access_key` and `deposits`. The documented team-server path is `/submit`.
 - Resolve the plaintext `access_key` to one commander using its keyed digest. The uploaded `commander` value is display data, not an authentication identity.
+- Log handled submit outcomes with a request ID, status, error code, account ID, and aggregate counts. Never log access keys, keyed digests, authorization headers, or bookmark payloads.
+- Give a rejected access key a non-reversible fingerprint derived with the application key. Use it only to correlate repeated invalid requests.
 - Accept the existing batch size (up to 50). Repeated uploads are idempotent by `(commander, plugin bookmark ID)` and update the source record without creating duplicates.
 - Preserve uploaded field values and unknown fields. Store typed searchable fields separately from a serialized payload snapshot.
 - Do not infer deletions from a missing bookmark or upload batch: RhinoSpotter sends no upload deletion tombstones. Website removal is the explicit path for deleting a player's source bookmark.
