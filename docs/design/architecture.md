@@ -55,9 +55,9 @@ The milestones create responsibilities in these namespaces:
 | `App\Model\Entity` | Persisted domain records | 1-6 |
 | `App\Model\Table` | CakePHP ORM persistence and queries | 1-6 |
 | `App\Model\Service` | Transactions and workflows for synchronization, browsing, crashes, and accounts | 1-6 |
-| `App\Model\Policy` | Repeatable matching and attribution rules | 2 and 5 |
-| `App\Model\Integration` | External provider boundaries | 6 |
-| `App\Security` | Cryptographic and credential operations | 1 and 6 |
+| `App\Model\Policy` | Repeatable matching and attribution rules | 2 and 6 |
+| `App\Model\Integration` | External provider boundaries | 5 |
+| `App\Security` | Cryptographic and credential operations | 1 and 5 |
 | `App\Startup` | Container and migration startup coordination | 1 and 7 |
 
 Domain model classes under `App\Model` follow the table names and relationships in [data-model.md](data-model.md).

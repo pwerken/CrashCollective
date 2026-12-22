@@ -11,7 +11,7 @@ The container deployment in milestone 7 is the first public release. Milestones 
 ## Implementation progress
 
 - Current milestone: 5. Frontier accounts and plugin credentials.
-- Next target: 5.1-5.2 Frontier account login. Complete the integration boundary and real account sign-in flow next.
+- Next target: 5.2 Real accounts. Replace development-only access with Frontier account sign-in, sign-out, session handling, and account preferences.
 - [x] Keep the initial development account and key outside source control.
 - [x] Publish the browser API contract as an OpenAPI document before implementing real account behavior in milestone 5. Define request and response schemas, validation errors, authentication, and status codes from the [REST API design](design/rest-api-design.md).
 
@@ -73,7 +73,7 @@ This milestone delivers a demoable upload and download loop for one development 
 
 ## 5. Frontier accounts and plugin credentials
 
-1. [ ] **Frontier integration boundary:** Add the one-to-one Frontier identity relationship and an identity-provider boundary. Keep OAuth disabled until the application key is available.
+1. [x] **Frontier integration boundary:** Add the one-to-one Frontier identity relationship and an identity-provider boundary. Keep OAuth disabled until the application key is available.
    **Check:** Substitute-provider tests cover account linking, sign-in, and recovery rules.
 2. [ ] **Real accounts:** Replace development-only access with Frontier account sign-in, sign-out, session handling, and account preferences. Do not expose application data to logged-out visitors.
    **Check:** Session, logged-out access, and provider failure tests pass.
