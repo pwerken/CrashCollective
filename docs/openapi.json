@@ -1587,7 +1587,7 @@
         "required": [
           "bookmark_count",
           "system_count",
-          "body_count",
+          "crash_count",
           "latest_received_at",
           "plugin_key_active",
           "recent_bookmarks"
@@ -1602,7 +1602,7 @@
             "type": "integer",
             "minimum": 0
           },
-          "body_count": {
+          "crash_count": {
             "type": "integer",
             "minimum": 0
           },

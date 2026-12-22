@@ -97,7 +97,7 @@ type PluginAccessKeyResponse = {
 type Overview = {
   bookmark_count: number;
   system_count: number;
-  body_count: number;
+  crash_count: number;
   latest_received_at: string | null;
   plugin_key_active: boolean;
   recent_bookmarks: Bookmark[];
@@ -1594,8 +1594,8 @@ onUnmounted(() => clearTimeout(refreshTimer));
               <strong>{{ overview.system_count }}</strong>
             </article>
             <article class="summary-card">
-              <span>Bodies</span>
-              <strong>{{ overview.body_count }}</strong>
+              <span>Crashes</span>
+              <strong>{{ overview.crash_count }}</strong>
             </article>
             <article class="summary-card">
               <span>RhinoSpotter key</span>

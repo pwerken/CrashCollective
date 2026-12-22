@@ -28,7 +28,7 @@ final class BookmarkBrowser
      * @return array{
      *     bookmark_count: int,
      *     system_count: int,
-     *     body_count: int,
+     *     crash_count: int,
      *     latest_received_at: string|null,
      *     plugin_key_active: bool,
      *     recent_bookmarks: list<array<string, bool|float|int|string|null>>
@@ -49,12 +49,10 @@ final class BookmarkBrowser
             ->disableHydration()
             ->all()
             ->count();
-        $bodies = $deposits
-            ->find('browser', account_id: $accountId)
-            ->select(['Deposits.body_record_id'])
-            ->groupBy(['Deposits.body_record_id'])
-            ->disableHydration()
-            ->all()
+        /** @var \App\Model\Table\CrashMembershipsTable $memberships */
+        $memberships = TableRegistry::getTableLocator()->get('CrashMemberships');
+        $crashCount = $memberships->find()
+            ->where(['account_id' => $accountId])
             ->count();
         $recent = $deposits
             ->find('browser', account_id: $accountId)
@@ -74,7 +72,7 @@ final class BookmarkBrowser
         return [
             'bookmark_count' => $bookmarkCount,
             'system_count' => $systems,
-            'body_count' => $bodies,
+            'crash_count' => $crashCount,
             'latest_received_at' => $recentBookmarks[0]['received_at'] ?? null,
             'plugin_key_active' => $account->plugin_key_digest !== null,
             'recent_bookmarks' => $recentBookmarks,

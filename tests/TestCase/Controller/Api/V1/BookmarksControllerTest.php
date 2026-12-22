@@ -90,6 +90,7 @@ class BookmarksControllerTest extends TestCase
     protected function tearDown(): void
     {
         $connection = ConnectionManager::get('test');
+        $connection->delete('crashes', ['name' => 'Overview Test Crash']);
         $accountIds = [
             $this->accountId(self::ACCOUNT_SUBJECT),
             $this->accountId(self::OTHER_ACCOUNT_SUBJECT),
@@ -109,6 +110,27 @@ class BookmarksControllerTest extends TestCase
 
     public function testOverviewReturnsAccountSummaryAndRecentBookmarks(): void
     {
+        $connection = ConnectionManager::get('test');
+        $timestamp = date('Y-m-d H:i:s');
+        $connection->insert('crashes', [
+            'name' => 'Overview Test Crash',
+            'description' => null,
+            'is_public' => false,
+            'created_at' => $timestamp,
+            'updated_at' => $timestamp,
+        ]);
+        $crashId = (int)$connection->selectQuery()
+            ->select(['id'])
+            ->from('crashes')
+            ->where(['name' => 'Overview Test Crash'])
+            ->execute()
+            ->fetch('assoc')['id'];
+        $connection->insert('crash_memberships', [
+            'crash_id' => $crashId,
+            'account_id' => $this->accountId(self::ACCOUNT_SUBJECT),
+            'role' => 'member',
+            'created_at' => $timestamp,
+        ]);
         $this->get('/api/v1/overview');
 
         $this->assertResponseOk();
@@ -117,7 +139,7 @@ class BookmarksControllerTest extends TestCase
         $body = $this->responseBody()['data'];
         $this->assertSame(28, $body['bookmark_count']);
         $this->assertSame(1, $body['system_count']);
-        $this->assertSame(1, $body['body_count']);
+        $this->assertSame(1, $body['crash_count']);
         $this->assertFalse($body['plugin_key_active']);
         $this->assertSame(
             $body['recent_bookmarks'][0]['received_at'],
