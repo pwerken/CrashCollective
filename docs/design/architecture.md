@@ -42,7 +42,7 @@ Use CakePHP's MVC structure for application code:
 - Table classes own persistence queries, ORM associations, validation, and model events. They do not decide access policy or coordinate product workflows.
 - Entity classes represent persisted data. They contain no workflow orchestration and no external integration access.
 - Model service classes under `App\Model\Service` coordinate one product workflow. They own transaction boundaries and call tables, policies, and integrations.
-- Policy classes under `App\Model\Policy` decide repeatable domain rules. They do not read requests or return HTTP responses.
+- Policy classes under `App\Policy` decide authorization for request resources. They do not read requests, coordinate transactions, or replace collection filters.
 - Model integration classes under `App\Model\Integration` isolate external provider protocols. Keep Frontier exchange details inside its integration boundary.
 - Startup classes prepare or verify process requirements. They do not contain domain workflows.
 - Vue components remain the browser view layer. CakePHP view classes remain limited to application bootstrap and Ajax rendering that the SPA or framework requires.
@@ -59,10 +59,10 @@ The milestones create responsibilities in these namespaces:
 | `App\Model\Entity` | Persisted domain records | 1-6 |
 | `App\Model\Table` | CakePHP ORM persistence and queries | 1-6 |
 | `App\Model\Service` | Transactions and workflows for synchronization, browsing, crashes, and accounts | 1-6 |
-| `App\Model\Policy` | Repeatable matching and attribution rules | 2 and 6 |
-| `App\Model\Integration` | External provider boundaries | 5 |
+| `App\Policy` | CakePHP Authorization resource policies | 6 |
+| `App\Model\Integration` | External provider protocols and response mapping | 5 and 7 |
 | `App\Security` | Cryptographic and credential operations | 1 and 5 |
-| `App\Startup` | Container and migration startup coordination | 1 and 7 |
+| `App\Startup` | Container and migration startup coordination | 1 and 11 |
 
 Domain model classes under `App\Model` follow the table names and relationships in [data-model.md](data-model.md).
 

@@ -17,7 +17,7 @@ RhinoSpotter 9.0.0 keeps the existing `access_key`, `deposits`, `rev`, `after`, 
 - Resolve a missing system address only through an explicit system-name lookup; an upload with no resolvable address becomes `failed`. Resolve body ID and radius from the matching Spansh body when the system address is available.
 - Mark a pending upload `failed` after a completed resolver attempt cannot produce all required identity values. Store a concise, account-safe reason and do not queue another attempt automatically.
 - A newer upload for the same `(account, plugin bookmark ID)` replaces the pending state and sets it back to `pending`, allowing one new resolution attempt. An explicit account retry also sets the row to `pending` and queues one job.
-- Do not advertise the optional RhinoSpotter 9.0.0 `maps` feature before implementation milestone 11 completes its requirements and design.
+- Do not advertise the optional RhinoSpotter 9.0.0 `maps` feature before implementation milestone 9 completes its requirements and design.
 - During the location commodities milestone, add support for `seen_owner` and advertise it only after the synchronization path is implemented. Map RhinoSpotter seen-material records to the existing location-commodity records, not to deposits.
 
 ## Download protocol
@@ -50,9 +50,9 @@ The download feed must include the player's own source deposits and the deposits
 
 ## Sharing and matching
 
-On each eligible source upload, evaluate the player's effective rule for each crash and update only that crash's independent copy. Use the supported RhinoSpotter matching behavior: body and commodity (the wire field is `material`) plus the 120 m threshold for version 9.0.0. When radius data is missing, use the plugin's fallback: a radius from another bookmark on the body when available, otherwise equal latitude/longitude rounded to four decimals.
+Apply the sharing and persistence outcomes in SR-001 through SR-004, CC-001 through CC-006, and UR-001 through UR-005. The protocol-specific matching rule is body and commodity (`material`) within 120 m for version 9.0.0. Use a body or candidate radius when the source radius is missing; otherwise compare latitude and longitude rounded to four decimals.
 
-Store RhinoSpotter's `updated_at` value directly and record the server receipt time in `received_at`. Ignore older source state when updating a crash copy. Compare `updated_at` first; a non-null timestamp outranks null, and the most recently received upload breaks ties, including when both timestamps are null. Store the accepted source data and its ordering fields on the crash deposit row so they remain available if the source row is deleted.
+Compare `updated_at` before `received_at` for crash copy updates. A non-null timestamp outranks null, and receipt time breaks ties.
 
 For system/body identity, match corresponding external IDs when both records have them. Use names only when both records lack the corresponding ID; do not bridge a record with an ID to one without it, and keep conflicting IDs distinct.
 
@@ -61,5 +61,5 @@ For system/body identity, match corresponding external IDs when both records hav
 - RhinoSpotter merges downloaded deposits by body, commodity (the wire field is `material`), and proximity, not by server ID. It does not retain a crash ID and may keep only the latest incoming `server_id` on a locally merged deposit. The server sends each accessible row under its own stable ID and must re-upsert matching rows that remain accessible after sending a tombstone.
 - A `deleted` tombstone marks a known local bookmark as `deleted_on_server`; RhinoSpotter does not immediately hard-delete it. The requirement is to stop returning it as active and send the supported tombstone; players can remove flagged bookmarks through the plugin's settings.
 - RhinoSpotter 9.0.0 can synchronize seen materials only when the server advertises `seen_owner`. This existing CrashCollective feature is planned for the location commodities milestone. Before implementation, define the mapping between private records, per-crash unions, and RhinoSpotter's single local material set for a location.
-- RhinoSpotter 9.0.0 can synchronize coverage maps only when the server advertises `maps`. CrashCollective defers this feature until implementation milestone 11.
+- RhinoSpotter 9.0.0 can synchronize coverage maps only when the server advertises `maps`. CrashCollective defers this feature until implementation milestone 9.
 - Deletion and membership changes must be tested with deposits that match across multiple crashes and with a personal deposit matching a crash copy, because the plugin may merge them locally.

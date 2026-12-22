@@ -12,8 +12,9 @@ use Cake\ORM\TableRegistry;
 /**
  * Synchronizes eligible source deposits into independent crash copies.
  *
- * The synchronizer owns matching, update-order, attribution, and feed side
- * effects for one affected crash. It does not manage membership or rules.
+ * The synchronizer owns copy creation, copy update ordering, attribution,
+ * and feed publication for one affected crash. Matching is delegated to the
+ * matcher. Membership and sharing-rule management stay outside this class.
  */
 final class CrashBookmarkSynchronizer
 {

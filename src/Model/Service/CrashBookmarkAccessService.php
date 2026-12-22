@@ -12,8 +12,8 @@ use LogicException;
 /**
  * Resolves source and crash bookmarks visible through crash membership.
  *
- * The service owns overlap handling, access removals, and required re-upserts.
- * General browser filtering remains in the browsing boundary.
+ * The service owns feed publication and reconciliation after access changes.
+ * Bookmark visibility queries remain in the browsing boundary.
  */
 final class CrashBookmarkAccessService
 {

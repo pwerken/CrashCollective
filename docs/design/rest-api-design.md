@@ -158,7 +158,7 @@ The overview response shall include `pending_deposit_count` only when the count 
 
 Body metadata is read-only to clients. A successful explicit lookup replaces both stored values together. Return `202 Accepted` and a job resource from the lookup endpoint.
 
-There is no `PATCH /api/v1/bodies/{bodyId}` operation. A successful lookup returns both a planet type and a location count. Treat a count without a valid planet type, or a planet type without a valid count, as incomplete and save neither value. Keep a previous complete result after an incomplete or failed lookup.
+Apply the metadata completeness and preservation rules in LC-001 through LC-004.
 
 `GET /api/v1/systems` accepts a text `query`. `GET /api/v1/bodies` accepts `system_address` or exact `system_name`. Both return only entries associated with bookmarks or location records the current player can access. System results are grouped from body records; they do not grant access to deposits. A location list includes known numbered locations, available bookmark counts, and commodity-record presence. It may include `location_key=0` for unassigned bookmarks, but no commodity report is available for that key.
 

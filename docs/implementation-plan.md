@@ -97,7 +97,7 @@ This milestone delivers a demoable upload and download loop for one test account
    **Check:** Tests cover discovery and each token or approval lifecycle.
 4. [x] **Crash bookmark copies:** Create per-crash copies and add private-by-default share-everything and include rules for existing and future bookmarks.
    **Check:** Sharing changes affect the intended crash and no other crash.
-5. [x] **RhinoSpotter matching and merging:** Apply RhinoSpotter 9.0.0 bookmark matching, including the 120 m threshold and radius or coordinate fallback. Match shares directly into crash-owned copies without a source-to-copy mapping table. Defer the optional `maps` feature to milestone 11.
+5. [x] **RhinoSpotter matching and merging:** Apply RhinoSpotter 9.0.0 bookmark matching, including the 120 m threshold and radius or coordinate fallback. Match shares directly into crash-owned copies without a source-to-copy mapping table. Defer the optional `maps` feature to milestone 9.
    **Check:** Matching tests cover the required threshold and fallback cases and create the expected crash-owned copies.
 6. [x] **Crash browsing and download:** Add shared crash search and return accessible source and crash rows separately in the download feed.
    **Check:** A member can browse and download shared crash bookmarks without seeing another crash's data.

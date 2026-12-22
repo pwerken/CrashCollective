@@ -6,10 +6,7 @@ namespace App\Model\Service;
 use App\Model\Entity\Deposit;
 
 /**
- * Applies RhinoSpotter bookmark matching rules.
- *
- * The matcher owns body, material, distance, and radius fallback decisions.
- * Upload storage and sharing side effects stay in use-case services.
+ * Selects the nearest crash copy accepted by RhinoSpotter's matching rule.
  */
 final class RhinoSpotterBookmarkMatcher
 {

@@ -27,4 +27,5 @@ This index groups the design documents by topic. The requirements remain the sou
 
 ## 5 Bookmarks and location commodities
 
+- [Bookmark and deposit flow](design/flows/bookmark-deposit.md)
 - [Bookmark browsing and location commodities](design/browsing-location-design.md)
