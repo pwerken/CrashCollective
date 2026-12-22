@@ -11,7 +11,7 @@ The container deployment in milestone 7 is the first public release. Milestones 
 ## Implementation progress
 
 - Current milestone: 6. Crash membership and sharing.
-- Next target: 6.3 Join flows. Add authenticated public discovery, direct links or codes, token expiry, use limits, revocation, immediate joining, and moderator approval. Do not add invitations or account search.
+- Next target: 6.4 RhinoSpotter matching and merging. Apply RhinoSpotter 9.0.0 bookmark matching, including the 120 m threshold and radius or coordinate fallback. Merge matching shared bookmarks into crash-owned copies. Defer the optional `maps` feature to milestone 11.
 - [x] Publish the browser API contract as an OpenAPI document before implementing real account behavior in milestone 5. Define request and response schemas, validation errors, authentication, and status codes from the [REST API design](design/rest-api-design.md).
 
 Mark a target complete only after its check passes. Mark a milestone complete only after its exit check passes. Update the current milestone and next target as work progresses.
@@ -93,7 +93,7 @@ This milestone delivers a demoable upload and download loop for one test account
    **Check:** Membership and role permissions prevent unauthorized access and changes.
 2. [x] **Ownership rules:** Add moderator role changes, owner transfer, unique ownership, and deletion rules in transactions.
    **Check:** Ownership remains unique, and deletion fails while other members remain.
-3. [ ] **Join flows:** Add authenticated public discovery, direct links or codes, token expiry, use limits, revocation, immediate joining, and moderator approval. Do not add invitations or account search.
+3. [x] **Join flows:** Add authenticated public discovery, direct links or codes, token expiry, use limits, revocation, immediate joining, and moderator approval. Do not add invitations or account search.
    **Check:** Tests cover discovery and each token or approval lifecycle.
 4. [ ] **RhinoSpotter matching and merging:** Apply RhinoSpotter 9.0.0 bookmark matching, including the 120 m threshold and radius or coordinate fallback. Merge matching shared bookmarks into crash-owned copies. Defer the optional `maps` feature to milestone 11.
    **Check:** Matching tests cover the required threshold and fallback cases and create the expected crash-owned copies.

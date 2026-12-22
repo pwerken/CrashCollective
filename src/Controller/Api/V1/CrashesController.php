@@ -8,7 +8,9 @@ use App\Model\Entity\Account;
 use App\Model\Exception\CrashMembershipConflictException;
 use App\Model\Exception\CrashNotVisibleException;
 use App\Model\Exception\CrashPermissionException;
+use App\Model\Exception\InvalidCrashJoinException;
 use App\Model\Service\AccountSessionManager;
+use App\Model\Service\CrashJoinService;
 use App\Model\Service\CrashMembershipManager;
 use App\Model\Service\CrashOwnershipManager;
 use Cake\Http\Response;
@@ -68,6 +70,77 @@ class CrashesController extends AppController
                 'role' => 'owner',
             ],
         ])->withHeader('Location', '/api/v1/crashes/' . $crash->id);
+    }
+
+    /**
+     * List authenticated public crash discovery results.
+     *
+     * @return \Cake\Http\Response
+     */
+    public function publicIndex(): Response
+    {
+        if ($this->currentAccount() === null) {
+            return $this->authenticationProblem();
+        }
+        $values = $this->publicQueryValues();
+        if ($values instanceof Response) {
+            return $values;
+        }
+        try {
+            $cursor = $values['cursor'] === null
+                ? null
+                : (new CrashJoinService())->decodeCursor($values['cursor']);
+            $page = (new CrashJoinService())->publicCrashes(
+                $values['limit'],
+                $values['query'],
+                $values['sort'],
+                $values['direction'],
+                $cursor,
+            );
+        } catch (InvalidCrashJoinException $exception) {
+            return $this->validationProblem([[
+                'field' => 'cursor',
+                'code' => 'invalid',
+                'message' => $exception->getMessage(),
+            ]]);
+        }
+
+        return $this->jsonResponse(200, [
+            'data' => $page['data'],
+            'meta' => ['next_cursor' => $page['next_cursor']],
+        ]);
+    }
+
+    /**
+     * Read one authenticated public crash discovery result.
+     *
+     * @param string $crashId Crash ID.
+     * @return \Cake\Http\Response
+     */
+    public function publicView(string $crashId): Response
+    {
+        if ($this->currentAccount() === null) {
+            return $this->authenticationProblem();
+        }
+        if (preg_match('/\A[1-9][0-9]*\z/', $crashId) !== 1) {
+            return $this->validationProblem([[
+                'field' => 'crash_id',
+                'code' => 'invalid',
+                'message' => 'The crash_id field shall be a positive integer.',
+            ]]);
+        }
+        try {
+            $data = (new CrashJoinService())->publicCrash((int)$crashId);
+        } catch (CrashNotVisibleException $exception) {
+            return $this->problemResponse(
+                404,
+                'https://crashcollective.invalid/problems/not-found',
+                'Resource not found',
+                $exception->getMessage(),
+            );
+        }
+
+        return $this->jsonResponse(200, ['data' => $data]);
     }
 
     /**
@@ -181,6 +254,77 @@ class CrashesController extends AppController
         return [
             'name' => trim($name),
             'description' => $description,
+        ];
+    }
+
+    /**
+     * @return \Cake\Http\Response|array{
+     *   query: string,
+     *   sort: string,
+     *   direction: string,
+     *   limit: int,
+     *   cursor: string|null
+     * }
+     */
+    private function publicQueryValues(): array|Response
+    {
+        $errors = [];
+        $query = $this->request->getQuery('query', '');
+        if (!is_string($query) || mb_strlen($query) > 100) {
+            $errors[] = [
+                'field' => 'query',
+                'code' => 'invalid',
+                'message' => 'The query field shall contain at most 100 characters.',
+            ];
+        }
+        $sort = $this->request->getQuery('sort', 'name');
+        if (!is_string($sort) || !in_array($sort, ['name', 'created_at'], true)) {
+            $errors[] = [
+                'field' => 'sort',
+                'code' => 'invalid',
+                'message' => 'The sort field shall be name or created_at.',
+            ];
+        }
+        $direction = $this->request->getQuery('direction', 'asc');
+        if (
+            !is_string($direction)
+            || !in_array($direction, ['asc', 'desc'], true)
+        ) {
+            $errors[] = [
+                'field' => 'direction',
+                'code' => 'invalid',
+                'message' => 'The direction field shall be asc or desc.',
+            ];
+        }
+        $limitValue = $this->request->getQuery('limit', '25');
+        if (
+            !is_string($limitValue)
+            || preg_match('/\A(?:[1-9]|[1-9][0-9]|100)\z/', $limitValue) !== 1
+        ) {
+            $errors[] = [
+                'field' => 'limit',
+                'code' => 'invalid',
+                'message' => 'The limit field shall be between 1 and 100.',
+            ];
+        }
+        $cursor = $this->request->getQuery('cursor');
+        if ($cursor !== null && (!is_string($cursor) || $cursor === '')) {
+            $errors[] = [
+                'field' => 'cursor',
+                'code' => 'invalid',
+                'message' => 'The cursor field shall be an opaque string.',
+            ];
+        }
+        if ($errors !== []) {
+            return $this->validationProblem($errors);
+        }
+
+        return [
+            'query' => $query,
+            'sort' => $sort,
+            'direction' => $direction,
+            'limit' => (int)$limitValue,
+            'cursor' => $cursor,
         ];
     }
 

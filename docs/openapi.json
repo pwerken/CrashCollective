@@ -955,6 +955,613 @@
           }
         }
       }
+    },
+    "/public/crashes": {
+      "get": {
+        "tags": [
+          "Crashes"
+        ],
+        "summary": "List publicly discoverable crashes",
+        "operationId": "listPublicCrashes",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "created_at"
+              ],
+              "default": "name"
+            }
+          },
+          {
+            "name": "direction",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "default": "asc"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Public crash summaries.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicCrashCollection"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationProblem"
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ]
+      }
+    },
+    "/public/crashes/{crashId}": {
+      "get": {
+        "tags": [
+          "Crashes"
+        ],
+        "summary": "Read a publicly discoverable crash",
+        "operationId": "getPublicCrash",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CrashId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The public crash summary.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicCrashResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationProblem"
+          }
+        },
+        "security": [
+          {
+            "browserSession": []
+          }
+        ]
+      }
+    },
+    "/crashes/{crashId}/join-settings": {
+      "get": {
+        "tags": [
+          "Crashes"
+        ],
+        "summary": "Read crash join settings",
+        "operationId": "getCrashJoinSettings",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CrashId"
+          }
+        ],
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The crash join settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrashJoinSettingsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Crashes"
+        ],
+        "summary": "Replace crash join settings",
+        "operationId": "replaceCrashJoinSettings",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CrashId"
+          }
+        ],
+        "security": [
+          {
+            "browserSession": [],
+            "csrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CrashJoinSettings"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated crash join settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrashJoinSettingsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationProblem"
+          }
+        }
+      }
+    },
+    "/crashes/{crashId}/join-tokens": {
+      "get": {
+        "tags": [
+          "Crashes"
+        ],
+        "summary": "List crash join tokens",
+        "operationId": "listCrashJoinTokens",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CrashId"
+          }
+        ],
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Join token metadata.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrashJoinTokenCollection"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Crashes"
+        ],
+        "summary": "Create a crash join token",
+        "operationId": "createCrashJoinToken",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CrashId"
+          }
+        ],
+        "security": [
+          {
+            "browserSession": [],
+            "csrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CrashJoinTokenCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The created token. Its secret is shown only in this response.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedCrashJoinTokenResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationProblem"
+          }
+        }
+      }
+    },
+    "/crashes/{crashId}/join-tokens/{tokenId}": {
+      "delete": {
+        "tags": [
+          "Crashes"
+        ],
+        "summary": "Revoke a crash join token",
+        "operationId": "deleteCrashJoinToken",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CrashId"
+          },
+          {
+            "name": "tokenId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "security": [
+          {
+            "browserSession": [],
+            "csrfToken": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The token was revoked."
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationProblem"
+          }
+        }
+      }
+    },
+    "/crashes/{crashId}/join-requests": {
+      "post": {
+        "tags": [
+          "Crashes"
+        ],
+        "summary": "Request crash membership",
+        "operationId": "createCrashJoinRequest",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CrashId"
+          }
+        ],
+        "security": [
+          {
+            "browserSession": [],
+            "csrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CrashJoinRequestCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The join request.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrashJoinRequestResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationProblem"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Crashes"
+        ],
+        "summary": "List crash join requests",
+        "operationId": "listCrashJoinRequests",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CrashId"
+          }
+        ],
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The crash join requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrashJoinRequestCollection"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/account/join-requests": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "List the current player join requests",
+        "operationId": "listAccountJoinRequests",
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The player join requests.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrashJoinRequestCollection"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          }
+        }
+      }
+    },
+    "/crashes/{crashId}/join-requests/{requestId}": {
+      "get": {
+        "tags": [
+          "Crashes"
+        ],
+        "summary": "Read a crash join request",
+        "operationId": "getCrashJoinRequest",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CrashId"
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "security": [
+          {
+            "browserSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The join request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrashJoinRequestResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationProblem"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Crashes"
+        ],
+        "summary": "Approve or reject a crash join request",
+        "operationId": "decideCrashJoinRequest",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CrashId"
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "security": [
+          {
+            "browserSession": [],
+            "csrfToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CrashJoinRequestDecision"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The decided join request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrashJoinRequestResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationProblem"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1681,7 +2288,10 @@
       },
       "SystemSummaryCollection": {
         "type": "object",
-        "required": ["data", "meta"],
+        "required": [
+          "data",
+          "meta"
+        ],
         "properties": {
           "data": {
             "type": "array",
@@ -1696,7 +2306,10 @@
       },
       "BodySummaryCollection": {
         "type": "object",
-        "required": ["data", "meta"],
+        "required": [
+          "data",
+          "meta"
+        ],
         "properties": {
           "data": {
             "type": "array",
@@ -1711,7 +2324,10 @@
       },
       "LocationSummaryCollection": {
         "type": "object",
-        "required": ["data", "meta"],
+        "required": [
+          "data",
+          "meta"
+        ],
         "properties": {
           "data": {
             "type": "array",
@@ -1726,10 +2342,15 @@
       },
       "CursorMeta": {
         "type": "object",
-        "required": ["next_cursor"],
+        "required": [
+          "next_cursor"
+        ],
         "properties": {
           "next_cursor": {
-            "type": ["string", "null"]
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -1743,7 +2364,10 @@
         ],
         "properties": {
           "system_address": {
-            "type": ["integer", "null"]
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "system_name": {
             "type": "string"
@@ -1773,7 +2397,10 @@
             "minimum": 1
           },
           "body_id": {
-            "type": ["integer", "null"]
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "body_name": {
             "type": "string"
@@ -2026,6 +2653,444 @@
           },
           "message": {
             "type": "string"
+          }
+        }
+      },
+      "PublicCrash": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "description",
+          "is_public",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_public": {
+            "const": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PublicCrashResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PublicCrash"
+          }
+        }
+      },
+      "PublicCrashCollection": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicCrash"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/CursorMeta"
+          }
+        }
+      },
+      "CrashJoinSettings": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "link_enabled",
+          "link_requires_approval",
+          "public_join_enabled",
+          "public_join_requires_approval"
+        ],
+        "properties": {
+          "link_enabled": {
+            "type": "boolean"
+          },
+          "link_requires_approval": {
+            "type": "boolean"
+          },
+          "public_join_enabled": {
+            "type": "boolean"
+          },
+          "public_join_requires_approval": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CrashJoinSettingsResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CrashJoinSettings"
+          }
+        }
+      },
+      "CrashJoinToken": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "crash_id",
+          "token_type",
+          "use_policy",
+          "expires_at",
+          "created_by",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "crash_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "token_type": {
+            "type": "string",
+            "enum": [
+              "link",
+              "code"
+            ]
+          },
+          "use_policy": {
+            "type": "string",
+            "enum": [
+              "one-use",
+              "time-limited",
+              "permanent"
+            ]
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "created_by": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "CreatedCrashJoinToken": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "crash_id",
+          "token_type",
+          "use_policy",
+          "expires_at",
+          "created_by",
+          "created_at",
+          "token"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "crash_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "token_type": {
+            "type": "string",
+            "enum": [
+              "link",
+              "code"
+            ]
+          },
+          "use_policy": {
+            "type": "string",
+            "enum": [
+              "one-use",
+              "time-limited",
+              "permanent"
+            ]
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "created_by": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "CreatedCrashJoinTokenResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CreatedCrashJoinToken"
+          }
+        }
+      },
+      "CrashJoinTokenCollection": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CrashJoinToken"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/CursorMeta"
+          }
+        }
+      },
+      "CrashJoinTokenCreate": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "token_type",
+              "use_policy"
+            ],
+            "properties": {
+              "token_type": {
+                "type": "string",
+                "enum": [
+                  "link",
+                  "code"
+                ]
+              },
+              "use_policy": {
+                "type": "string",
+                "enum": [
+                  "one-use",
+                  "permanent"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "token_type",
+              "use_policy",
+              "expires_at"
+            ],
+            "properties": {
+              "token_type": {
+                "type": "string",
+                "enum": [
+                  "link",
+                  "code"
+                ]
+              },
+              "use_policy": {
+                "const": "time-limited"
+              },
+              "expires_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        ]
+      },
+      "CrashJoinRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "crash_id",
+          "account_id",
+          "method",
+          "status",
+          "requested_at",
+          "decided_at",
+          "decided_by"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "crash_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "account_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "link",
+              "code",
+              "public"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "rejected"
+            ]
+          },
+          "requested_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decided_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "decided_by": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
+          }
+        }
+      },
+      "CrashJoinRequestResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CrashJoinRequest"
+          }
+        }
+      },
+      "CrashJoinRequestCollection": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CrashJoinRequest"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/CursorMeta"
+          }
+        }
+      },
+      "CrashJoinRequestCreate": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "method"
+            ],
+            "properties": {
+              "method": {
+                "const": "public"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "method",
+              "token"
+            ],
+            "properties": {
+              "method": {
+                "const": "token"
+              },
+              "token": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255
+              }
+            }
+          }
+        ]
+      },
+      "CrashJoinRequestDecision": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "rejected"
+            ]
           }
         }
       }

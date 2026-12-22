@@ -26,5 +26,6 @@ class Crash extends Entity
         '*' => false,
         'name' => true,
         'description' => true,
+        'is_public' => true,
     ];
 }
