@@ -4,7 +4,7 @@ CrashCollective is a website and API for Elite Dangerous players to manage and s
 
 The project uses CakePHP 5, Vue 3, TypeScript, and Vite. Design and delivery planning are complete. Implementation is in progress.
 
-## Run from source
+## Install
 
 Use PHP 8.4.1 or newer, Node.js 20.19+ or 22.12+, and a PHP installation
 with PDO SQLite.
@@ -22,6 +22,14 @@ frontend dependency install.
 Copy `config/.env.example` to `config/.env` for local development. Keep the file
 outside source control. Configure the Frontier client ID, callback origin, and
 security salt before you start the application.
+
+## Test
+
+```bash
+composer check
+```
+
+## Run from source
 
 Start local development with fresh demo data:
 
@@ -58,12 +66,6 @@ The seed does not delete unrelated accounts or bookmarks. When a
 local non-development account already exists, the seed makes that account the
 owner of the owner-focused demo crashes and assigns it the seeded personal
 bookmarks. Sign in with your regular Frontier account to use that data.
-
-## Test
-
-```bash
-composer check
-```
 
 ## Project documents
 
