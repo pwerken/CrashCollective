@@ -461,7 +461,7 @@ final class BookmarkBrowser
             'longitude' => $deposit->longitude === null ? null : (float)$deposit->longitude,
             'heading' => $deposit->heading === null ? null : (float)$deposit->heading,
             'planet_radius' => $deposit->planet_radius === null
-                ? null
+                ? $this->bodyRadius($body)
                 : (float)$deposit->planet_radius,
             'material' => $deposit->material,
             'rigs' => $deposit->rigs === null ? null : (int)$deposit->rigs,
@@ -484,6 +484,17 @@ final class BookmarkBrowser
     private function date(?Chronos $date): ?string
     {
         return $date?->format(DateTimeInterface::ATOM);
+    }
+
+    /**
+     * @param mixed $body Body entity.
+     * @return float|null
+     */
+    private function bodyRadius(mixed $body): ?float
+    {
+        $radius = $body->radius ?? null;
+
+        return $radius === null ? null : (float)$radius;
     }
 
     /**

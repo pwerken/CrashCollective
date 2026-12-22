@@ -18,6 +18,10 @@ class SpanshBodyMetadataExtractorTest extends TestCase
                 'name' => 'Col 173 Sector LY-Q d5-13 A 1',
                 'isLandable' => true,
                 'subType' => 'Rocky ice world',
+                'gravity' => 0.42,
+                'surfaceTemperature' => 180.5,
+                'volcanismType' => 'Minor Silicate Vapour Geysers',
+                'radius' => 2439.7,
                 'signals' => [
                     'signals' => [
                         '$PlanetaryMiningLocation_Name;' => 12,
@@ -34,6 +38,13 @@ class SpanshBodyMetadataExtractorTest extends TestCase
         $this->assertSame(8, $result->bodyId);
         $this->assertSame('Rocky ice body', $result->planetType);
         $this->assertSame(12, $result->locationCount);
+        $this->assertSame(0.42, $result->gravity);
+        $this->assertSame(180.5, $result->surfaceTemperature);
+        $this->assertSame(
+            'Minor Silicate Vapour Geysers',
+            $result->volcanism,
+        );
+        $this->assertSame(2439700.0, $result->radius);
     }
 
     public function testRejectsIncompleteOrInvalidMetadata(): void
@@ -44,6 +55,9 @@ class SpanshBodyMetadataExtractorTest extends TestCase
             'name' => 'Target Body',
             'isLandable' => true,
             'subType' => 'Metal rich body',
+            'gravity' => 0.3,
+            'surfaceTemperature' => 200.0,
+            'radius' => 1500.0,
             'signals' => [
                 'signals' => [
                     '$PlanetaryMiningLocation_Name;' => 4,
@@ -54,6 +68,9 @@ class SpanshBodyMetadataExtractorTest extends TestCase
             array_replace($base, ['isLandable' => false]),
             array_replace($base, ['subType' => '']),
             array_replace($base, ['signals' => ['signals' => []]]),
+            array_replace($base, ['gravity' => 0]),
+            array_replace($base, ['surfaceTemperature' => null]),
+            array_replace($base, ['radius' => 0]),
             array_replace($base, [
                 'signals' => [
                     'signals' => [
@@ -87,6 +104,9 @@ class SpanshBodyMetadataExtractorTest extends TestCase
                 'name' => 'Target Body',
                 'isLandable' => true,
                 'subType' => 'Rocky body',
+                'gravity' => 0.1,
+                'surfaceTemperature' => 50.0,
+                'radius' => 1200.0,
                 'signals' => [
                     'signals' => [
                         '$PlanetaryMiningLocation_Name;' => 0,
@@ -105,18 +125,15 @@ class SpanshBodyMetadataExtractorTest extends TestCase
     public function testStoresCompleteMetadataOnTheBody(): void
     {
         $connection = ConnectionManager::get('test');
-        $connection->insert('bodies', [
-            'identity_key' => 'spansh-metadata-test',
+        /** @var \App\Model\Table\BodiesTable $bodies */
+        $bodies = $this->getTableLocator()->get('Bodies');
+        $initial = $bodies->newEntity([
             'system_address' => 123456,
             'system' => 'Metadata System',
             'body_id' => 8,
             'body' => 'Metadata Body',
         ]);
-        /** @var \App\Model\Table\BodiesTable $bodies */
-        $bodies = $this->getTableLocator()->get('Bodies');
-        $body = $bodies->find()
-            ->where(['identity_key' => 'spansh-metadata-test'])
-            ->firstOrFail();
+        $body = $bodies->storeUploadIdentity($initial);
 
         $saved = $bodies->storeSpanshMetadata(
             $body,
@@ -126,14 +143,32 @@ class SpanshBodyMetadataExtractorTest extends TestCase
                 'Metadata Body',
                 'High metal content body',
                 9,
+                0.4,
+                250.0,
+                null,
+                1500000.0,
             ),
         );
 
         $this->assertSame('High metal content body', $saved->planet_type);
         $this->assertSame(9, $saved->location_count);
+        $this->assertSame(0.4, $saved->gravity);
+        $this->assertSame(250.0, $saved->surface_temperature);
+        $this->assertNull($saved->volcanism);
+        $this->assertSame(1500000.0, $saved->radius);
         $this->assertNotNull($saved->spansh_checked_at);
+        $uploadedBody = $bodies->newEntity([
+            'system_address' => 123456,
+            'system' => 'Metadata System',
+            'body_id' => 8,
+            'body' => 'Metadata Body',
+            'radius' => 900000.0,
+        ]);
+        $storedUpload = $bodies->storeUploadIdentity($uploadedBody);
+        $this->assertSame(1500000.0, $storedUpload->radius);
         $connection->delete('bodies', [
-            'identity_key' => 'spansh-metadata-test',
+            'system_address' => 123456,
+            'body_id' => 8,
         ]);
     }
 

@@ -22,8 +22,9 @@ RhinoSpotter 9.0.0 can upload recorded map center, border, and drive-point data 
 - Fetch a count from Spansh only after an explicit player action by queueing a lookup job; show its pending/completed/failed status. Do not refresh a successfully fetched count automatically.
 - Use `GET /api/dump/<SystemAddress>`, identify the body by `bodyId`, read planet type from `subType`, and read the count from `signals.signals["$PlanetaryMiningLocation_Name;"]`.
 - A present integer count, including zero, and a valid planet type are required for a successful count lookup. If the count is present without a valid planet type, treat the response as incomplete and do not save either value from it. If the body/count is missing, the endpoint returns 404, the response is malformed, or the request fails, report that the lookup did not provide a count; do not silently store zero.
-- Treat planet type and location count as one complete metadata result. Do not save one when the other is missing or invalid.
-- Persist only `planet_type`, `location_count`, and `spansh_checked_at` on the body. The values always come from one explicit Spansh lookup.
+- Treat planet type, location count, gravity, surface temperature, radius, and optional volcanism as one metadata result.
+- Read `subType`, `signals.signals["$PlanetaryMiningLocation_Name;"]`, `gravity`, `surfaceTemperature`, `volcanismType`, and `radius` from the same Spansh body. Convert Spansh radius from kilometres to metres. Store gravity in g and temperature in kelvin.
+- Persist the fields and `spansh_checked_at` on the body. The deposit's uploaded `planet_radius` remains a protocol copy, but body radius is the canonical body property.
 - Preserve an existing complete result when a later lookup is malformed, incomplete, or failed.
 
 ## Location commodities

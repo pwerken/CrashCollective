@@ -63,6 +63,9 @@ class BodiesTable extends Table
                 'system',
                 'body_id',
                 'body',
+                'radius',
+                'planet_type',
+                'spansh_checked_at',
             ])
             ->where(['identity_key' => $identityKey])
             ->first();
@@ -72,7 +75,20 @@ class BodiesTable extends Table
             'system',
             'body_id',
             'body',
+            'radius',
         ]);
+        if (
+            ($values['radius'] ?? null) === null
+            || (
+                $body !== null
+                && (
+                    $body->spansh_checked_at !== null
+                    || $body->planet_type !== null
+                )
+            )
+        ) {
+            unset($values['radius']);
+        }
 
         if ($body === null) {
             $body = $uploadedBody;
@@ -107,6 +123,10 @@ class BodiesTable extends Table
             'planet_type' => $metadata->planetType,
             'location_count' => $metadata->locationCount,
             'spansh_checked_at' => Chronos::now(),
+            'gravity' => $metadata->gravity,
+            'surface_temperature' => $metadata->surfaceTemperature,
+            'volcanism' => $metadata->volcanism,
+            'radius' => $metadata->radius,
         ]);
 
         return $this->saveOrFail($body);

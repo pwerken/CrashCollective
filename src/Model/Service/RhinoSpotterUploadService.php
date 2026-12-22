@@ -107,6 +107,7 @@ final class RhinoSpotterUploadService
                 ['system' => '', 'body' => ''],
                 array_intersect_key($deposit, $bodyFields),
             );
+            $bodyValues['radius'] = $deposit['planet_radius'] ?? null;
             $bodyValues['system'] ??= '';
             $bodyValues['body'] ??= '';
             $body = $bodies->newEntity($bodyValues);

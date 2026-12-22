@@ -11,6 +11,10 @@ final readonly class SpanshBodyMetadata
      * @param string $bodyName Spansh body name.
      * @param string $planetType Normalized planet type.
      * @param int $locationCount Mining location count.
+     * @param float $gravity Surface gravity in g.
+     * @param float $surfaceTemperature Surface temperature in kelvin.
+     * @param string|null $volcanism Volcanism description.
+     * @param float $radius Planet radius in metres.
      */
     public function __construct(
         public int $systemAddress,
@@ -18,6 +22,10 @@ final readonly class SpanshBodyMetadata
         public string $bodyName,
         public string $planetType,
         public int $locationCount,
+        public float $gravity,
+        public float $surfaceTemperature,
+        public ?string $volcanism,
+        public float $radius,
     ) {
     }
 }

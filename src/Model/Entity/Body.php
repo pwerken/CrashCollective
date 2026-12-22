@@ -15,6 +15,10 @@ use Cake\ORM\Entity;
  * @property string|null $planet_type
  * @property int|null $location_count
  * @property \Cake\Chronos\Chronos|null $spansh_checked_at
+ * @property float|null $gravity
+ * @property float|null $surface_temperature
+ * @property string|null $volcanism
+ * @property float|null $radius
  */
 class Body extends Entity
 {
@@ -32,5 +36,9 @@ class Body extends Entity
         'planet_type' => true,
         'location_count' => true,
         'spansh_checked_at' => true,
+        'gravity' => true,
+        'surface_temperature' => true,
+        'volcanism' => true,
+        'radius' => true,
     ];
 }

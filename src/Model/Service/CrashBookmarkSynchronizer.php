@@ -142,6 +142,9 @@ final class CrashBookmarkSynchronizer
                 'account_id' => $account->id,
             ])
             ->first();
+        /** @var \App\Model\Table\BodiesTable $bodies */
+        $bodies = TableRegistry::getTableLocator()->get('Bodies');
+        $body = $bodies->get((int)$source->body_record_id);
         $candidates = $deposits->find()
             ->where([
                 'deposit_type' => 'crash',
@@ -154,6 +157,7 @@ final class CrashBookmarkSynchronizer
         $copy = (new RhinoSpotterBookmarkMatcher())->match(
             $source,
             $candidates,
+            $body->radius === null ? null : (float)$body->radius,
         );
         if ($copy !== null) {
             if ($this->isOlderOrEqual($source, $copy)) {

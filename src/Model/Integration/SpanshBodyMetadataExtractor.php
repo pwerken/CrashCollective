@@ -10,6 +10,7 @@ final class SpanshBodyMetadataExtractor
 {
     private const MINING_LOCATION_SIGNAL =
         '$PlanetaryMiningLocation_Name;';
+    private const METRES_PER_KILOMETRE = 1000.0;
 
     /**
      * Extract supported metadata for one target body.
@@ -50,10 +51,20 @@ final class SpanshBodyMetadataExtractor
             $locationCount = is_array($values)
                 ? $values[self::MINING_LOCATION_SIGNAL] ?? null
                 : null;
+            $gravity = $body['gravity'] ?? null;
+            $surfaceTemperature = $body['surfaceTemperature'] ?? null;
+            $radiusKm = $body['radius'] ?? null;
             if (
                 $planetType === null
                 || !is_int($locationCount)
                 || $locationCount < 0
+                || (!is_int($gravity) && !is_float($gravity))
+                || $gravity <= 0
+                || (!is_int($surfaceTemperature)
+                    && !is_float($surfaceTemperature))
+                || $surfaceTemperature < 0
+                || (!is_int($radiusKm) && !is_float($radiusKm))
+                || $radiusKm <= 0
             ) {
                 return null;
             }
@@ -64,6 +75,10 @@ final class SpanshBodyMetadataExtractor
                 $bodyName,
                 $planetType,
                 $locationCount,
+                (float)$gravity,
+                (float)$surfaceTemperature,
+                $this->volcanism($body['volcanismType'] ?? null),
+                (float)$radiusKm * self::METRES_PER_KILOMETRE,
             );
         }
 
@@ -91,5 +106,22 @@ final class SpanshBodyMetadataExtractor
         }
 
         return $planetType;
+    }
+
+    /**
+     * @param mixed $value Spansh volcanism value.
+     * @return string|null
+     */
+    private function volcanism(mixed $value): ?string
+    {
+        if (
+            !is_string($value)
+            || trim($value) === ''
+            || strcasecmp(trim($value), 'No volcanism') === 0
+        ) {
+            return null;
+        }
+
+        return trim($value);
     }
 }

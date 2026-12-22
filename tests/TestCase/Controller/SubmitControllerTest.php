@@ -138,6 +138,16 @@ class SubmitControllerTest extends TestCase
                 flags: JSON_THROW_ON_ERROR,
             ),
         );
+        $body = ConnectionManager::get('test')->selectQuery()
+            ->select(['radius'])
+            ->from('bodies')
+            ->where(['id' => $stored[0]['body_record_id']])
+            ->execute()
+            ->fetch('assoc');
+        $this->assertSame(
+            (float)$deposit['planet_radius'],
+            (float)$body['radius'],
+        );
 
         $bodies = $connection->selectQuery()
             ->select('*')

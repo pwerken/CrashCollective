@@ -23,14 +23,17 @@ final class RhinoSpotterBookmarkMatcher
      * @param list<\App\Model\Entity\Deposit> $candidates Crash deposits on the body.
      * @return \App\Model\Entity\Deposit|null
      */
-    public function match(Deposit $source, array $candidates): ?Deposit
-    {
+    public function match(
+        Deposit $source,
+        array $candidates,
+        ?float $bodyRadius = null,
+    ): ?Deposit {
         $material = mb_strtolower((string)$source->material);
         if ($material === '') {
             return null;
         }
 
-        $radius = $source->planet_radius;
+        $radius = $source->planet_radius ?? $bodyRadius;
         if ($radius === null) {
             foreach ($candidates as $candidate) {
                 if ($candidate->planet_radius !== null) {
