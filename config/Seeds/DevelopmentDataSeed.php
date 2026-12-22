@@ -259,23 +259,6 @@ class DevelopmentDataSeed extends BaseSeed
                 $timestamp,
             );
             $this->table('deposits')->insert($copy)->save();
-            $created = $this->fetchRow(
-                'SELECT id FROM deposits WHERE deposit_type = \'crash\' '
-                . "AND crash_id = {$crashId} "
-                . "AND body_record_id = {$source['body_record_id']} "
-                . "AND material = '{$source['material']}' "
-                . 'ORDER BY id DESC LIMIT 1',
-            );
-            if ($created === false) {
-                throw new RuntimeException(
-                    "Seed crash deposit {$pluginDepositId} was not created.",
-                );
-            }
-            $this->table('crash_deposit_sources')->insert([
-                'crash_id' => $crashId,
-                'source_deposit_id' => (int)$source['id'],
-                'crash_deposit_id' => (int)$created['id'],
-            ])->save();
         }
     }
 

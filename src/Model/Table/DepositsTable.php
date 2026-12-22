@@ -46,10 +46,6 @@ class DepositsTable extends Table
         $this->belongsTo('Crashes', [
             'foreignKey' => 'crash_id',
         ]);
-        $this->hasMany('CrashDepositSources', [
-            'foreignKey' => 'crash_deposit_id',
-            'dependent' => true,
-        ]);
     }
 
     /**

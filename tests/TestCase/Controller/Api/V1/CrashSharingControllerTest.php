@@ -101,7 +101,6 @@ class CrashSharingControllerTest extends TestCase
 
         $this->uploadDeposit(101, 'Monazite', '2026-12-23 12:00:00');
         $this->assertSame(2, $this->crashCopyCount($this->crashId));
-        $this->assertSame(1, $this->sourceCopyLinkCount($sourceOneId));
         $this->assertSame(
             '2026-12-23 12:00:00',
             $this->copyForSource($sourceOneId, $this->crashId)['updated_at'],
@@ -185,6 +184,78 @@ class CrashSharingControllerTest extends TestCase
         $this->assertResponseCode(404);
     }
 
+    public function testRhinoSpotterMatchingMergesThresholdRadiusAndCoordinateCases(): void
+    {
+        $this->enableSharingForBothMembers();
+        $this->uploadDeposit(401, 'Monazite');
+        $this->uploadOtherDeposit(
+            402,
+            'Monazite',
+            '2026-12-23 12:00:00',
+            10.25 + rad2deg(120 / 500000),
+        );
+
+        $this->assertSame(1, $this->crashCopyCount($this->crashId));
+        $this->uploadDeposit(401, 'Monazite', '2026-12-21 12:00:00');
+        $this->assertSame(
+            '2026-12-23 12:00:00',
+            $this->copyForSource(
+                $this->sourceId(self::OTHER_SUBJECT, 402),
+                $this->crashId,
+            )['updated_at'],
+        );
+
+        $this->uploadDeposit(
+            403,
+            'Monazite',
+            '2026-12-23 13:00:00',
+            latitude: 10.25 + rad2deg(241 / 500000),
+        );
+        $this->assertSame(2, $this->crashCopyCount($this->crashId));
+
+        $this->uploadDeposit(404, 'Alexandrite', radius: null);
+        $this->uploadDeposit(
+            405,
+            'Alexandrite',
+            '2026-12-23 14:00:00',
+            latitude: 10.25 + rad2deg(90 / 500000),
+            radius: null,
+        );
+        $this->assertSame(3, $this->crashCopyCount($this->crashId));
+
+        $this->uploadDeposit(
+            406,
+            'Painite',
+            latitude: 12.34564,
+            longitude: 33.45674,
+            radius: null,
+            bodyId: 13,
+            pluginBodyName: 'Sharing Test Body 13',
+        );
+        $this->uploadDeposit(
+            407,
+            'Painite',
+            '2026-12-23 15:00:00',
+            latitude: 12.345644,
+            longitude: 33.456744,
+            radius: null,
+            bodyId: 13,
+            pluginBodyName: 'Sharing Test Body 13',
+        );
+        $this->assertSame(4, $this->crashCopyCount($this->crashId));
+
+        $this->uploadDeposit(
+            408,
+            'Painite',
+            latitude: 12.345644,
+            longitude: 33.456744,
+            radius: null,
+            bodyId: 14,
+            pluginBodyName: 'Sharing Test Body 14',
+        );
+        $this->assertSame(5, $this->crashCopyCount($this->crashId));
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -192,10 +263,24 @@ class CrashSharingControllerTest extends TestCase
         int $pluginId,
         string $material,
         string $updatedAt = '2026-12-22 12:00:00',
+        ?float $latitude = 10.25,
+        float $longitude = 20.5,
+        ?float $radius = 500000,
+        int $bodyId = 12,
+        string $pluginBodyName = 'Sharing Test Body',
     ): array {
         return (new RhinoSpotterUploadService())->upload(
             $this->accountEntity(self::ACCOUNT_SUBJECT),
-            [$this->deposit($pluginId, $material, $updatedAt)],
+            [$this->deposit(
+                $pluginId,
+                $material,
+                $updatedAt,
+                $latitude,
+                $longitude,
+                $radius,
+                $bodyId,
+                $pluginBodyName,
+            )],
         );
     }
 
@@ -212,22 +297,42 @@ class CrashSharingControllerTest extends TestCase
     /**
      * @return array<string, mixed>
      */
+    private function uploadOtherDeposit(
+        int $pluginId,
+        string $material,
+        string $updatedAt = '2026-12-22 12:00:00',
+        ?float $latitude = 10.25,
+    ): array {
+        return (new RhinoSpotterUploadService())->upload(
+            $this->accountEntity(self::OTHER_SUBJECT),
+            [$this->deposit($pluginId, $material, $updatedAt, $latitude)],
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
     private function deposit(
         int $id,
         string $material,
         string $updatedAt = '2026-12-22 12:00:00',
+        ?float $latitude = 10.25,
+        float $longitude = 20.5,
+        ?float $radius = 500000,
+        int $bodyId = 12,
+        string $pluginBodyName = 'Sharing Test Body',
     ): array {
         return [
             'id' => $id,
             'system_address' => 123456789,
             'system' => 'Sharing Test System',
-            'body_id' => 12,
-            'body' => 'Sharing Test Body',
+            'body_id' => $bodyId,
+            'body' => $pluginBodyName,
             'location' => 3,
             'commander' => 'Sharing Test Commander',
-            'latitude' => 10.25,
-            'longitude' => 20.5,
-            'planet_radius' => 500000,
+            'latitude' => $latitude,
+            'longitude' => $longitude,
+            'planet_radius' => $radius,
             'material' => $material,
             'rigs' => 4,
             'updated_at' => $updatedAt,
@@ -285,6 +390,13 @@ class CrashSharingControllerTest extends TestCase
      */
     private function copyForSource(int $sourceId, int $crashId): array
     {
+        $source = ConnectionManager::get('test')->selectQuery()
+            ->select(['material'])
+            ->from('deposits')
+            ->where(['id' => $sourceId])
+            ->execute()
+            ->fetch('assoc');
+
         return ConnectionManager::get('test')->selectQuery()
             ->select([
                 'commander' => 'copy.commander',
@@ -292,27 +404,32 @@ class CrashSharingControllerTest extends TestCase
                 'updated_at' => 'copy.updated_at',
                 'payload_snapshot' => 'copy.payload_snapshot',
             ])
-            ->from(['link' => 'crash_deposit_sources'])
-            ->innerJoin(
-                ['copy' => 'deposits'],
-                ['copy.id = link.crash_deposit_id'],
-            )
+            ->from(['copy' => 'deposits'])
             ->where([
-                'link.crash_id' => $crashId,
-                'link.source_deposit_id' => $sourceId,
+                'copy.crash_id' => $crashId,
+                'copy.deposit_type' => 'crash',
+                'copy.material' => $source['material'],
             ])
+            ->orderBy(['copy.id' => 'DESC'])
             ->execute()
             ->fetch('assoc');
     }
 
-    private function sourceCopyLinkCount(int $sourceId): int
+    private function enableSharingForBothMembers(): void
     {
-        return (int)ConnectionManager::get('test')->selectQuery()
-            ->select(['count' => 'COUNT(*)'])
-            ->from('crash_deposit_sources')
-            ->where(['source_deposit_id' => $sourceId])
-            ->execute()
-            ->fetch('assoc')['count'];
+        $this->putJson("/api/v1/crashes/{$this->crashId}/sharing", [
+            'share_everything' => true,
+            'attribution_override' => null,
+        ]);
+        $this->assertResponseOk();
+
+        $this->session(['CrashCollective.account_id' => $this->otherAccountId]);
+        $this->putJson("/api/v1/crashes/{$this->crashId}/sharing", [
+            'share_everything' => true,
+            'attribution_override' => null,
+        ]);
+        $this->assertResponseOk();
+        $this->session(['CrashCollective.account_id' => $this->accountId]);
     }
 
     /**
@@ -345,6 +462,20 @@ class CrashSharingControllerTest extends TestCase
             ->select(['id'])
             ->from('accounts')
             ->where(['frontier_subject' => $subject])
+            ->execute()
+            ->fetch('assoc')['id'];
+    }
+
+    private function sourceId(string $subject, int $pluginDepositId): int
+    {
+        return (int)ConnectionManager::get('test')->selectQuery()
+            ->select(['id'])
+            ->from('deposits')
+            ->where([
+                'account_id' => $this->accountId($subject),
+                'plugin_deposit_id' => $pluginDepositId,
+                'deposit_type' => 'source',
+            ])
             ->execute()
             ->fetch('assoc')['id'];
     }

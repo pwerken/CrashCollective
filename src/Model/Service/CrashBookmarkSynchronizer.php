@@ -8,6 +8,7 @@ use App\Model\Entity\Body;
 use App\Model\Entity\Deposit;
 use App\Model\Entity\ShareIncludeRule;
 use App\Model\Policy\CrashAttributionPolicy;
+use App\Model\Policy\RhinoSpotterBookmarkMatcher;
 use Cake\ORM\TableRegistry;
 
 /**
@@ -129,8 +130,6 @@ final class CrashBookmarkSynchronizer
         Deposit $source,
         int $crashId,
     ): Deposit {
-        /** @var \App\Model\Table\CrashDepositSourcesTable $links */
-        $links = TableRegistry::getTableLocator()->get('CrashDepositSources');
         /** @var \App\Model\Table\DepositsTable $deposits */
         $deposits = TableRegistry::getTableLocator()->get('Deposits');
         /** @var \App\Model\Table\CrashShareSettingsTable $settings */
@@ -142,16 +141,20 @@ final class CrashBookmarkSynchronizer
                 'account_id' => $account->id,
             ])
             ->first();
-        /** @var \App\Model\Entity\CrashDepositSource|null $link */
-        $link = $links->find()
+        $candidates = $deposits->find()
             ->where([
+                'deposit_type' => 'crash',
                 'crash_id' => $crashId,
-                'source_deposit_id' => $source->id,
+                'body_record_id' => $source->body_record_id,
             ])
-            ->first();
-        if ($link !== null) {
-            /** @var \App\Model\Entity\Deposit $copy */
-            $copy = $deposits->get((int)$link->crash_deposit_id);
+            ->orderBy(['id' => 'ASC'])
+            ->all()
+            ->toList();
+        $copy = (new RhinoSpotterBookmarkMatcher())->match(
+            $source,
+            $candidates,
+        );
+        if ($copy !== null) {
             if ($this->isOlderOrEqual($source, $copy)) {
                 return $copy;
             }
@@ -193,14 +196,6 @@ final class CrashBookmarkSynchronizer
         ];
         $deposits->patchEntity($copy, $values);
         $saved = $deposits->saveOrFail($copy);
-        if ($link === null) {
-            $link = $links->newEntity([
-                'crash_id' => $crashId,
-                'source_deposit_id' => $source->id,
-                'crash_deposit_id' => $saved->id,
-            ]);
-            $links->saveOrFail($link);
-        }
 
         return $saved;
     }

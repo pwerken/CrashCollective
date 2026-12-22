@@ -52,22 +52,5 @@ class CreateCrashBookmarkSharing extends BaseMigration
                 'delete' => 'CASCADE',
             ])
             ->create();
-
-        $this->table('crash_deposit_sources')
-            ->addColumn('crash_id', 'integer')
-            ->addColumn('source_deposit_id', 'integer')
-            ->addColumn('crash_deposit_id', 'integer')
-            ->addIndex(['crash_id', 'source_deposit_id'], [
-                'name' => 'crash_deposit_sources_unique',
-                'unique' => true,
-            ])
-            ->addForeignKey('crash_id', 'crashes', 'id', ['delete' => 'CASCADE'])
-            ->addForeignKey('source_deposit_id', 'deposits', 'id', [
-                'delete' => 'CASCADE',
-            ])
-            ->addForeignKey('crash_deposit_id', 'deposits', 'id', [
-                'delete' => 'CASCADE',
-            ])
-            ->create();
     }
 }

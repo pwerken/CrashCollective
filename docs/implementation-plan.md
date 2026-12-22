@@ -11,7 +11,7 @@ The container deployment in milestone 7 is the first public release. Milestones 
 ## Implementation progress
 
 - Current milestone: 6. Crash membership and sharing.
-- Next target: 6.5 RhinoSpotter matching and merging. Apply RhinoSpotter 9.0.0 bookmark matching, including the 120 m threshold and radius or coordinate fallback. Merge matching shared bookmarks into crash-owned copies. Defer the optional `maps` feature to milestone 11.
+- Next target: 6.6 Crash browsing and download. Add shared crash search and return accessible source and crash rows separately in the download feed.
 - [x] Publish the browser API contract as an OpenAPI document before implementing real account behavior in milestone 5. Define request and response schemas, validation errors, authentication, and status codes from the [REST API design](design/rest-api-design.md).
 
 Mark a target complete only after its check passes. Mark a milestone complete only after its exit check passes. Update the current milestone and next target as work progresses.
@@ -97,7 +97,7 @@ This milestone delivers a demoable upload and download loop for one test account
    **Check:** Tests cover discovery and each token or approval lifecycle.
 4. [x] **Crash bookmark copies:** Create per-crash copies and add private-by-default share-everything and include rules for existing and future bookmarks.
    **Check:** Sharing changes affect the intended crash and no other crash.
-5. [ ] **RhinoSpotter matching and merging:** Apply RhinoSpotter 9.0.0 bookmark matching, including the 120 m threshold and radius or coordinate fallback. Merge matching shared bookmarks into crash-owned copies. Defer the optional `maps` feature to milestone 11.
+5. [x] **RhinoSpotter matching and merging:** Apply RhinoSpotter 9.0.0 bookmark matching, including the 120 m threshold and radius or coordinate fallback. Match shares directly into crash-owned copies without a source-to-copy mapping table. Defer the optional `maps` feature to milestone 11.
    **Check:** Matching tests cover the required threshold and fallback cases and create the expected crash-owned copies.
 6. [ ] **Crash browsing and download:** Add shared crash search and return accessible source and crash rows separately in the download feed.
    **Check:** A member can browse and download shared crash bookmarks without seeing another crash's data.

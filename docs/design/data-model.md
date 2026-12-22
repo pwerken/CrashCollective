@@ -80,12 +80,6 @@ erDiagram
         int crash_id PK,FK
         int account_id PK,FK
     }
-    CRASH_DEPOSIT_SOURCES {
-        int id PK
-        int crash_id FK
-        int source_deposit_id FK
-        int crash_deposit_id FK
-    }
     SHARE_INCLUDE_RULES {
         int id PK
         int crash_id FK
@@ -103,8 +97,6 @@ erDiagram
     CRASHES ||--o{ CRASH_SHARE_SETTINGS : has
     CRASH_SHARE_SETTINGS ||--o{ SHARE_INCLUDE_RULES : contains
     DEPOSITS o|--o{ SHARE_INCLUDE_RULES : selects
-    DEPOSITS ||--o{ CRASH_DEPOSIT_SOURCES : supplies
-    DEPOSITS ||--o{ CRASH_DEPOSIT_SOURCES : receives
 ```
 
 ### Location commodities
@@ -222,11 +214,6 @@ Return each accessible source or crash row as its own downloaded deposit; do not
 
 - Fields: `id`, `crash_id`, `account_id`, `target_type`, `system_address?`, `system_name?`, `body_record_id?`, `location_key?`, `source_deposit_id?`
 - Constraints: `(crash_id, account_id)` references the matching crash share setting. `target_type` is system, body, location, or source deposit. A system target stores its address when available and uses its name only when no address is present; a body target uses `body_record_id`; a location target uses `(body_record_id, location_key)` without referencing `locations`; a source target uses `source_deposit_id`. A source is eligible when `share_everything` is enabled or an include rule matches. Keep an existing crash deposit when a rule stops allowing future updates.
-
-### `crash_deposit_sources`
-
-- Fields: `id`, `crash_id`, `source_deposit_id`, `crash_deposit_id`
-- Constraints: unique `(crash_id, source_deposit_id)`. The mapping identifies the crash copy currently supplied by one source. It allows the matching workflow to merge multiple source mappings into one crash copy. Removing a source does not remove its crash copy.
 
 ## Location commodities
 
