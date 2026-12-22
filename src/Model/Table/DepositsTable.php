@@ -43,6 +43,13 @@ class DepositsTable extends Table
         $this->belongsTo('Bodies', [
             'foreignKey' => 'body_record_id',
         ]);
+        $this->belongsTo('Crashes', [
+            'foreignKey' => 'crash_id',
+        ]);
+        $this->hasMany('CrashDepositSources', [
+            'foreignKey' => 'crash_deposit_id',
+            'dependent' => true,
+        ]);
     }
 
     /**
@@ -91,6 +98,29 @@ class DepositsTable extends Table
             [
                 'errorField' => 'plugin_deposit_id',
                 'message' => 'A source deposit shall have a plugin deposit ID.',
+            ],
+        );
+        $rules->add(
+            static fn(Deposit $deposit): bool => $deposit->deposit_type === 'source'
+                || (
+                    $deposit->deposit_type === 'crash'
+                    && is_int($deposit->crash_id)
+                    && $deposit->account_id === null
+                    && $deposit->plugin_deposit_id === null
+                    && $deposit->payload_snapshot === null
+                ),
+            'depositOwnership',
+            [
+                'errorField' => 'crash_id',
+                'message' => 'A crash deposit shall belong only to a crash.',
+            ],
+        );
+        $rules->add(
+            $rules->existsInNullable('crash_id', 'Crashes'),
+            'crashExists',
+            [
+                'errorField' => 'crash_id',
+                'message' => 'The deposit crash does not exist.',
             ],
         );
 

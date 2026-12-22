@@ -9,6 +9,7 @@ use Cake\ORM\Entity;
  * @property int $id
  * @property string $deposit_type
  * @property int|null $account_id
+ * @property int|null $crash_id
  * @property int|null $plugin_deposit_id
  * @property int $body_record_id
  * @property int $location
@@ -37,7 +38,31 @@ class Deposit extends Entity
      * @var array<string, bool>
      */
     protected array $_accessible = [
-        '*' => true,
+        '*' => false,
         'id' => false,
+        'deposit_type' => true,
+        'account_id' => true,
+        'crash_id' => true,
+        'plugin_deposit_id' => true,
+        'body_record_id' => true,
+        'location' => true,
+        'commander' => true,
+        'latitude' => true,
+        'longitude' => true,
+        'heading' => true,
+        'planet_radius' => true,
+        'material' => true,
+        'rigs' => true,
+        'amount' => true,
+        'density' => true,
+        'terrain' => true,
+        'depleted' => true,
+        'depleted_at' => true,
+        'mined_again_at' => true,
+        'marked_at' => true,
+        'updated_at' => true,
+        'received_at' => true,
+        'payload_snapshot' => true,
+        'created_at' => true,
     ];
 }

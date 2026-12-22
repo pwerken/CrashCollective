@@ -13,4 +13,18 @@ use Cake\ORM\Entity;
  */
 class ShareIncludeRule extends Entity
 {
+    /**
+     * @var array<string, bool>
+     */
+    protected array $_accessible = [
+        '*' => false,
+        'crash_id' => true,
+        'account_id' => true,
+        'target_type' => true,
+        'system_address' => true,
+        'system_name' => true,
+        'body_record_id' => true,
+        'location_key' => true,
+        'source_deposit_id' => true,
+    ];
 }
