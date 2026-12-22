@@ -20,16 +20,14 @@ Copy `config/.env.example` to `config/.env` for local development. Keep the file
 outside source control. Configure the Frontier client ID, callback origin, and
 security salt before you start the application.
 
-Prepare persistent state once, build the SPA, and start CakePHP:
+Start local development with fresh demo data:
 
 ```bash
-bin/cake startup
-npm run build
-bin/cake server
+make run
 ```
 
-Run `bin/cake startup` from the startup process before starting any web
-workers. Do not run it in each web worker. The command aborts when a database
+This command runs startup migrations, forces the `DevelopmentData` seed, builds
+the SPA, and starts CakePHP. The startup command aborts when a database
 migration fails.
 
 Open `http://localhost:8765`. The browser API smoke endpoint is
@@ -38,16 +36,6 @@ Open `http://localhost:8765`. The browser API smoke endpoint is
 
 Open the local Swagger UI at `http://localhost:8765/api/docs`. The OpenAPI
 document is available at `http://localhost:8765/api/openapi.json`.
-
-## Development data
-
-The `make run` command starts local development with fresh demo data. It runs
-the startup migrations, forces the `DevelopmentData` seed, builds the SPA, and
-starts CakePHP:
-
-```bash
-make run
-```
 
 To run the seed without the server:
 
@@ -63,8 +51,7 @@ The seed creates these development accounts:
 - `development-member`
 - `development-outsider`
 
-Run the seed again with `--force` when you need to restore its dummy crashes and
-bookmarks. The seed does not delete unrelated accounts or bookmarks. When a
+The seed does not delete unrelated accounts or bookmarks. When a
 local non-development account already exists, the seed makes that account the
 owner of the owner-focused demo crashes and assigns it the seeded personal
 bookmarks. Sign in with your regular Frontier account to use that data.
