@@ -13,6 +13,7 @@ This index groups the design documents by topic. The requirements remain the sou
 
 ## 3 Accounts and crashes
 
+- [Frontier PKCE authentication](design/frontier-pkce-authentication.md)
 - [Account access flow](design/flows/account-access.md)
 - [Account deletion flow](design/flows/account-deletion.md)
 - [Crash creation and joining flows](design/flows/crash-creation-and-joining.md)
