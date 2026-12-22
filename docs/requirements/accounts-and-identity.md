@@ -10,7 +10,6 @@
 
 - **AP-002** The system shall associate each account with exactly one stable Frontier subject. Each Frontier subject shall identify at most one account.
 - **AP-003** On a player's first sign-in, the system shall create an account from the stable Frontier subject.
-- **AP-004** The system shall use the stable Frontier subject for account lookup and shall not use an email address or another provider claim to find or merge accounts.
 - **AP-005** A different Frontier subject shall result in a separate account.
 - **AP-006** The system shall not request or retain a Frontier email address.
 - **AP-007** The system shall not accept local password credentials for a Frontier-linked account.
