@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace App\Model\Table;
 
 use App\Model\Entity\Account;
-use App\Security\PluginKeyDigest;
+use App\Security\PluginKeyProtection;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
@@ -87,7 +87,7 @@ class AccountsTable extends Table
         return $this->find()
             ->select(['id'])
             ->where([
-                'plugin_key_digest' => PluginKeyDigest::hash($accessKey),
+                'plugin_key_digest' => PluginKeyProtection::digest($accessKey),
             ])
             ->first();
     }

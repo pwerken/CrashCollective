@@ -5,8 +5,7 @@ namespace App\Model\Service;
 
 use App\Model\Entity\Account;
 use App\Model\Exception\PluginKeyAlreadyExistsException;
-use App\Security\PluginKeyCipher;
-use App\Security\PluginKeyDigest;
+use App\Security\PluginKeyProtection;
 use Cake\Chronos\Chronos;
 use Cake\ORM\TableRegistry;
 use Cake\Utility\Security;
@@ -45,7 +44,7 @@ final class PluginKeyManager
         }
 
         return [
-            'access_key' => PluginKeyCipher::decrypt(
+            'access_key' => PluginKeyProtection::decrypt(
                 $account->plugin_key_ciphertext,
             ),
             'issued_at' => $account->plugin_key_issued_at->format(
@@ -70,8 +69,8 @@ final class PluginKeyManager
             function () use ($account, $accounts): array {
                 $pluginKey = 'cc_' . Security::randomString(64);
                 $issuedAt = Chronos::now();
-                $ciphertext = PluginKeyCipher::encrypt($pluginKey);
-                $digest = PluginKeyDigest::hash($pluginKey);
+                $ciphertext = PluginKeyProtection::encrypt($pluginKey);
+                $digest = PluginKeyProtection::digest($pluginKey);
                 $updated = $accounts->updateAll([
                     'plugin_key_ciphertext' => $ciphertext,
                     'plugin_key_digest' => $digest,

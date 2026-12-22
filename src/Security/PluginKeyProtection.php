@@ -7,12 +7,9 @@ use Cake\Utility\Security;
 use RuntimeException;
 
 /**
- * Encrypts and decrypts plugin access-key values.
- *
- * The cipher owns reversible secret protection. Key generation, digest lookup,
- * revocation, and response disclosure stay in the key manager.
+ * Protects stored plugin access keys and creates authentication digests.
  */
-final class PluginKeyCipher
+final class PluginKeyProtection
 {
     /**
      * Encrypt a plugin key for database storage.
@@ -44,6 +41,17 @@ final class PluginKeyCipher
         }
 
         return $pluginKey;
+    }
+
+    /**
+     * Create the keyed digest used to authenticate a plugin key.
+     *
+     * @param string $pluginKey Plaintext plugin key.
+     * @return string
+     */
+    public static function digest(string $pluginKey): string
+    {
+        return hash_hmac('sha256', $pluginKey, Security::getSalt());
     }
 
     /**

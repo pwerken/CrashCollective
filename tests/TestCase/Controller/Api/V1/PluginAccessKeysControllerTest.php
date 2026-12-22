@@ -5,7 +5,7 @@ namespace App\Test\TestCase\Controller\Api\V1;
 
 use App\Model\Entity\Account;
 use App\Model\Service\PluginKeyManager;
-use App\Security\PluginKeyDigest;
+use App\Security\PluginKeyProtection;
 use App\Test\Support\OpenApiContract;
 use Cake\Datasource\ConnectionManager;
 use Cake\TestSuite\IntegrationTestTrait;
@@ -60,7 +60,7 @@ class PluginAccessKeysControllerTest extends TestCase
         $this->assertNotSame($firstKey, $stored->plugin_key_ciphertext);
         $this->assertStringNotContainsString($firstKey, $stored->plugin_key_ciphertext);
         $this->assertSame(
-            PluginKeyDigest::hash($firstKey),
+            PluginKeyProtection::digest($firstKey),
             $stored->plugin_key_digest,
         );
 
@@ -167,7 +167,7 @@ class PluginAccessKeysControllerTest extends TestCase
         );
         $accounts = $this->getTableLocator()->get('Accounts');
         $account = $accounts->get($this->accountId(self::OTHER_SUBJECT));
-        $digest = PluginKeyDigest::hash('duplicate-plugin-key');
+        $digest = PluginKeyProtection::digest('duplicate-plugin-key');
         $account->set('plugin_key_digest', $digest);
         $accounts->saveOrFail($account);
 
