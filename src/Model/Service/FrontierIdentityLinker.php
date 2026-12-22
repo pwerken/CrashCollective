@@ -88,11 +88,6 @@ final class FrontierIdentityLinker
             return $account;
         }
 
-        $email = $claims->verifiedEmail();
-        if ($email === null) {
-            throw FrontierIdentityLinkingException::verifiedEmailRequired();
-        }
-
         $account = $accounts->newEntity(
             [
                 'frontier_subject' => $claims->subject,

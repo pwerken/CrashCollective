@@ -6,7 +6,6 @@ namespace App\Test\TestCase\Model\Service;
 use App\Model\Entity\Account;
 use App\Model\Integration\FrontierIdentityClaims;
 use App\Model\Service\FrontierIdentityLinker;
-use App\Model\Service\FrontierIdentityLinkingException;
 use App\Test\Support\SubstituteFrontierIdentityProvider;
 use Cake\Datasource\ConnectionManager;
 use Cake\TestSuite\TestCase;
@@ -39,13 +38,10 @@ class FrontierIdentityLinkerTest extends TestCase
         parent::tearDown();
     }
 
-    public function testCreatesAccountFromFrontierSubjectWithoutStoringEmail(): void
+    public function testCreatesAccountFromFrontierSubject(): void
     {
         $provider = new SubstituteFrontierIdentityProvider(
-            new FrontierIdentityClaims(
-                'frontier-linker-new',
-                'new-frontier@example.test',
-            ),
+            new FrontierIdentityClaims('frontier-linker-new'),
         );
 
         $account = (new FrontierIdentityLinker($provider))
@@ -73,18 +69,15 @@ class FrontierIdentityLinkerTest extends TestCase
         );
     }
 
-    public function testReturningSubjectSignsInWithoutVerifiedEmail(): void
+    public function testReturningSubjectSignsIn(): void
     {
         $firstProvider = new SubstituteFrontierIdentityProvider(
-            new FrontierIdentityClaims(
-                'frontier-linker-returning',
-                'returning-frontier@example.test',
-            ),
+            new FrontierIdentityClaims('frontier-linker-returning'),
         );
         $firstAccount = (new FrontierIdentityLinker($firstProvider))
             ->signIn('first-code', 'first-state', self::CODE_VERIFIER);
         $returningProvider = new SubstituteFrontierIdentityProvider(
-            new FrontierIdentityClaims('frontier-linker-returning', null),
+            new FrontierIdentityClaims('frontier-linker-returning'),
         );
 
         $returningAccount = (new FrontierIdentityLinker($returningProvider))
@@ -93,41 +86,35 @@ class FrontierIdentityLinkerTest extends TestCase
         $this->assertSame($firstAccount->id, $returningAccount->id);
     }
 
-    public function testDifferentSubjectsCreateDifferentAccountsWithSameEmail(): void
+    public function testDifferentSubjectsCreateDifferentAccounts(): void
     {
         $first = (new FrontierIdentityLinker(
             new SubstituteFrontierIdentityProvider(
-                new FrontierIdentityClaims(
-                    'frontier-linker-existing',
-                    'shared-frontier@example.test',
-                ),
+                new FrontierIdentityClaims('frontier-linker-existing'),
             ),
         ))->signIn('first-code', 'first-state', self::CODE_VERIFIER);
         $other = (new FrontierIdentityLinker(
             new SubstituteFrontierIdentityProvider(
-                new FrontierIdentityClaims(
-                    'frontier-linker-other',
-                    'shared-frontier@example.test',
-                ),
+                new FrontierIdentityClaims('frontier-linker-other'),
             ),
         ))->signIn('other-code', 'other-state', self::CODE_VERIFIER);
 
         $this->assertNotSame($first->id, $other->id);
     }
 
-    public function testFirstSignInRequiresVerifiedEmail(): void
+    public function testFirstSignInRequiresOnlyStableSubject(): void
     {
         $provider = new SubstituteFrontierIdentityProvider(
-            new FrontierIdentityClaims('frontier-linker-unverified', null),
+            new FrontierIdentityClaims('frontier-linker-unverified'),
         );
 
-        $this->expectException(FrontierIdentityLinkingException::class);
-        $this->expectExceptionMessage(
-            'A verified email address is required to link a new Frontier identity.',
-        );
-
-        (new FrontierIdentityLinker($provider))
+        $account = (new FrontierIdentityLinker($provider))
             ->signIn('unverified-code', 'unverified-state', self::CODE_VERIFIER);
+
+        $this->assertSame(
+            'frontier-linker-unverified',
+            $account->frontier_subject,
+        );
     }
 
     public function testAccountRulesEnforceFrontierSubjectUniqueness(): void

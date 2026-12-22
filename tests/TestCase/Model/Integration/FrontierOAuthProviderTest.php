@@ -93,7 +93,6 @@ class FrontierOAuthProviderTest extends TestCase
                     'exp' => time() + 300,
                     'usr' => [
                         'customer_id' => '1234567890',
-                        'email' => 'verified@example.test',
                     ],
                 ]),
             ),
@@ -107,12 +106,12 @@ class FrontierOAuthProviderTest extends TestCase
 
         $this->assertSame('1234567890', $claims->subject);
         $this->assertSame(
-            'verified@example.test',
-            $claims->verifiedEmail(),
+            ['subject'],
+            array_keys(get_object_vars($claims)),
         );
     }
 
-    public function testUnverifiedEmailIsNotReturned(): void
+    public function testEmailIsIgnoredWhenReturned(): void
     {
         Client::addMockResponse(
             'POST',
@@ -132,6 +131,7 @@ class FrontierOAuthProviderTest extends TestCase
                     'exp' => time() + 300,
                     'usr' => [
                         'customer_id' => '1234567890',
+                        'email' => 'ignored@example.test',
                     ],
                 ]),
             ),
@@ -143,7 +143,11 @@ class FrontierOAuthProviderTest extends TestCase
             self::CODE_VERIFIER,
         );
 
-        $this->assertNull($claims->verifiedEmail());
+        $this->assertSame('1234567890', $claims->subject);
+        $this->assertSame(
+            ['subject'],
+            array_keys(get_object_vars($claims)),
+        );
     }
 
     public function testProviderFailureIsExplicit(): void

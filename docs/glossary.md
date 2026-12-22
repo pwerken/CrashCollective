@@ -29,4 +29,3 @@
 - **Source deposit** - A deposit record in a player's own bookmark collection.
 - **Star system** - A star and its associated celestial bodies.
 - **Unassigned mining location** - A mining location that does not have an assigned number.
-- **Verified email address** - An email address that Frontier has verified.

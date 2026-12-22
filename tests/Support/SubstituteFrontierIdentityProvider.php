@@ -13,9 +13,8 @@ final class SubstituteFrontierIdentityProvider implements FrontierIdentityProvid
      */
     public array $exchanges = [];
 
-    public function __construct(
-        private FrontierIdentityClaims $claims,
-    ) {
+    public function __construct(private FrontierIdentityClaims $claims)
+    {
     }
 
     public function authorizationUrl(string $state, string $codeVerifier): string

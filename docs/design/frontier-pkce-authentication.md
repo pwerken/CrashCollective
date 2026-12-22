@@ -104,7 +104,7 @@ The decoded data must contain:
 
 The stable Frontier subject is `usr.customer_id`. Other clients can use this ID as their Frontier account key.
 
-The `auth` scope returns account identity information, including `usr.email` when Frontier supplies it. Each client shall limit collection and storage of this personal data to what its consent and product flow require.
+The `auth` scope may return account identity information. CrashCollective shall use only `usr.customer_id` and shall ignore email and other provider claims.
 
 ## 8 Security properties
 

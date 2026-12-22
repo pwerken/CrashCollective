@@ -201,12 +201,7 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
             );
         }
 
-        $email = $user['email'] ?? null;
-        if (!is_string($email) || trim($email) === '') {
-            $email = null;
-        }
-
-        return new FrontierIdentityClaims((string)$customerId, $email);
+        return new FrontierIdentityClaims((string)$customerId);
     }
 
     /**

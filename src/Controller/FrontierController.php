@@ -6,7 +6,6 @@ namespace App\Controller;
 use App\Model\Integration\FrontierIdentityProvider;
 use App\Model\Integration\FrontierIdentityProviderException;
 use App\Model\Service\FrontierIdentityLinker;
-use App\Model\Service\FrontierIdentityLinkingException;
 use Cake\Http\Response;
 use Cake\Log\Log;
 use Cake\Utility\Security;
@@ -112,13 +111,6 @@ class FrontierController extends AppController
                 $code,
                 $state,
                 $codeVerifier,
-            );
-        } catch (FrontierIdentityLinkingException $exception) {
-            return $this->problemResponse(
-                403,
-                'https://crashcollective.invalid/problems/identity-link-required',
-                'Identity link unavailable',
-                $exception->getMessage(),
             );
         } catch (FrontierIdentityProviderException $exception) {
             Log::warning(
