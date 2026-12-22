@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-namespace App\Model\Policy;
+namespace App\Model\Service;
 
 use App\Model\Entity\Deposit;
 

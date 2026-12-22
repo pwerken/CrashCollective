@@ -7,7 +7,6 @@ use App\Model\Entity\Account;
 use App\Model\Entity\Body;
 use App\Model\Entity\Deposit;
 use App\Model\Entity\ShareIncludeRule;
-use App\Model\Policy\RhinoSpotterBookmarkMatcher;
 use Cake\ORM\TableRegistry;
 
 /**
