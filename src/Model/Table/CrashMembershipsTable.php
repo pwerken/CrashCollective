@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Model\Table;
 
+use App\Model\Entity\CrashMembership;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
@@ -84,6 +85,31 @@ class CrashMembershipsTable extends Table
                 'The account is already a crash member.',
             ),
             'unique_membership',
+        );
+        $rules->add(
+            function (
+                CrashMembership $membership,
+                array $options,
+            ): bool {
+                if ($membership->role !== 'owner') {
+                    return true;
+                }
+
+                $conditions = [
+                    'crash_id' => $membership->crash_id,
+                    'role' => 'owner',
+                ];
+                if (!$membership->isNew()) {
+                    $conditions['account_id !='] = $membership->account_id;
+                }
+
+                return !$this->exists($conditions);
+            },
+            'unique_crash_owner',
+            [
+                'errorField' => 'role',
+                'message' => 'The crash already has an owner.',
+            ],
         );
 
         return $rules;

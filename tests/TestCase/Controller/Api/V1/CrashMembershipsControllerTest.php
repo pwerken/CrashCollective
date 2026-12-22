@@ -251,6 +251,128 @@ class CrashMembershipsControllerTest extends TestCase
         );
     }
 
+    public function testOwnerCanTransferOwnershipOnlyToModerator(): void
+    {
+        $crashId = $this->createCrash();
+        $moderatorId = $this->accountId(self::MODERATOR_SUBJECT);
+        $memberId = $this->accountId(self::MEMBER_SUBJECT);
+
+        $this->session([
+            'CrashCollective.account_id' => $this->accountId(self::MODERATOR_SUBJECT),
+        ]);
+        $this->enableCsrfToken();
+        $this->jsonPatch(
+            "/api/v1/crashes/{$crashId}/members/{$memberId}",
+            ['role' => 'owner'],
+        );
+
+        $this->assertResponseCode(403);
+        $this->assertContractResponse(
+            '/crashes/{crashId}/members/{accountId}',
+            'patch',
+            403,
+        );
+
+        $this->session([
+            'CrashCollective.account_id' => $this->accountId(self::OWNER_SUBJECT),
+        ]);
+        $this->enableCsrfToken();
+        $this->contract->assertRequest(
+            $this,
+            '/crashes/{crashId}/members/{accountId}',
+            'patch',
+            ['role' => 'owner'],
+        );
+        $this->jsonPatch(
+            "/api/v1/crashes/{$crashId}/members/{$memberId}",
+            ['role' => 'owner'],
+        );
+
+        $this->assertResponseCode(409);
+        $this->assertContractResponse(
+            '/crashes/{crashId}/members/{accountId}',
+            'patch',
+            409,
+        );
+
+        $this->enableCsrfToken();
+        $this->jsonPatch(
+            "/api/v1/crashes/{$crashId}/members/{$moderatorId}",
+            ['role' => 'owner'],
+        );
+
+        $this->assertResponseOk();
+        $this->assertContractResponse(
+            '/crashes/{crashId}/members/{accountId}',
+            'patch',
+            200,
+        );
+        $this->assertSame('owner', $this->responseBody()['data']['role']);
+        $this->assertSame(
+            1,
+            $this->roleCount($crashId, 'owner'),
+        );
+        $this->assertSame(
+            'moderator',
+            $this->roleFor($crashId, $this->accountId(self::OWNER_SUBJECT)),
+        );
+    }
+
+    public function testMembershipRulesRejectASecondOwnerOnOrmSave(): void
+    {
+        $crashId = $this->createCrash();
+        /** @var \App\Model\Table\CrashMembershipsTable $memberships */
+        $memberships = $this->getTableLocator()->get('CrashMemberships');
+        $membership = $memberships->get([
+            $crashId,
+            $this->accountId(self::MEMBER_SUBJECT),
+        ]);
+        $memberships->patchEntity($membership, ['role' => 'owner'], [
+            'fields' => ['role'],
+        ]);
+
+        $this->assertFalse($memberships->save($membership));
+        $this->assertNotEmpty($membership->getError('role'));
+        $this->assertSame(1, $this->roleCount($crashId, 'owner'));
+    }
+
+    public function testOwnerCanDeleteOnlyAnOwnerOnlyCrash(): void
+    {
+        $crashId = $this->createCrash();
+        $this->session([
+            'CrashCollective.account_id' => $this->accountId(self::OWNER_SUBJECT),
+        ]);
+        $this->enableCsrfToken();
+        $this->delete("/api/v1/crashes/{$crashId}");
+
+        $this->assertResponseCode(409);
+        $this->assertContractResponse('/crashes/{crashId}', 'delete', 409);
+        $this->assertSame(4, $this->membershipCount($crashId));
+
+        $ownerOnlyCrashId = $this->createOwnerOnlyCrash();
+        $this->enableCsrfToken();
+        $this->delete("/api/v1/crashes/{$ownerOnlyCrashId}");
+
+        $this->assertResponseCode(204);
+        $this->assertContractResponse('/crashes/{crashId}', 'delete', 204);
+        $this->assertSame(0, $this->membershipCount($ownerOnlyCrashId));
+        $this->assertSame(0, $this->crashCount($ownerOnlyCrashId));
+    }
+
+    public function testNonOwnerCannotDeleteCrash(): void
+    {
+        $crashId = $this->createCrash();
+        $this->session([
+            'CrashCollective.account_id' => $this->accountId(self::MODERATOR_SUBJECT),
+        ]);
+        $this->enableCsrfToken();
+        $this->delete("/api/v1/crashes/{$crashId}");
+
+        $this->assertResponseCode(403);
+        $this->assertContractResponse('/crashes/{crashId}', 'delete', 403);
+        $this->assertSame(1, $this->crashCount($crashId));
+    }
+
     private function createCrash(): int
     {
         $connection = ConnectionManager::get('test');
@@ -285,6 +407,35 @@ class CrashMembershipsControllerTest extends TestCase
                 'created_at' => $timestamp,
             ]);
         }
+
+        return $crashId;
+    }
+
+    private function createOwnerOnlyCrash(): int
+    {
+        $connection = ConnectionManager::get('test');
+        $timestamp = date('Y-m-d H:i:s');
+        $connection->insert('crashes', [
+            'name' => 'Membership Test Owner Only',
+            'description' => null,
+            'is_public' => false,
+            'created_at' => $timestamp,
+            'updated_at' => $timestamp,
+        ]);
+        $crashId = (int)$connection->selectQuery()
+            ->select(['id'])
+            ->from('crashes')
+            ->where(['name' => 'Membership Test Owner Only'])
+            ->orderBy(['id' => 'DESC'])
+            ->limit(1)
+            ->execute()
+            ->fetch('assoc')['id'];
+        $connection->insert('crash_memberships', [
+            'crash_id' => $crashId,
+            'account_id' => $this->accountId(self::OWNER_SUBJECT),
+            'role' => 'owner',
+            'created_at' => $timestamp,
+        ]);
 
         return $crashId;
     }
@@ -328,6 +479,49 @@ class CrashMembershipsControllerTest extends TestCase
             ->execute()
             ->fetch('assoc')['count'];
         $this->assertSame(0, (int)$count);
+    }
+
+    private function roleCount(int $crashId, string $role): int
+    {
+        return (int)ConnectionManager::get('test')->selectQuery()
+            ->select(['count' => 'COUNT(*)'])
+            ->from('crash_memberships')
+            ->where(['crash_id' => $crashId, 'role' => $role])
+            ->execute()
+            ->fetch('assoc')['count'];
+    }
+
+    private function roleFor(int $crashId, int $accountId): string
+    {
+        return (string)ConnectionManager::get('test')->selectQuery()
+            ->select(['role'])
+            ->from('crash_memberships')
+            ->where([
+                'crash_id' => $crashId,
+                'account_id' => $accountId,
+            ])
+            ->execute()
+            ->fetch('assoc')['role'];
+    }
+
+    private function membershipCount(int $crashId): int
+    {
+        return (int)ConnectionManager::get('test')->selectQuery()
+            ->select(['count' => 'COUNT(*)'])
+            ->from('crash_memberships')
+            ->where(['crash_id' => $crashId])
+            ->execute()
+            ->fetch('assoc')['count'];
+    }
+
+    private function crashCount(int $crashId): int
+    {
+        return (int)ConnectionManager::get('test')->selectQuery()
+            ->select(['count' => 'COUNT(*)'])
+            ->from('crashes')
+            ->where(['id' => $crashId])
+            ->execute()
+            ->fetch('assoc')['count'];
     }
 
     /**

@@ -328,6 +328,16 @@ button:disabled {
   margin-left: 0;
 }
 
+.owner-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.owner-actions button {
+  margin-left: 0;
+}
+
 .account-actions button.active {
   color: #082f49;
   background: #7dd3fc;

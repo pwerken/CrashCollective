@@ -65,6 +65,10 @@ return function (RouteBuilder $routes): void {
                 'controller' => 'Crashes',
                 'action' => 'add',
             ]);
+            $v1->delete('/crashes/{crashId}', [
+                'controller' => 'Crashes',
+                'action' => 'delete',
+            ])->setPass(['crashId']);
             $v1->get('/crashes/{crashId}/members', [
                 'controller' => 'CrashMemberships',
                 'action' => 'index',

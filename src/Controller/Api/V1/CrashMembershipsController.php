@@ -10,6 +10,7 @@ use App\Model\Exception\CrashNotVisibleException;
 use App\Model\Exception\CrashPermissionException;
 use App\Model\Service\AccountSessionManager;
 use App\Model\Service\CrashMembershipManager;
+use App\Model\Service\CrashOwnershipManager;
 use Cake\Http\Response;
 
 /**
@@ -84,22 +85,28 @@ class CrashMembershipsController extends AppController
             || array_is_list($data)
             || array_keys($data) !== ['role']
             || !is_string($role)
-            || !in_array($role, ['member', 'moderator'], true)
+            || !in_array($role, ['member', 'moderator', 'owner'], true)
         ) {
             return $this->validationProblem([[
                 'field' => 'role',
                 'code' => 'invalid',
-                'message' => 'The role shall be member or moderator.',
+                'message' => 'The role shall be member, moderator, or owner.',
             ]]);
         }
 
         try {
-            $membership = (new CrashMembershipManager())->changeRole(
-                $account,
-                $validCrashId,
-                $validAccountId,
-                $role,
-            );
+            $membership = $role === 'owner'
+                ? (new CrashOwnershipManager())->transfer(
+                    $account,
+                    $validCrashId,
+                    $validAccountId,
+                )
+                : (new CrashMembershipManager())->changeRole(
+                    $account,
+                    $validCrashId,
+                    $validAccountId,
+                    $role,
+                );
         } catch (CrashNotVisibleException $exception) {
             return $this->notFoundProblem($exception->getMessage());
         } catch (CrashPermissionException $exception) {

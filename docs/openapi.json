@@ -321,6 +321,46 @@
         }
       }
     },
+    "/crashes/{crashId}": {
+      "delete": {
+        "tags": [
+          "Crashes"
+        ],
+        "summary": "Delete an owner-only crash",
+        "operationId": "deleteCrash",
+        "security": [
+          {
+            "browserSession": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CrashPathId"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The crash and its crash-only data were deleted."
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationProblem"
+          }
+        }
+      }
+    },
     "/crashes/{crashId}/members": {
       "get": {
         "tags": [
@@ -1330,7 +1370,8 @@
             "type": "string",
             "enum": [
               "member",
-              "moderator"
+              "moderator",
+              "owner"
             ]
           }
         }

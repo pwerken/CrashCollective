@@ -164,6 +164,7 @@ const creatingCrash = ref(false);
 const changingMembershipId = ref<number | null>(null);
 const removingMembershipId = ref<number | null>(null);
 const leavingCrash = ref(false);
+const deletingCrash = ref(false);
 const crashName = ref('');
 const crashDescription = ref('');
 const error = ref('');
@@ -434,9 +435,18 @@ async function changeMembershipRole(
   const role = select.value;
   if (
     crash === null
-    || (role !== 'member' && role !== 'moderator')
+    || (role !== 'member' && role !== 'moderator' && role !== 'owner')
     || role === membership.role
   ) {
+    return;
+  }
+  if (
+    role === 'owner'
+    && !window.confirm(
+      `Transfer ownership of ${crash.name} to account ${membership.account_id}?`,
+    )
+  ) {
+    select.value = membership.role;
     return;
   }
 
@@ -459,9 +469,14 @@ async function changeMembershipRole(
       throw await responseProblem(response);
     }
 
-    membership.role = (
+    const updated = (
       await response.json() as { data: CrashMembership }
-    ).data.role;
+    ).data;
+    if (role === 'owner') {
+      await loadCrashes();
+    } else {
+      membership.role = updated.role;
+    }
   } catch (cause) {
     select.value = membership.role;
     reportError(cause);
@@ -534,6 +549,41 @@ async function leaveCrash(): Promise<void> {
     reportError(cause);
   } finally {
     leavingCrash.value = false;
+  }
+}
+
+async function deleteCrash(): Promise<void> {
+  const crash = selectedCrash.value;
+  if (
+    crash === null
+    || crash.role !== 'owner'
+    || crashMembers.value.length !== 1
+    || !window.confirm(
+      `Delete ${crash.name}? This action cannot be undone.`,
+    )
+  ) {
+    return;
+  }
+
+  deletingCrash.value = true;
+  error.value = '';
+  try {
+    const response = await fetch(`/api/v1/crashes/${crash.id}`, {
+      method: 'DELETE',
+      headers: {
+        'X-CSRF-Token': csrfToken(),
+      },
+    });
+    if (!response.ok) {
+      throw await responseProblem(response);
+    }
+
+    selectedCrash.value = null;
+    await loadCrashes();
+  } catch (cause) {
+    reportError(cause);
+  } finally {
+    deletingCrash.value = false;
   }
 }
 
@@ -1258,7 +1308,18 @@ onUnmounted(() => clearTimeout(refreshTimer));
               >
                 {{ leavingCrash ? 'Leaving...' : 'Leave crash' }}
               </button>
-              <span v-else class="key-status">Owner</span>
+              <div v-else class="owner-actions">
+                <span class="key-status">Owner</span>
+                <button
+                  v-if="crashMembers.length === 1"
+                  type="button"
+                  class="remove"
+                  :disabled="deletingCrash"
+                  @click="deleteCrash"
+                >
+                  {{ deletingCrash ? 'Deleting...' : 'Delete crash' }}
+                </button>
+              </div>
             </div>
             <p v-if="selectedCrash.description">
               {{ selectedCrash.description }}
@@ -1297,6 +1358,15 @@ onUnmounted(() => clearTimeout(refreshTimer));
                       >
                         <option value="member">Member</option>
                         <option value="moderator">Moderator</option>
+                        <option
+                          v-if="
+                            selectedCrash.role === 'owner'
+                            && membership.role === 'moderator'
+                          "
+                          value="owner"
+                        >
+                          Owner
+                        </option>
                       </select>
                       <span v-else>{{ membership.role }}</span>
                     </td>

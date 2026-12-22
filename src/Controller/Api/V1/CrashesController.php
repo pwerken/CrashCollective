@@ -5,8 +5,12 @@ namespace App\Controller\Api\V1;
 
 use App\Controller\AppController;
 use App\Model\Entity\Account;
+use App\Model\Exception\CrashMembershipConflictException;
+use App\Model\Exception\CrashNotVisibleException;
+use App\Model\Exception\CrashPermissionException;
 use App\Model\Service\AccountSessionManager;
 use App\Model\Service\CrashMembershipManager;
+use App\Model\Service\CrashOwnershipManager;
 use Cake\Http\Response;
 
 /**
@@ -64,6 +68,56 @@ class CrashesController extends AppController
                 'role' => 'owner',
             ],
         ])->withHeader('Location', '/api/v1/crashes/' . $crash->id);
+    }
+
+    /**
+     * Delete a crash when it has no members other than its owner.
+     *
+     * @param string $crashId Crash ID.
+     * @return \Cake\Http\Response
+     */
+    public function delete(string $crashId): Response
+    {
+        $account = $this->currentAccount();
+        if ($account === null) {
+            return $this->authenticationProblem();
+        }
+        if (preg_match('/\A[1-9][0-9]*\z/', $crashId) !== 1) {
+            return $this->validationProblem([[
+                'field' => 'crash_id',
+                'code' => 'invalid',
+                'message' => 'The crash_id field shall be a positive integer.',
+            ]]);
+        }
+
+        try {
+            (new CrashOwnershipManager())->delete($account, (int)$crashId);
+        } catch (CrashNotVisibleException $exception) {
+            return $this->problemResponse(
+                404,
+                'https://crashcollective.invalid/problems/not-found',
+                'Resource not found',
+                $exception->getMessage(),
+            );
+        } catch (CrashPermissionException $exception) {
+            return $this->problemResponse(
+                403,
+                'https://crashcollective.invalid/problems/forbidden',
+                'Permission denied',
+                $exception->getMessage(),
+            );
+        } catch (CrashMembershipConflictException $exception) {
+            return $this->problemResponse(
+                409,
+                'https://crashcollective.invalid/problems/conflict',
+                'State conflict',
+                $exception->getMessage(),
+            );
+        }
+
+        return $this->response
+            ->withStatus(204)
+            ->withHeader('Cache-Control', 'no-store');
     }
 
     /**
