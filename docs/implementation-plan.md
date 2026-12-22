@@ -10,8 +10,8 @@ The container deployment in milestone 7 is the first public release. Milestones 
 
 ## Implementation progress
 
-- Current milestone: 5. Crash membership and sharing.
-- Next target: 5.1 Crash membership.
+- Current milestone: 6. Frontier accounts and plugin credentials.
+- Next target: 6.1-6.2 Frontier account login. Complete the integration boundary and real account sign-in flow next.
 - [x] Keep the initial development account and key outside source control.
 - [x] Publish the browser API contract as an OpenAPI document before implementing real account behavior in milestone 6. Define request and response schemas, validation errors, authentication, and status codes from the [REST API design](design/rest-api-design.md).
 
