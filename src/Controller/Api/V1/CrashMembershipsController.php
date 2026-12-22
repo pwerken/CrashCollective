@@ -4,11 +4,9 @@ declare(strict_types=1);
 namespace App\Controller\Api\V1;
 
 use App\Controller\AppController;
-use App\Model\Entity\Account;
 use App\Model\Exception\CrashMembershipConflictException;
 use App\Model\Exception\CrashNotVisibleException;
 use App\Model\Exception\CrashPermissionException;
-use App\Model\Service\AccountSessionManager;
 use App\Model\Service\CrashMembershipManager;
 use App\Model\Service\CrashOwnershipManager;
 use Cake\Http\Response;
@@ -39,6 +37,12 @@ class CrashMembershipsController extends AppController
         }
 
         try {
+            $crash = $this->fetchTable('Crashes')->get($validId);
+            if (!$this->Authorization->can($crash, 'view')) {
+                throw new CrashNotVisibleException(
+                    'The crash does not exist or is not visible to this account.',
+                );
+            }
             $members = (new CrashMembershipManager())->members(
                 $account,
                 $validId,
@@ -190,15 +194,6 @@ class CrashMembershipsController extends AppController
         return $this->response
             ->withStatus(204)
             ->withHeader('Cache-Control', 'no-store');
-    }
-
-    /**
-     * @return \App\Model\Entity\Account|null
-     */
-    private function currentAccount(): ?Account
-    {
-        return (new AccountSessionManager($this->request->getSession()))
-            ->currentAccount();
     }
 
     /**

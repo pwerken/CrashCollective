@@ -5,7 +5,6 @@ namespace App\Controller;
 
 use App\Model\Integration\FrontierIdentityProvider;
 use App\Model\Integration\FrontierIdentityProviderException;
-use App\Model\Service\AccountSessionManager;
 use App\Model\Service\FrontierIdentityLinker;
 use App\Model\Service\FrontierIdentityLinkingException;
 use Cake\Http\Response;
@@ -135,8 +134,15 @@ class FrontierController extends AppController
             );
         }
 
-        (new AccountSessionManager($this->request->getSession()))
-            ->signIn($account);
+        /** @var \Authentication\AuthenticationServiceInterface $service */
+        $service = $this->request->getAttribute('authentication');
+        $result = $service->persistIdentity(
+            $this->request,
+            $this->response,
+            $account,
+        );
+
+        $this->response = $result['response'];
 
         return $this->redirect('/');
     }

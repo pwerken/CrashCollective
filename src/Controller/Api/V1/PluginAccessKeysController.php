@@ -4,9 +4,7 @@ declare(strict_types=1);
 namespace App\Controller\Api\V1;
 
 use App\Controller\AppController;
-use App\Model\Entity\Account;
 use App\Model\Exception\PluginKeyAlreadyExistsException;
-use App\Model\Service\AccountSessionManager;
 use App\Model\Service\PluginKeyManager;
 use Cake\Http\Response;
 
@@ -85,15 +83,6 @@ class PluginAccessKeysController extends AppController
         return $this->response
             ->withStatus(204)
             ->withHeader('Cache-Control', 'no-store');
-    }
-
-    /**
-     * @return \App\Model\Entity\Account|null
-     */
-    private function currentAccount(): ?Account
-    {
-        return (new AccountSessionManager($this->request->getSession()))
-            ->currentAccount();
     }
 
     /**

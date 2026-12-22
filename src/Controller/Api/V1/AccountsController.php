@@ -5,7 +5,6 @@ namespace App\Controller\Api\V1;
 
 use App\Controller\AppController;
 use App\Model\Entity\Account;
-use App\Model\Service\AccountSessionManager;
 use Cake\Http\Response;
 
 /**
@@ -78,17 +77,6 @@ class AccountsController extends AppController
         }
 
         return $this->jsonResponse(200, ['data' => $this->accountData($saved)]);
-    }
-
-    /**
-     * Return the authenticated account, if present.
-     *
-     * @return \App\Model\Entity\Account|null
-     */
-    private function currentAccount(): ?Account
-    {
-        return (new AccountSessionManager($this->request->getSession()))
-            ->currentAccount();
     }
 
     /**

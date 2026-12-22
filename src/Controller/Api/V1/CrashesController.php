@@ -4,12 +4,10 @@ declare(strict_types=1);
 namespace App\Controller\Api\V1;
 
 use App\Controller\AppController;
-use App\Model\Entity\Account;
 use App\Model\Exception\CrashMembershipConflictException;
 use App\Model\Exception\CrashNotVisibleException;
 use App\Model\Exception\CrashPermissionException;
 use App\Model\Exception\InvalidCrashJoinException;
-use App\Model\Service\AccountSessionManager;
 use App\Model\Service\CrashJoinService;
 use App\Model\Service\CrashMembershipManager;
 use App\Model\Service\CrashOwnershipManager;
@@ -164,6 +162,15 @@ class CrashesController extends AppController
         }
 
         try {
+            $crash = $this->fetchTable('Crashes')->get((int)$crashId);
+            if (!$this->Authorization->can($crash, 'delete')) {
+                return $this->problemResponse(
+                    403,
+                    'https://crashcollective.invalid/problems/forbidden',
+                    'Permission denied',
+                    'Only the crash owner can delete the crash.',
+                );
+            }
             (new CrashOwnershipManager())->delete($account, (int)$crashId);
         } catch (CrashNotVisibleException $exception) {
             return $this->problemResponse(
@@ -191,17 +198,6 @@ class CrashesController extends AppController
         return $this->response
             ->withStatus(204)
             ->withHeader('Cache-Control', 'no-store');
-    }
-
-    /**
-     * Return the authenticated account, if present.
-     *
-     * @return \App\Model\Entity\Account|null
-     */
-    private function currentAccount(): ?Account
-    {
-        return (new AccountSessionManager($this->request->getSession()))
-            ->currentAccount();
     }
 
     /**

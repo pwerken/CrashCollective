@@ -4,9 +4,7 @@ declare(strict_types=1);
 namespace App\Controller\Api\V1;
 
 use App\Controller\AppController;
-use App\Model\Entity\Account;
 use App\Model\Exception\InvalidBookmarkCursorException;
-use App\Model\Service\AccountSessionManager;
 use App\Model\Service\BookmarkBrowser;
 use App\Model\Service\SourceBookmarkRemover;
 use Cake\Http\Response;
@@ -295,6 +293,8 @@ class BookmarksController extends AppController
                 'The bookmark does not exist or is not visible to this account.',
             );
         }
+        $deposit = $this->fetchTable('Deposits')->get((int)$id);
+        $this->Authorization->authorize($deposit, 'view');
 
         return $this->jsonResponse(200, ['data' => $bookmark]);
     }
@@ -325,6 +325,24 @@ class BookmarksController extends AppController
             ]]);
         }
 
+        $deposit = $this->fetchTable('Deposits')->find()
+            ->where([
+                'id' => $id,
+                'deposit_type' => 'source',
+                'account_id' => $account->id,
+            ])
+            ->first();
+        if (
+            $deposit === null
+            || !$this->Authorization->can($deposit, 'delete')
+        ) {
+            return $this->problemResponse(
+                404,
+                'https://crashcollective.invalid/problems/not-found',
+                'Resource not found',
+                'The bookmark does not exist or is not visible to this account.',
+            );
+        }
         $removed = (new SourceBookmarkRemover())->remove($account, (int)$id);
         if (!$removed) {
             return $this->problemResponse(
@@ -338,17 +356,6 @@ class BookmarksController extends AppController
         return $this->response
             ->withStatus(204)
             ->withHeader('Cache-Control', 'no-store');
-    }
-
-    /**
-     * Return the account stored in the browser session.
-     *
-     * @return \App\Model\Entity\Account|null
-     */
-    private function currentAccount(): ?Account
-    {
-        return (new AccountSessionManager($this->request->getSession()))
-            ->currentAccount();
     }
 
     /**

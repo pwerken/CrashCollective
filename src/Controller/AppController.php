@@ -16,6 +16,7 @@ declare(strict_types=1);
  */
 namespace App\Controller;
 
+use App\Model\Entity\Account;
 use Cake\Controller\Controller;
 use Cake\Http\Response;
 
@@ -43,12 +44,29 @@ class AppController extends Controller
         parent::initialize();
 
         $this->loadComponent('Flash');
+        $this->loadComponent('Authorization.Authorization');
 
         /*
          * Enable the following component for recommended CakePHP form protection settings.
          * see https://book.cakephp.org/5/en/controllers/components/form-protection.html
          */
         //$this->loadComponent('FormProtection');
+    }
+
+    /**
+     * Return the authenticated account from the middleware identity.
+     *
+     * @return \App\Model\Entity\Account|null
+     */
+    protected function currentAccount(): ?Account
+    {
+        $identity = $this->request->getAttribute('identity');
+        if (!is_object($identity) || !method_exists($identity, 'getOriginalData')) {
+            return null;
+        }
+        $account = $identity->getOriginalData();
+
+        return $account instanceof Account ? $account : null;
     }
 
     /**

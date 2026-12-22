@@ -5,14 +5,13 @@ namespace App\Controller\Api\V1;
 
 use App\Controller\AppController;
 use App\Model\Entity\Account;
-use App\Model\Service\AccountSessionManager;
 use Cake\Http\Response;
 
 /**
  * Handles browser session inspection and deletion routes.
  *
- * The controller translates HTTP requests. Authentication state belongs to
- * the session model service and CakePHP session middleware.
+ * The controller translates HTTP requests. CakePHP Authentication middleware
+ * owns browser session identity.
  */
 class SessionsController extends AppController
 {
@@ -23,8 +22,7 @@ class SessionsController extends AppController
      */
     public function view(): Response
     {
-        $manager = new AccountSessionManager($this->request->getSession());
-        $account = $manager->currentAccount();
+        $account = $this->currentAccount();
 
         return $this->jsonResponse(200, [
             'data' => $account === null
@@ -43,9 +41,11 @@ class SessionsController extends AppController
      */
     public function delete(): Response
     {
-        (new AccountSessionManager($this->request->getSession()))->signOut();
+        /** @var \Authentication\AuthenticationServiceInterface $service */
+        $service = $this->request->getAttribute('authentication');
+        $result = $service->clearIdentity($this->request, $this->response);
 
-        return $this->response->withStatus(204);
+        return $result['response']->withStatus(204);
     }
 
     /**

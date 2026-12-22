@@ -4,7 +4,6 @@ declare(strict_types=1);
 namespace App\Controller\Api\V1;
 
 use App\Controller\AppController;
-use App\Model\Service\AccountSessionManager;
 use App\Model\Service\BookmarkBrowser;
 use Cake\Http\Response;
 
@@ -17,9 +16,7 @@ class OverviewController extends AppController
      */
     public function view(): Response
     {
-        $account = (new AccountSessionManager(
-            $this->request->getSession(),
-        ))->currentAccount();
+        $account = $this->currentAccount();
         if ($account === null) {
             return $this->problemResponse(
                 401,
