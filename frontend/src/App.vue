@@ -78,6 +78,46 @@ type CrashMembership = {
   created_at: string;
 };
 
+type PublicCrash = {
+  id: number;
+  name: string;
+  description: string | null;
+  is_public: true;
+  created_at: string;
+};
+
+type CrashJoinSettings = {
+  link_enabled: boolean;
+  link_requires_approval: boolean;
+  public_join_enabled: boolean;
+  public_join_requires_approval: boolean;
+};
+
+type CrashJoinToken = {
+  id: number;
+  crash_id: number;
+  token_type: 'link' | 'code';
+  use_policy: 'one-use' | 'time-limited' | 'permanent';
+  expires_at: string | null;
+  created_by: number;
+  created_at: string;
+};
+
+type CreatedCrashJoinToken = CrashJoinToken & {
+  token: string;
+};
+
+type CrashJoinRequest = {
+  id: number;
+  crash_id: number;
+  account_id: number;
+  method: 'link' | 'code' | 'public';
+  status: 'pending' | 'approved' | 'rejected';
+  requested_at: string;
+  decided_at: string | null;
+  decided_by: number | null;
+};
+
 type SessionResponse = {
   data: {
     authenticated: boolean;
@@ -108,7 +148,9 @@ const authenticated = ref<boolean | null>(null);
 const account = ref<Account | null>(null);
 const signingOut = ref(false);
 const activeView = ref<'overview' | 'search' | 'crashes' | 'settings'>('overview');
-const activeCrashPage = ref<'list' | 'create' | 'details'>('list');
+const activeCrashPage = ref<
+  'list' | 'create' | 'details' | 'discover' | 'requests'
+>('list');
 const overview = ref<Overview | null>(null);
 const loadingOverview = ref(false);
 const savingPreferences = ref(false);
@@ -168,6 +210,33 @@ const leavingCrash = ref(false);
 const deletingCrash = ref(false);
 const crashName = ref('');
 const crashDescription = ref('');
+const publicCrashes = ref<PublicCrash[]>([]);
+const publicCrashQuery = ref('');
+const publicCrashCursor = ref<string | null>(null);
+const publicCrashCursorHistory = ref<Array<string | null>>([null]);
+const publicCrashPage = ref(0);
+const loadingPublicCrashes = ref(false);
+const accountJoinRequests = ref<CrashJoinRequest[]>([]);
+const loadingAccountJoinRequests = ref(false);
+const joinCrashId = ref('');
+const joinToken = ref('');
+const joiningCrashId = ref<number | null>(null);
+const selectedJoinSettings = ref<CrashJoinSettings | null>(null);
+const loadingJoinSettings = ref(false);
+const savingJoinSettings = ref(false);
+const crashJoinTokens = ref<CrashJoinToken[]>([]);
+const loadingJoinTokens = ref(false);
+const creatingJoinToken = ref(false);
+const revokingJoinTokenId = ref<number | null>(null);
+const createdJoinToken = ref<CreatedCrashJoinToken | null>(null);
+const joinTokenType = ref<'link' | 'code'>('link');
+const joinTokenPolicy = ref<'one-use' | 'time-limited' | 'permanent'>(
+  'one-use',
+);
+const joinTokenExpiry = ref('');
+const crashJoinRequests = ref<CrashJoinRequest[]>([]);
+const loadingCrashJoinRequests = ref(false);
+const decidingJoinRequestId = ref<number | null>(null);
 const error = ref('');
 let refreshTimer: ReturnType<typeof setTimeout> | undefined;
 let systemRequestId = 0;
@@ -325,7 +394,7 @@ async function openCrashes(): Promise<void> {
   pluginKey.value = null;
   showPluginKey.value = false;
   error.value = '';
-  await loadCrashes();
+  await Promise.all([loadCrashes(), loadAccountJoinRequests()]);
 }
 
 function openCrashList(): void {
@@ -338,6 +407,23 @@ function openCreateCrash(): void {
   activeCrashPage.value = 'create';
   selectedCrash.value = null;
   error.value = '';
+}
+
+async function openCrashDiscovery(): Promise<void> {
+  activeCrashPage.value = 'discover';
+  selectedCrash.value = null;
+  publicCrashCursorHistory.value = [null];
+  publicCrashPage.value = 0;
+  publicCrashCursor.value = null;
+  error.value = '';
+  await loadPublicCrashes();
+}
+
+async function openAccountJoinRequests(): Promise<void> {
+  activeCrashPage.value = 'requests';
+  selectedCrash.value = null;
+  error.value = '';
+  await loadAccountJoinRequests();
 }
 
 async function closeSettings(): Promise<void> {
@@ -379,6 +465,76 @@ async function loadCrashes(): Promise<void> {
   }
 }
 
+async function loadPublicCrashes(): Promise<void> {
+  loadingPublicCrashes.value = true;
+  error.value = '';
+  const query = new URLSearchParams({
+    limit: String(pageSize),
+    sort: 'name',
+    direction: 'asc',
+  });
+  if (publicCrashQuery.value.trim() !== '') {
+    query.set('query', publicCrashQuery.value.trim());
+  }
+  const cursor = publicCrashCursorHistory.value[publicCrashPage.value];
+  if (cursor !== null) {
+    query.set('cursor', cursor);
+  }
+
+  try {
+    const result = await fetchJson<CursorCollection<PublicCrash>>(
+      `/api/v1/public/crashes?${query.toString()}`,
+    );
+    publicCrashes.value = result.data;
+    publicCrashCursor.value = result.meta.next_cursor;
+  } catch (cause) {
+    reportError(cause);
+  } finally {
+    loadingPublicCrashes.value = false;
+  }
+}
+
+async function searchPublicCrashes(): Promise<void> {
+  publicCrashCursorHistory.value = [null];
+  publicCrashPage.value = 0;
+  publicCrashCursor.value = null;
+  await loadPublicCrashes();
+}
+
+async function nextPublicCrashPage(): Promise<void> {
+  if (publicCrashCursor.value === null) {
+    return;
+  }
+  if (publicCrashCursorHistory.value.length === publicCrashPage.value + 1) {
+    publicCrashCursorHistory.value.push(publicCrashCursor.value);
+  }
+  publicCrashPage.value++;
+  await loadPublicCrashes();
+}
+
+async function previousPublicCrashPage(): Promise<void> {
+  if (publicCrashPage.value === 0) {
+    return;
+  }
+  publicCrashPage.value--;
+  await loadPublicCrashes();
+}
+
+async function loadAccountJoinRequests(): Promise<void> {
+  loadingAccountJoinRequests.value = true;
+  try {
+    accountJoinRequests.value = (
+      await fetchJson<CursorCollection<CrashJoinRequest>>(
+        '/api/v1/account/join-requests',
+      )
+    ).data;
+  } catch (cause) {
+    reportError(cause);
+  } finally {
+    loadingAccountJoinRequests.value = false;
+  }
+}
+
 async function createCrash(): Promise<void> {
   if (crashName.value.trim() === '') {
     return;
@@ -408,9 +564,7 @@ async function createCrash(): Promise<void> {
     crashDescription.value = '';
     crashes.value.push(created);
     crashes.value.sort((left, right) => left.name.localeCompare(right.name));
-    selectedCrash.value = created;
-    activeCrashPage.value = 'details';
-    await loadCrashMembers(created);
+    await selectCrash(created);
   } catch (cause) {
     reportError(cause);
   } finally {
@@ -421,7 +575,15 @@ async function createCrash(): Promise<void> {
 async function selectCrash(crash: Crash): Promise<void> {
   selectedCrash.value = crash;
   activeCrashPage.value = 'details';
+  createdJoinToken.value = null;
   await loadCrashMembers(crash);
+  if (canManageCrash()) {
+    await Promise.all([
+      loadCrashJoinSettings(crash),
+      loadCrashJoinTokens(crash),
+      loadCrashJoinRequests(crash),
+    ]);
+  }
 }
 
 async function loadCrashMembers(crash: Crash): Promise<void> {
@@ -440,6 +602,306 @@ async function loadCrashMembers(crash: Crash): Promise<void> {
     if (selectedCrash.value?.id === crash.id) {
       loadingCrashMembers.value = false;
     }
+  }
+}
+
+async function submitPublicJoin(crash: PublicCrash): Promise<void> {
+  await submitJoin(crash.id, { method: 'public' });
+}
+
+async function submitTokenJoin(): Promise<void> {
+  const crashId = Number(joinCrashId.value);
+  if (
+    !Number.isInteger(crashId)
+    || crashId < 1
+    || joinToken.value.trim() === ''
+  ) {
+    error.value = 'Enter a positive crash ID and a join link or code.';
+    return;
+  }
+  await submitJoin(crashId, {
+    method: 'token',
+    token: joinToken.value.trim(),
+  });
+}
+
+async function submitJoin(
+  crashId: number,
+  body: { method: 'public' } | { method: 'token'; token: string },
+): Promise<void> {
+  joiningCrashId.value = crashId;
+  error.value = '';
+  try {
+    const response = await fetch(`/api/v1/crashes/${crashId}/join-requests`, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': csrfToken(),
+      },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+      throw await responseProblem(response);
+    }
+    const request = (await response.json() as { data: CrashJoinRequest }).data;
+    joinToken.value = '';
+    sessionStorage.removeItem('CrashCollective.pendingJoin');
+    if (request.status === 'approved') {
+      await loadCrashes();
+      const joined = crashes.value.find(crash => crash.id === crashId);
+      if (joined !== undefined) {
+        await selectCrash(joined);
+      } else {
+        activeCrashPage.value = 'list';
+      }
+    } else {
+      await loadAccountJoinRequests();
+      activeCrashPage.value = 'requests';
+    }
+  } catch (cause) {
+    reportError(cause);
+  } finally {
+    joiningCrashId.value = null;
+  }
+}
+
+async function loadCrashJoinSettings(crash: Crash): Promise<void> {
+  loadingJoinSettings.value = true;
+  try {
+    selectedJoinSettings.value = (
+      await fetchJson<{ data: CrashJoinSettings }>(
+        `/api/v1/crashes/${crash.id}/join-settings`,
+      )
+    ).data;
+  } catch (cause) {
+    reportError(cause);
+  } finally {
+    loadingJoinSettings.value = false;
+  }
+}
+
+async function saveCrashJoinSettings(): Promise<void> {
+  const crash = selectedCrash.value;
+  if (crash === null || selectedJoinSettings.value === null) {
+    return;
+  }
+  savingJoinSettings.value = true;
+  error.value = '';
+  try {
+    const response = await fetch(
+      `/api/v1/crashes/${crash.id}/join-settings`,
+      {
+        method: 'PUT',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': csrfToken(),
+        },
+        body: JSON.stringify(selectedJoinSettings.value),
+      },
+    );
+    if (!response.ok) {
+      throw await responseProblem(response);
+    }
+    selectedJoinSettings.value = (
+      await response.json() as { data: CrashJoinSettings }
+    ).data;
+    crash.is_public = selectedJoinSettings.value.public_join_enabled;
+  } catch (cause) {
+    reportError(cause);
+  } finally {
+    savingJoinSettings.value = false;
+  }
+}
+
+async function loadCrashJoinTokens(crash: Crash): Promise<void> {
+  loadingJoinTokens.value = true;
+  try {
+    crashJoinTokens.value = (
+      await fetchJson<CursorCollection<CrashJoinToken>>(
+        `/api/v1/crashes/${crash.id}/join-tokens`,
+      )
+    ).data;
+  } catch (cause) {
+    reportError(cause);
+  } finally {
+    loadingJoinTokens.value = false;
+  }
+}
+
+async function createCrashJoinToken(): Promise<void> {
+  const crash = selectedCrash.value;
+  if (crash === null) {
+    return;
+  }
+  if (
+    joinTokenPolicy.value === 'time-limited'
+    && joinTokenExpiry.value === ''
+  ) {
+    error.value = 'Choose an expiry for a time-limited token.';
+    return;
+  }
+
+  creatingJoinToken.value = true;
+  error.value = '';
+  try {
+    const body: {
+      token_type: 'link' | 'code';
+      use_policy: 'one-use' | 'time-limited' | 'permanent';
+      expires_at?: string;
+    } = {
+      token_type: joinTokenType.value,
+      use_policy: joinTokenPolicy.value,
+    };
+    if (joinTokenPolicy.value === 'time-limited') {
+      body.expires_at = new Date(joinTokenExpiry.value).toISOString();
+    }
+    const response = await fetch(`/api/v1/crashes/${crash.id}/join-tokens`, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': csrfToken(),
+      },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+      throw await responseProblem(response);
+    }
+    createdJoinToken.value = (
+      await response.json() as { data: CreatedCrashJoinToken }
+    ).data;
+    crashJoinTokens.value.push(createdJoinToken.value);
+  } catch (cause) {
+    reportError(cause);
+  } finally {
+    creatingJoinToken.value = false;
+  }
+}
+
+async function copyCreatedJoinToken(): Promise<void> {
+  if (createdJoinToken.value === null) {
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(createdJoinToken.value.token);
+  } catch (cause) {
+    reportError(cause);
+  }
+}
+
+function directJoinUrl(token: CreatedCrashJoinToken): string {
+  const url = new URL(window.location.href);
+  url.search = '';
+  url.hash = '';
+  url.searchParams.set('crash', String(token.crash_id));
+  url.searchParams.set('token', token.token);
+  return url.toString();
+}
+
+async function copyDirectJoinUrl(): Promise<void> {
+  if (createdJoinToken.value === null) {
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(directJoinUrl(createdJoinToken.value));
+  } catch (cause) {
+    reportError(cause);
+  }
+}
+
+async function revokeCrashJoinToken(token: CrashJoinToken): Promise<void> {
+  const crash = selectedCrash.value;
+  if (
+    crash === null
+    || !window.confirm(`Revoke this ${token.token_type} token?`)
+  ) {
+    return;
+  }
+  revokingJoinTokenId.value = token.id;
+  error.value = '';
+  try {
+    const response = await fetch(
+      `/api/v1/crashes/${crash.id}/join-tokens/${token.id}`,
+      {
+        method: 'DELETE',
+        headers: { 'X-CSRF-Token': csrfToken() },
+      },
+    );
+    if (!response.ok) {
+      throw await responseProblem(response);
+    }
+    crashJoinTokens.value = crashJoinTokens.value.filter(
+      current => current.id !== token.id,
+    );
+    if (createdJoinToken.value?.id === token.id) {
+      createdJoinToken.value = null;
+    }
+  } catch (cause) {
+    reportError(cause);
+  } finally {
+    revokingJoinTokenId.value = null;
+  }
+}
+
+async function loadCrashJoinRequests(crash: Crash): Promise<void> {
+  loadingCrashJoinRequests.value = true;
+  try {
+    crashJoinRequests.value = (
+      await fetchJson<CursorCollection<CrashJoinRequest>>(
+        `/api/v1/crashes/${crash.id}/join-requests`,
+      )
+    ).data;
+  } catch (cause) {
+    reportError(cause);
+  } finally {
+    loadingCrashJoinRequests.value = false;
+  }
+}
+
+async function decideCrashJoinRequest(
+  request: CrashJoinRequest,
+  status: 'approved' | 'rejected',
+): Promise<void> {
+  const crash = selectedCrash.value;
+  if (crash === null) {
+    return;
+  }
+  decidingJoinRequestId.value = request.id;
+  error.value = '';
+  try {
+    const response = await fetch(
+      `/api/v1/crashes/${crash.id}/join-requests/${request.id}`,
+      {
+        method: 'PATCH',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': csrfToken(),
+        },
+        body: JSON.stringify({ status }),
+      },
+    );
+    if (!response.ok) {
+      throw await responseProblem(response);
+    }
+    const updated = (
+      await response.json() as { data: CrashJoinRequest }
+    ).data;
+    const index = crashJoinRequests.value.findIndex(
+      current => current.id === updated.id,
+    );
+    if (index >= 0) {
+      crashJoinRequests.value[index] = updated;
+    }
+    if (status === 'approved') {
+      await loadCrashMembers(crash);
+    }
+  } catch (cause) {
+    reportError(cause);
+  } finally {
+    decidingJoinRequestId.value = null;
   }
 }
 
@@ -1138,9 +1600,44 @@ function rigAvailable(rigs: number): boolean {
 }
 
 onMounted(async () => {
+  const initialParams = new URLSearchParams(window.location.search);
+  const initialCrashId = initialParams.get('crash');
+  const initialToken = initialParams.get('token');
+  if (initialCrashId !== null && initialToken !== null) {
+    sessionStorage.setItem(
+      'CrashCollective.pendingJoin',
+      JSON.stringify({ crash: initialCrashId, token: initialToken }),
+    );
+  }
   await loadSession();
   if (authenticated.value === true) {
-    await loadOverview();
+    const pendingJoin = sessionStorage.getItem(
+      'CrashCollective.pendingJoin',
+    );
+    let directJoin: { crash?: unknown; token?: unknown } | null = null;
+    if (pendingJoin !== null) {
+      try {
+        directJoin = JSON.parse(pendingJoin) as {
+          crash?: unknown;
+          token?: unknown;
+        };
+      } catch (cause) {
+        sessionStorage.removeItem('CrashCollective.pendingJoin');
+        reportError(cause);
+      }
+    }
+    if (
+      typeof directJoin?.crash === 'string'
+      && typeof directJoin?.token === 'string'
+    ) {
+      activeView.value = 'crashes';
+      activeCrashPage.value = 'discover';
+      joinCrashId.value = directJoin.crash;
+      joinToken.value = directJoin.token;
+      await Promise.all([loadCrashes(), loadAccountJoinRequests()]);
+    } else {
+      await loadOverview();
+    }
   } else {
     loadingSystems.value = false;
   }
@@ -1177,7 +1674,7 @@ onUnmounted(() => clearTimeout(refreshTimer));
               activeView === 'search'
                 ? 'Browse synchronized bookmarks by system, body, and location.'
                 : activeView === 'crashes'
-                  ? 'Create crashes and manage their members and roles.'
+                  ? 'Create, discover, and join crashes, then manage membership.'
                 : activeView === 'settings'
                   ? 'Manage account preferences and RhinoSpotter access.'
                   : 'Your RhinoSpotter synchronization at a glance.'
@@ -1258,7 +1755,8 @@ onUnmounted(() => clearTimeout(refreshTimer));
             </button>
           </div>
           <p>
-            You become the owner. Crash join controls are not available yet.
+            You become the owner. Join methods start disabled until you enable
+            them in crash details.
           </p>
           <form class="crash-form" @submit.prevent="createCrash">
             <label>
@@ -1306,6 +1804,16 @@ onUnmounted(() => clearTimeout(refreshTimer));
               <button type="button" @click="openCreateCrash">
                 Create crash
               </button>
+              <button type="button" class="secondary" @click="openCrashDiscovery">
+                Discover and join
+              </button>
+              <button
+                type="button"
+                class="secondary"
+                @click="openAccountJoinRequests"
+              >
+                My join requests
+              </button>
             </div>
           </div>
 
@@ -1331,7 +1839,437 @@ onUnmounted(() => clearTimeout(refreshTimer));
         </template>
 
         <section
-          v-else-if="activeCrashPage === 'details' && selectedCrash"
+          v-else-if="activeCrashPage === 'discover'"
+          class="settings-card"
+          aria-labelledby="discover-crashes-heading"
+        >
+          <div class="settings-heading">
+            <div>
+              <p class="section-kicker">Public discovery</p>
+              <h2 id="discover-crashes-heading">Discover and join a crash</h2>
+            </div>
+            <button type="button" class="secondary" @click="openCrashList">
+              Back to your crashes
+            </button>
+          </div>
+
+          <form class="crash-search" @submit.prevent="searchPublicCrashes">
+            <label>
+              Search public crashes
+              <input
+                v-model="publicCrashQuery"
+                type="search"
+                maxlength="100"
+                placeholder="Crash name"
+              >
+            </label>
+            <button type="submit" :disabled="loadingPublicCrashes">
+              {{ loadingPublicCrashes ? 'Searching...' : 'Search' }}
+            </button>
+          </form>
+
+          <p v-if="loadingPublicCrashes" class="muted">Loading crashes...</p>
+          <p v-else-if="publicCrashes.length === 0" class="muted">
+            No public crashes match this search.
+          </p>
+          <div v-else class="crash-discovery-list">
+            <article v-for="crash in publicCrashes" :key="crash.id">
+              <div>
+                <h3>{{ crash.name }}</h3>
+                <p v-if="crash.description">{{ crash.description }}</p>
+                <p v-else class="muted">No description.</p>
+              </div>
+              <button
+                type="button"
+                :disabled="joiningCrashId !== null"
+                @click="submitPublicJoin(crash)"
+              >
+                {{ joiningCrashId === crash.id ? 'Joining...' : 'Request to join' }}
+              </button>
+            </article>
+          </div>
+          <div class="pagination">
+            <button
+              type="button"
+              class="secondary"
+              :disabled="loadingPublicCrashes || publicCrashPage === 0"
+              @click="previousPublicCrashPage"
+            >
+              Previous
+            </button>
+            <span>Page {{ publicCrashPage + 1 }}</span>
+            <button
+              type="button"
+              class="secondary"
+              :disabled="loadingPublicCrashes || publicCrashCursor === null"
+              @click="nextPublicCrashPage"
+            >
+              Next
+            </button>
+          </div>
+
+          <div class="join-divider"></div>
+          <h3>Join with a link or code</h3>
+          <p>
+            Enter the crash ID and secret from a shared CrashCollective join
+            link or code. A direct link fills these fields for you.
+          </p>
+          <form class="crash-form join-token-form" @submit.prevent="submitTokenJoin">
+            <label>
+              Crash ID
+              <input
+                v-model="joinCrashId"
+                type="number"
+                min="1"
+                inputmode="numeric"
+                required
+              >
+            </label>
+            <label>
+              Join link or code
+              <input
+                v-model="joinToken"
+                type="text"
+                maxlength="255"
+                required
+                autocomplete="off"
+              >
+            </label>
+            <div class="settings-actions">
+              <button type="submit" :disabled="joiningCrashId !== null">
+                Join with code
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <section
+          v-else-if="activeCrashPage === 'requests'"
+          class="settings-card"
+          aria-labelledby="account-join-requests-heading"
+        >
+          <div class="settings-heading">
+            <div>
+              <p class="section-kicker">Membership</p>
+              <h2 id="account-join-requests-heading">My join requests</h2>
+            </div>
+            <button type="button" class="secondary" @click="openCrashList">
+              Back to your crashes
+            </button>
+          </div>
+          <p v-if="loadingAccountJoinRequests" class="muted">
+            Loading join requests...
+          </p>
+          <p v-else-if="accountJoinRequests.length === 0" class="muted">
+            You have not requested to join another crash.
+          </p>
+          <div v-else class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Crash</th>
+                  <th>Method</th>
+                  <th>Status</th>
+                  <th>Requested</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="request in accountJoinRequests" :key="request.id">
+                  <td>{{ request.crash_id }}</td>
+                  <td>{{ request.method }}</td>
+                  <td><span class="role-badge">{{ request.status }}</span></td>
+                  <td>{{ formatDate(request.requested_at) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section
+          v-if="
+            activeCrashPage === 'details'
+            && selectedCrash
+            && canManageCrash()
+          "
+          class="settings-card"
+          aria-label="Crash join management"
+        >
+          <template v-if="canManageCrash()">
+            <div class="join-divider"></div>
+            <section aria-labelledby="join-settings-heading">
+              <div class="settings-heading">
+                <div>
+                  <p class="section-kicker">Membership controls</p>
+                  <h3 id="join-settings-heading">Join settings</h3>
+                </div>
+                <span
+                  v-if="selectedJoinSettings?.public_join_enabled"
+                  class="key-status"
+                >
+                  Public
+                </span>
+              </div>
+              <p v-if="loadingJoinSettings" class="muted">
+                Loading join settings...
+              </p>
+              <form
+                v-else-if="selectedJoinSettings"
+                class="join-settings-form"
+                @submit.prevent="saveCrashJoinSettings"
+              >
+                <label class="checkbox-label">
+                  <input
+                    v-model="selectedJoinSettings.link_enabled"
+                    type="checkbox"
+                  >
+                  Enable join links and codes
+                </label>
+                <label class="checkbox-label">
+                  <input
+                    v-model="selectedJoinSettings.link_requires_approval"
+                    type="checkbox"
+                    :disabled="!selectedJoinSettings.link_enabled"
+                  >
+                  Links and codes require moderator approval
+                </label>
+                <label class="checkbox-label">
+                  <input
+                    v-model="selectedJoinSettings.public_join_enabled"
+                    type="checkbox"
+                  >
+                  Show this crash in public discovery
+                </label>
+                <label class="checkbox-label">
+                  <input
+                    v-model="
+                      selectedJoinSettings.public_join_requires_approval
+                    "
+                    type="checkbox"
+                    :disabled="!selectedJoinSettings.public_join_enabled"
+                  >
+                  Public joins require moderator approval
+                </label>
+                <div class="settings-actions">
+                  <button type="submit" :disabled="savingJoinSettings">
+                    {{
+                      savingJoinSettings ? 'Saving...' : 'Save join settings'
+                    }}
+                  </button>
+                </div>
+              </form>
+            </section>
+
+            <div class="join-divider"></div>
+            <section aria-labelledby="join-tokens-heading">
+              <div class="settings-heading">
+                <div>
+                  <p class="section-kicker">Direct access</p>
+                  <h3 id="join-tokens-heading">Join links and codes</h3>
+                </div>
+              </div>
+              <p>
+                A token is shown only after creation. Disable links and codes
+                to stop future use, or revoke an individual token below.
+              </p>
+
+              <form
+                class="join-token-creator"
+                @submit.prevent="createCrashJoinToken"
+              >
+                <label>
+                  Token format
+                  <select v-model="joinTokenType">
+                    <option value="link">Link</option>
+                    <option value="code">Code</option>
+                  </select>
+                </label>
+                <label>
+                  Use policy
+                  <select v-model="joinTokenPolicy">
+                    <option value="one-use">One use</option>
+                    <option value="time-limited">Time limited</option>
+                    <option value="permanent">Permanent</option>
+                  </select>
+                </label>
+                <label v-if="joinTokenPolicy === 'time-limited'">
+                  Expires
+                  <input
+                    v-model="joinTokenExpiry"
+                    type="datetime-local"
+                    required
+                  >
+                </label>
+                <div class="settings-actions">
+                  <button
+                    type="submit"
+                    :disabled="
+                      creatingJoinToken
+                      || !selectedJoinSettings?.link_enabled
+                    "
+                  >
+                    {{ creatingJoinToken ? 'Creating...' : 'Create token' }}
+                  </button>
+                </div>
+              </form>
+              <p
+                v-if="!selectedJoinSettings?.link_enabled"
+                class="muted"
+              >
+                Enable join links and codes before creating a token.
+              </p>
+
+              <div v-if="createdJoinToken" class="created-token">
+                <p>
+                  Save this secret now. It will not be shown when the page is
+                  reloaded.
+                </p>
+                <div class="key-value">
+                  <code>{{ createdJoinToken.token }}</code>
+                </div>
+                <div class="settings-actions wrap">
+                  <button
+                    type="button"
+                    class="secondary"
+                    @click="copyCreatedJoinToken"
+                  >
+                    Copy secret
+                  </button>
+                  <button
+                    v-if="createdJoinToken.token_type === 'link'"
+                    type="button"
+                    class="secondary"
+                    @click="copyDirectJoinUrl"
+                  >
+                    Copy direct link
+                  </button>
+                </div>
+              </div>
+
+              <p v-if="loadingJoinTokens" class="muted">Loading tokens...</p>
+              <p v-else-if="crashJoinTokens.length === 0" class="muted">
+                No active join tokens.
+              </p>
+              <div v-else class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Type</th>
+                      <th>Policy</th>
+                      <th>Expires</th>
+                      <th>Created</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="token in crashJoinTokens" :key="token.id">
+                      <td>{{ token.token_type }}</td>
+                      <td>{{ token.use_policy }}</td>
+                      <td>
+                        {{
+                          token.expires_at
+                            ? formatDate(token.expires_at)
+                            : 'Never'
+                        }}
+                      </td>
+                      <td>{{ formatDate(token.created_at) }}</td>
+                      <td>
+                        <button
+                          type="button"
+                          class="remove"
+                          :disabled="revokingJoinTokenId !== null"
+                          @click="revokeCrashJoinToken(token)"
+                        >
+                          {{
+                            revokingJoinTokenId === token.id
+                              ? 'Revoking...'
+                              : 'Revoke'
+                          }}
+                        </button>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <div class="join-divider"></div>
+            <section aria-labelledby="join-requests-heading">
+              <div class="settings-heading">
+                <div>
+                  <p class="section-kicker">Moderation</p>
+                  <h3 id="join-requests-heading">Join requests</h3>
+                </div>
+                <button
+                  type="button"
+                  class="secondary"
+                  :disabled="loadingCrashJoinRequests"
+                  @click="loadCrashJoinRequests(selectedCrash)"
+                >
+                  Reload
+                </button>
+              </div>
+              <p v-if="loadingCrashJoinRequests" class="muted">
+                Loading join requests...
+              </p>
+              <p v-else-if="crashJoinRequests.length === 0" class="muted">
+                No join requests.
+              </p>
+              <div v-else class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Account</th>
+                      <th>Method</th>
+                      <th>Status</th>
+                      <th>Requested</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="request in crashJoinRequests" :key="request.id">
+                      <td>{{ request.account_id }}</td>
+                      <td>{{ request.method }}</td>
+                      <td><span class="role-badge">{{ request.status }}</span></td>
+                      <td>{{ formatDate(request.requested_at) }}</td>
+                      <td>
+                        <div
+                          v-if="request.status === 'pending'"
+                          class="request-actions"
+                        >
+                          <button
+                            type="button"
+                            :disabled="decidingJoinRequestId !== null"
+                            @click="
+                              decideCrashJoinRequest(request, 'approved')
+                            "
+                          >
+                            Approve
+                          </button>
+                          <button
+                            type="button"
+                            class="remove"
+                            :disabled="decidingJoinRequestId !== null"
+                            @click="
+                              decideCrashJoinRequest(request, 'rejected')
+                            "
+                          >
+                            Reject
+                          </button>
+                        </div>
+                        <span v-else>
+                          {{ request.status }}
+                        </span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </template>
+        </section>
+
+        <section
+          v-if="activeCrashPage === 'details' && selectedCrash"
           class="settings-card crash-details"
           aria-labelledby="crash-members-heading"
         >

@@ -274,6 +274,111 @@ button:disabled {
   margin-bottom: 0;
 }
 
+.crash-search {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1fr) auto;
+  gap: 0.75rem;
+  align-items: end;
+}
+
+.crash-search label,
+.join-token-creator label {
+  display: grid;
+  gap: 0.4rem;
+  color: #cbd5e1;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.crash-search input,
+.join-token-creator input,
+.join-token-creator select {
+  min-width: 0;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid rgb(148 163 184 / 36%);
+  border-radius: 0.5rem;
+  color: #f1f5f9;
+  background: rgb(15 23 42 / 90%);
+  font: inherit;
+}
+
+.crash-search button,
+.join-token-creator button,
+.request-actions button {
+  margin-left: 0;
+}
+
+.crash-discovery-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.crash-discovery-list article {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 1rem;
+  border: 1px solid rgb(148 163 184 / 20%);
+  border-radius: 0.75rem;
+  background: rgb(8 15 29 / 58%);
+}
+
+.crash-discovery-list h3,
+.crash-discovery-list p,
+.created-token p {
+  margin: 0.35rem 0;
+}
+
+.crash-discovery-list button {
+  flex: 0 0 auto;
+  margin-left: 0;
+}
+
+.join-divider {
+  height: 1px;
+  margin: 0.5rem 0;
+  background: rgb(148 163 184 / 20%);
+}
+
+.join-settings-form,
+.join-token-creator {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.join-settings-form .checkbox-label {
+  max-width: none;
+}
+
+.join-token-creator {
+  grid-template-columns: repeat(3, minmax(10rem, 1fr));
+  align-items: end;
+}
+
+.join-token-creator .settings-actions {
+  align-self: end;
+}
+
+.join-token-form {
+  margin-top: 0.5rem;
+}
+
+.created-token {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid rgb(251 146 60 / 30%);
+  border-radius: 0.75rem;
+  background: rgb(154 52 18 / 10%);
+}
+
+.request-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
 .crash-list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
@@ -679,6 +784,16 @@ th {
 
   .crash-form {
     grid-template-columns: 1fr;
+  }
+
+  .crash-search,
+  .join-token-creator {
+    grid-template-columns: 1fr;
+  }
+
+  .crash-discovery-list article {
+    align-items: flex-start;
+    flex-direction: column;
   }
 
   .tree-trigger {
