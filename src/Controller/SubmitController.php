@@ -6,7 +6,6 @@ namespace App\Controller;
 use App\Model\Exception\InvalidFeedCursorException;
 use App\Model\Exception\InvalidUploadException;
 use App\Model\Service\RhinoSpotterUploadService;
-use Cake\Core\Configure;
 use Cake\Http\Response;
 
 class SubmitController extends AppController
@@ -18,10 +17,6 @@ class SubmitController extends AppController
      */
     public function submit(): Response
     {
-        if (!Configure::read('debug')) {
-            return $this->invalidAccessKeyResponse();
-        }
-
         $accessKey = $this->request->getData('access_key');
         $account = $this->fetchTable('Accounts')->findByPluginKey($accessKey);
 

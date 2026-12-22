@@ -14,13 +14,13 @@ use Cake\Http\Response;
 /**
  * Handles the browser bookmark collection and resource routes.
  *
- * The controller translates HTTP data and responses. The development
- * synchronization list and future access workflows stay in model services.
+ * The controller translates HTTP data and responses. Browsing and access
+ * workflows stay in model services.
  */
 class BookmarksController extends AppController
 {
     /**
-     * Return the development synchronization list.
+     * Return the authenticated synchronization list.
      *
      * @return \Cake\Http\Response
      */

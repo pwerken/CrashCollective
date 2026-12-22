@@ -16,21 +16,9 @@ composer install
 npm ci
 ```
 
-Copy `config/.env.example` to `config/.env` for local development. Set
-`DEVELOPMENT_ACCOUNT_EMAIL`, `DEVELOPMENT_COMMANDER_DISPLAY_NAME`, and
-`DEVELOPMENT_PLUGIN_KEY` before you start the application. Keep the file outside
-source control. The startup command creates or updates the development account.
-Development access is enabled only in debug mode.
-
-For a machine-local seed, copy
-`config/Seeds/DevelopmentAccountSeed.php.example` to
-`config/Seeds/DevelopmentAccountSeed.php` and set the account values. The local
-seed is ignored by Git. When the seed creates the only development account,
-the browser uses it automatically in debug mode. Run it with:
-
-```bash
-bin/cake seeds run DevelopmentAccountSeed
-```
+Copy `config/.env.example` to `config/.env` for local development. Keep the file
+outside source control. Configure the Frontier client ID, callback origin, and
+security salt before you start the application.
 
 Prepare persistent state once, build the SPA, and start CakePHP:
 

@@ -72,9 +72,6 @@ return [
     ],
 
     'CrashCollective' => [
-        'developmentAccountEmail' => env('DEVELOPMENT_ACCOUNT_EMAIL'),
-        'developmentCommanderDisplayName' => env('DEVELOPMENT_COMMANDER_DISPLAY_NAME'),
-        'developmentPluginKey' => env('DEVELOPMENT_PLUGIN_KEY'),
         'frontier' => [
             'clientId' => env('FRONTIER_CLIENT_ID'),
             'authorizationEndpoint' => env(

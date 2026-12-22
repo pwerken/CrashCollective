@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Controller\Api\V1;
 
-use Cake\Core\Configure;
 use Cake\Datasource\ConnectionManager;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
@@ -12,22 +11,12 @@ class BookmarksControllerTest extends TestCase
 {
     use IntegrationTestTrait;
 
-    private const ACCOUNT_EMAIL = 'browser-development@example.test';
-    private const OTHER_ACCOUNT_EMAIL = 'browser-other@example.test';
-
-    private mixed $configuredEmail;
+    private const ACCOUNT_EMAIL = 'browser-account@example.test';
+    private const OTHER_ACCOUNT_EMAIL = 'browser-other-account@example.test';
 
     protected function setUp(): void
     {
         parent::setUp();
-
-        $this->configuredEmail = Configure::read(
-            'CrashCollective.developmentAccountEmail',
-        );
-        Configure::write(
-            'CrashCollective.developmentAccountEmail',
-            self::ACCOUNT_EMAIL,
-        );
 
         $connection = ConnectionManager::get('test');
         $connection->delete('deposits', ['commander' => 'Browser Commander']);
@@ -108,11 +97,6 @@ class BookmarksControllerTest extends TestCase
             self::ACCOUNT_EMAIL,
             self::OTHER_ACCOUNT_EMAIL,
         ]]);
-        Configure::write(
-            'CrashCollective.developmentAccountEmail',
-            $this->configuredEmail,
-        );
-
         parent::tearDown();
     }
 
@@ -539,7 +523,7 @@ class BookmarksControllerTest extends TestCase
         $this->assertSame('Authentication required', $body['title']);
     }
 
-    public function testAuthenticatedSessionUsesItsAccountInDebugMode(): void
+    public function testAuthenticatedSessionUsesItsAccount(): void
     {
         $accounts = $this->getTableLocator()->get('Accounts');
         $accounts->updateAll(
@@ -547,7 +531,7 @@ class BookmarksControllerTest extends TestCase
             ['email' => self::OTHER_ACCOUNT_EMAIL],
         );
         $accounts->updateAll(
-            ['plugin_key_digest' => 'development-digest'],
+            ['plugin_key_digest' => 'test-digest'],
             ['email' => self::ACCOUNT_EMAIL],
         );
         $this->get('/api/v1/bookmarks');
@@ -556,15 +540,15 @@ class BookmarksControllerTest extends TestCase
         $this->assertCount(25, $this->responseBody()['data']);
     }
 
-    public function testInvalidSessionDoesNotUseDevelopmentSeed(): void
+    public function testInvalidSessionDoesNotFallbackToPluginAccount(): void
     {
         $accounts = $this->getTableLocator()->get('Accounts');
         $accounts->updateAll(
-            ['plugin_key_digest' => 'development-digest-a'],
+            ['plugin_key_digest' => 'test-digest-a'],
             ['email' => self::ACCOUNT_EMAIL],
         );
         $accounts->updateAll(
-            ['plugin_key_digest' => 'development-digest-b'],
+            ['plugin_key_digest' => 'test-digest-b'],
             ['email' => self::OTHER_ACCOUNT_EMAIL],
         );
         $this->session(['CrashCollective.account_id' => 999999]);

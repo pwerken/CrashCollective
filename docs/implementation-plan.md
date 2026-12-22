@@ -12,29 +12,28 @@ The container deployment in milestone 7 is the first public release. Milestones 
 
 - Current milestone: 5. Frontier accounts and plugin credentials.
 - Next target: 5.3 CSRF protection. Protect every state-changing browser request with the published contract.
-- [x] Keep the initial development account and key outside source control.
 - [x] Publish the browser API contract as an OpenAPI document before implementing real account behavior in milestone 5. Define request and response schemas, validation errors, authentication, and status codes from the [REST API design](design/rest-api-design.md).
 
 Mark a target complete only after its check passes. Mark a milestone complete only after its exit check passes. Update the current milestone and next target as work progresses.
 
 ## 1. Single-user synchronization foundation
 
-This milestone delivers a demoable upload and download loop for one development account. The application uses SQLite, a fixed development account, and a fixed development plugin key.
+This milestone delivers a demoable upload and download loop for one test account. The application uses SQLite and a test plugin key.
 
 1. [x] **Application shell:** Create the CakePHP application. Add the Vue 3 and TypeScript SPA, build it with Vite, and serve it from the application. Run the application directly from source. Reserve `/api/v1` for the browser API and `/submit` for RhinoSpotter.
    **Check:** The source application serves the SPA and a smoke endpoint.
-2. [x] **Persistent bookmark storage:** Load configuration and the development key from environment variables. Store the SQLite database and other persistent data in configured local paths. Run migrations once at application startup and abort startup on a migration failure.
+2. [x] **Persistent bookmark storage:** Store the SQLite database and other persistent data in configured local paths. Run migrations once at application startup and abort startup on a migration failure.
    **Check:** An application restart retains data, and a migration failure prevents startup.
-3. [x] **Development access:** Add one non-production account and authenticate `/submit` with the fixed development key. Do not expose the key in source control or logs.
+3. [x] **Plugin access:** Add a test account and authenticate `/submit` with a test key. Do not expose the key in source control or logs.
    **Check:** The valid key can upload data, and an invalid key cannot.
 4. [x] **Single-user upload:** Preserve uploaded values and unknown fields alongside typed search and matching fields. Make repeated uploads idempotent by account or commander identity and local plugin ID.
    **Check:** A representative RhinoSpotter fixture creates one source bookmark after repeated uploads.
 5. [x] **Retry-safe download:** Add stable deposit IDs, per-commander change events, independent cursors, and successful upload and probe `rev` values. Return the player's source rows.
    **Check:** Upload, restart, and download tests recover without duplicate or skipped rows.
 6. [x] **Synchronization list:** Add a simple read-only SPA view that lists synchronized bookmarks and shows the latest upload or download result.
-   **Check:** A bookmark uploaded through `/submit` appears in the development SPA.
+   **Check:** A bookmark uploaded through `/submit` appears in the SPA.
 
-- [x] **Exit check:** one development account can upload a RhinoSpotter fixture, restart the source application, retain the bookmark, and redownload it with a stable ID and retry-safe cursor.
+- [x] **Exit check:** one test account can upload a RhinoSpotter fixture, restart the source application, retain the bookmark, and redownload it with a stable ID and retry-safe cursor.
 
 ## 2. Bookmark upload compatibility
 
@@ -65,17 +64,17 @@ This milestone delivers a demoable upload and download loop for one development 
 1. [x] **Authorized browser API:** Add JSON envelopes, cursor pagination, validation, and explicit problem responses for private bookmark endpoints.
    **Check:** Contract tests cover response shapes, pagination limits, and validation errors.
 2. [x] **Bookmark filters:** Add authorized search with AND-combined filters, grouping by body and location, and list browsing.
-   **Check:** Search returns only the development account's records and satisfies every selected filter.
+   **Check:** Search returns only the test account's records and satisfies every selected filter.
 3. [x] **Source removal:** Let a player remove a source bookmark without allowing website edits to uploaded values.
    **Check:** Removal tests hard-delete the source through the supported flow and publish a tombstone.
 
-- [x] **Exit check:** the development user can browse, filter, group, remove, and resynchronize personal bookmarks.
+- [x] **Exit check:** the test user can browse, filter, group, remove, and resynchronize personal bookmarks.
 
 ## 5. Frontier accounts and plugin credentials
 
 1. [x] **Frontier integration boundary:** Add the one-to-one Frontier identity relationship and an identity-provider boundary. Keep OAuth disabled until the application key is available.
    **Check:** Substitute-provider tests cover account linking, sign-in, and recovery rules.
-2. [x] **Real accounts:** Replace development-only access with Frontier account sign-in, sign-out, session handling, and account preferences. Do not expose application data to logged-out visitors.
+2. [x] **Real accounts:** Add Frontier account sign-in, sign-out, session handling, and account preferences. Do not expose application data to logged-out visitors.
    **Check:** Session, logged-out access, and provider failure tests pass.
 3. [ ] **CSRF protection:** Add CSRF protection to all state-changing browser requests.
    **Check:** Contract tests reject requests without a valid CSRF token.
@@ -83,8 +82,8 @@ This milestone delivers a demoable upload and download loop for one development 
    **Check:** The implemented API matches the published request and response schemas and status codes.
 5. [ ] **Plugin keys:** Issue, view, rotate, and revoke plugin keys. Store keys encrypted and use keyed digests for lookup.
    **Check:** Rotation invalidates the old key, and revocation prevents further use.
-6. [ ] **Key replacement:** Replace the fixed development key with real key management.
-   **Check:** Development fixtures use the new key flow without exposing credentials.
+6. [ ] **Key replacement:** Use real key management for RhinoSpotter access.
+   **Check:** Test fixtures use the new key flow without exposing credentials.
 
 - [ ] **Exit check:** a Frontier user can sign in, issue a plugin key, upload and download bookmarks, and browse personal data. Session, CSRF, provider, key rotation, and revocation tests pass.
 

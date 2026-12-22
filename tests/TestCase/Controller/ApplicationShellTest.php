@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Controller;
 
-use Cake\Core\Configure;
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
 
@@ -62,25 +61,18 @@ class ApplicationShellTest extends TestCase
         $this->assertResponseContains('/assets/swagger-ui-bundle.js');
     }
 
-    public function testSynchronizationListReportsMissingDevelopmentAccount(): void
+    public function testSynchronizationListRequiresAuthentication(): void
     {
-        $configured = Configure::read('CrashCollective.developmentAccountEmail');
-        Configure::write('CrashCollective.developmentAccountEmail', '');
+        $this->get('/api/v1/bookmarks');
 
-        try {
-            $this->get('/api/v1/bookmarks');
-
-            $this->assertResponseCode(401);
-            $this->assertContentType('application/problem+json');
-            $this->assertJsonStringEqualsJsonString(
-                '{"type":"https://crashcollective.invalid/problems/'
-                . 'authentication-required","title":"Authentication required",'
-                . '"status":401,"detail":"The browser API requires an '
-                . 'authenticated account."}',
-                (string)$this->_response->getBody(),
-            );
-        } finally {
-            Configure::write('CrashCollective.developmentAccountEmail', $configured);
-        }
+        $this->assertResponseCode(401);
+        $this->assertContentType('application/problem+json');
+        $this->assertJsonStringEqualsJsonString(
+            '{"type":"https://crashcollective.invalid/problems/'
+            . 'authentication-required","title":"Authentication required",'
+            . '"status":401,"detail":"The browser API requires an '
+            . 'authenticated account."}',
+            (string)$this->_response->getBody(),
+        );
     }
 }

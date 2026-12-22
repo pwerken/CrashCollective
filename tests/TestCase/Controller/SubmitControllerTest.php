@@ -15,38 +15,17 @@ class SubmitControllerTest extends TestCase
 {
     use IntegrationTestTrait;
 
-    private const ACCOUNT_EMAIL = 'submit-development@example.test';
-    private const PLUGIN_KEY = 'submit-development-test-key';
-    private const SECOND_ACCOUNT_EMAIL = 'submit-second-development@example.test';
-    private const SECOND_PLUGIN_KEY = 'submit-second-development-test-key';
-    private mixed $developmentAccountEmail;
-    private mixed $developmentCommander;
-    private mixed $developmentPluginKey;
-    private mixed $debug;
+    private const ACCOUNT_EMAIL = 'submit-account@example.test';
+    private const PLUGIN_KEY = 'submit-account-test-key';
+    private const SECOND_ACCOUNT_EMAIL = 'submit-second-account@example.test';
+    private const SECOND_PLUGIN_KEY = 'submit-second-account-test-key';
     private mixed $testNow;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->developmentAccountEmail = Configure::read(
-            'CrashCollective.developmentAccountEmail',
-        );
-        $this->developmentCommander = Configure::read(
-            'CrashCollective.developmentCommanderDisplayName',
-        );
-        $this->developmentPluginKey = Configure::read(
-            'CrashCollective.developmentPluginKey',
-        );
-        $this->debug = Configure::read('debug');
         $this->testNow = Chronos::getTestNow();
-        Configure::write('debug', true);
-        Configure::write('CrashCollective.developmentAccountEmail', self::ACCOUNT_EMAIL);
-        Configure::write(
-            'CrashCollective.developmentCommanderDisplayName',
-            'Development Commander',
-        );
-        Configure::write('CrashCollective.developmentPluginKey', self::PLUGIN_KEY);
 
         $connection = ConnectionManager::get('test');
         $connection->delete('accounts', ['email' => self::ACCOUNT_EMAIL]);
@@ -54,7 +33,7 @@ class SubmitControllerTest extends TestCase
         $connection->insert('accounts', [
             'email' => self::ACCOUNT_EMAIL,
             'attribution_enabled' => false,
-            'commander_display_name' => 'Development Commander',
+            'commander_display_name' => 'Test Commander',
             'plugin_key_digest' => PluginKeyDigest::hash(self::PLUGIN_KEY),
             'plugin_key_issued_at' => '2026-12-20 00:00:00',
             'created_at' => '2026-12-20 00:00:00',
@@ -68,19 +47,6 @@ class SubmitControllerTest extends TestCase
         $connection->delete('accounts', ['email' => self::ACCOUNT_EMAIL]);
         $connection->delete('accounts', ['email' => self::SECOND_ACCOUNT_EMAIL]);
         $connection->delete('bodies', ['system' => 'Test System']);
-        Configure::write(
-            'CrashCollective.developmentAccountEmail',
-            $this->developmentAccountEmail,
-        );
-        Configure::write(
-            'CrashCollective.developmentCommanderDisplayName',
-            $this->developmentCommander,
-        );
-        Configure::write(
-            'CrashCollective.developmentPluginKey',
-            $this->developmentPluginKey,
-        );
-        Configure::write('debug', $this->debug);
         Chronos::setTestNow($this->testNow);
 
         parent::tearDown();
@@ -161,7 +127,7 @@ class SubmitControllerTest extends TestCase
         $events = $connection->selectQuery()
             ->select(['id'])
             ->from('plugin_feed_events')
-            ->where(['account_id' => $this->developmentAccountId()])
+            ->where(['account_id' => $this->accountId()])
             ->execute()
             ->fetchAll('assoc');
         $this->assertCount(1, $events);
@@ -188,6 +154,23 @@ class SubmitControllerTest extends TestCase
             } else {
                 $this->assertSame([], $response['deposits']);
             }
+        }
+    }
+
+    public function testValidAccessKeyWorksWhenDebugIsDisabled(): void
+    {
+        $debug = Configure::read('debug');
+        Configure::write('debug', false);
+
+        try {
+            $this->post('/submit', [
+                'access_key' => self::PLUGIN_KEY,
+                'deposits' => [],
+            ]);
+
+            $this->assertResponseOk();
+        } finally {
+            Configure::write('debug', $debug);
         }
     }
 
@@ -222,7 +205,7 @@ class SubmitControllerTest extends TestCase
                 ->select(['payload_snapshot'])
                 ->from('deposits')
                 ->where([
-                    'account_id' => $this->developmentAccountId(),
+                    'account_id' => $this->accountId(),
                     'plugin_deposit_id' => $deposit['id'],
                 ])
                 ->execute()
@@ -287,7 +270,7 @@ class SubmitControllerTest extends TestCase
             ->selectQuery()
             ->select(['id'])
             ->from('plugin_feed_events')
-            ->where(['account_id' => $this->developmentAccountId()])
+            ->where(['account_id' => $this->accountId()])
             ->execute()
             ->fetchAll('assoc'));
     }
@@ -344,7 +327,7 @@ class SubmitControllerTest extends TestCase
             ->selectQuery()
             ->select(['revision', 'deposit_id'])
             ->from('plugin_feed_events')
-            ->where(['account_id' => $this->developmentAccountId()])
+            ->where(['account_id' => $this->accountId()])
             ->execute()
             ->fetchAll('assoc');
         $this->assertCount(1, $events);
@@ -355,7 +338,7 @@ class SubmitControllerTest extends TestCase
             ->selectQuery()
             ->select(['plugin_feed_revision'])
             ->from('accounts')
-            ->where(['id' => $this->developmentAccountId()])
+            ->where(['id' => $this->accountId()])
             ->execute()
             ->fetch('assoc');
         $this->assertNotFalse($account);
@@ -824,25 +807,6 @@ class SubmitControllerTest extends TestCase
         );
     }
 
-    public function testDevelopmentAccessKeyCannotUploadOutsideDebugMode(): void
-    {
-        Configure::write('CrashCollective.developmentAccountEmail', '');
-        Configure::write('CrashCollective.developmentCommanderDisplayName', '');
-        Configure::write('CrashCollective.developmentPluginKey', '');
-        Configure::write('debug', false);
-
-        $this->post('/submit', [
-            'access_key' => self::PLUGIN_KEY,
-            'deposits' => [],
-        ]);
-
-        $this->assertResponseCode(401);
-        $this->assertJsonStringEqualsJsonString(
-            '{"error":{"code":"invalid_access_key","message":"The access key is not valid."}}',
-            (string)$this->_response->getBody(),
-        );
-    }
-
     public function testValidAccessKeyRequiresDepositArray(): void
     {
         $this->post('/submit', [
@@ -1092,7 +1056,7 @@ class SubmitControllerTest extends TestCase
     {
         $deposit = $this->getTableLocator()->get('Deposits')->newEntity([
             'deposit_type' => 'source',
-            'account_id' => $this->developmentAccountId(),
+            'account_id' => $this->accountId(),
             'plugin_deposit_id' => null,
             'body_record_id' => 1,
             'location' => 0,
@@ -1114,7 +1078,7 @@ class SubmitControllerTest extends TestCase
         $this->assertResponseOk();
 
         $this->session([
-            'CrashCollective.account_id' => $this->developmentAccountId(),
+            'CrashCollective.account_id' => $this->accountId(),
         ]);
         $this->get('/api/v1/bookmarks');
 
@@ -1191,7 +1155,7 @@ class SubmitControllerTest extends TestCase
             ->fetch('assoc');
         $this->assertIsArray($stored);
         $this->assertSame('source', $stored['deposit_type']);
-        $this->assertSame($this->developmentAccountId(), (int)$stored['account_id']);
+        $this->assertSame($this->accountId(), (int)$stored['account_id']);
         $this->assertSame($deposit['id'], (int)$stored['plugin_deposit_id']);
         $this->assertSame($deposit['location'], (int)$stored['location']);
         $this->assertSame($deposit['material'], $stored['material']);
@@ -1325,7 +1289,7 @@ class SubmitControllerTest extends TestCase
     }
 
     /**
-     * Upload deposits with the development plugin key.
+     * Upload deposits with the test plugin key.
      *
      * @param list<array<string, mixed>> $deposits Deposits to upload.
      * @return void
@@ -1461,11 +1425,11 @@ class SubmitControllerTest extends TestCase
     }
 
     /**
-     * Return the development account ID.
+     * Return the test account ID.
      *
      * @return int
      */
-    private function developmentAccountId(): int
+    private function accountId(): int
     {
         $account = ConnectionManager::get('test')
             ->selectQuery()

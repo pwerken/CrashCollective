@@ -1,6 +1,5 @@
 *.code-workspace
 /config/.env
-/config/Seeds/DevelopmentAccountSeed.php
 /logs/*
 /tmp/*
 /data/
