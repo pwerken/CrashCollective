@@ -4,6 +4,7 @@ import { onMounted, onUnmounted, ref, watch } from 'vue';
 type Bookmark = {
   id: number;
   deposit_type: string;
+  crash_id: number | null;
   system_address: number | null;
   system_name: string;
   body_id: number | null;
@@ -177,6 +178,8 @@ const commanderDisplayName = ref('');
 const attributionEnabled = ref(false);
 const systemQuery = ref('');
 const filters = ref({
+  scope: 'all',
+  crashId: '',
   commodity: '',
   density: '',
   amount: '',
@@ -279,8 +282,11 @@ let facetRequestId = 0;
 function activeFilterQuery(): URLSearchParams {
   const query = new URLSearchParams();
   for (const [field, value] of Object.entries(filters.value)) {
+    if (field === 'crashId' && filters.value.scope === 'personal') {
+      continue;
+    }
     if (value !== '') {
-      query.set(field, value);
+      query.set(field === 'crashId' ? 'crash_id' : field, value);
     }
   }
 
@@ -415,7 +421,7 @@ async function openSearch(): Promise<void> {
   showPluginKey.value = false;
   error.value = '';
   closeHierarchy();
-  await Promise.all([loadSystemPage(), loadFacets()]);
+  await Promise.all([loadCrashes(), loadSystemPage(), loadFacets()]);
 }
 
 async function openCrashes(): Promise<void> {
@@ -3027,6 +3033,23 @@ onUnmounted(() => clearTimeout(refreshTimer));
 
       <template v-else>
       <form class="filters" @submit.prevent>
+        <label>
+          Scope
+          <select v-model="filters.scope">
+            <option value="all">Personal and crash</option>
+            <option value="personal">Personal only</option>
+            <option value="crash">Crash only</option>
+          </select>
+        </label>
+        <label>
+          Crash
+          <select v-model="filters.crashId" :disabled="filters.scope === 'personal'">
+            <option value="">Any current crash</option>
+            <option v-for="crash in crashes" :key="crash.id" :value="String(crash.id)">
+              {{ crash.name }}
+            </option>
+          </select>
+        </label>
         <label class="system-search">
           System
           <input
@@ -3227,6 +3250,7 @@ onUnmounted(() => clearTimeout(refreshTimer));
                                     <th>Amount</th>
                                     <th>Rigs</th>
                                     <th>Commander</th>
+                                    <th>Source</th>
                                     <th>Received</th>
                                     <th></th>
                                   </tr>
@@ -3238,9 +3262,17 @@ onUnmounted(() => clearTimeout(refreshTimer));
                                     <td>{{ bookmark.amount || 'Unknown' }}</td>
                                     <td>{{ bookmark.rigs ?? 'Unknown' }}</td>
                                     <td>{{ bookmark.commander }}</td>
+                                    <td>
+                                      {{
+                                        bookmark.deposit_type === 'crash'
+                                          ? `Crash ${bookmark.crash_id}`
+                                          : 'Personal'
+                                      }}
+                                    </td>
                                     <td>{{ formatDate(bookmark.received_at) }}</td>
                                     <td>
                                       <button
+                                        v-if="bookmark.deposit_type === 'source'"
                                         type="button"
                                         class="remove"
                                         :disabled="removingId !== null"

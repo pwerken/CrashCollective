@@ -196,6 +196,7 @@ final class CrashBookmarkSynchronizer
         ];
         $deposits->patchEntity($copy, $values);
         $saved = $deposits->saveOrFail($copy);
+        (new CrashBookmarkAccessService())->publishCrashCopy($saved);
 
         return $saved;
     }

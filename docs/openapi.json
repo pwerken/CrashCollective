@@ -2653,6 +2653,7 @@
         "required": [
           "id",
           "deposit_type",
+          "crash_id",
           "system_address",
           "system_name",
           "body_id",
@@ -2682,7 +2683,10 @@
           },
           "deposit_type": {
             "type": "string",
-            "const": "source"
+            "enum": [
+              "source",
+              "crash"
+            ]
           },
           "system_address": {
             "type": [
@@ -2804,6 +2808,13 @@
           "received_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "crash_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1
           }
         }
       },

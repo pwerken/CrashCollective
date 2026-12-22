@@ -90,7 +90,11 @@ class BookmarksControllerTest extends TestCase
     protected function tearDown(): void
     {
         $connection = ConnectionManager::get('test');
-        $connection->delete('crashes', ['name' => 'Overview Test Crash']);
+        $connection->delete('crashes', ['name IN' => [
+            'Overview Test Crash',
+            'Browser Accessible Crash',
+            'Browser Hidden Crash',
+        ]]);
         $accountIds = [
             $this->accountId(self::ACCOUNT_SUBJECT),
             $this->accountId(self::OTHER_ACCOUNT_SUBJECT),
@@ -475,6 +479,70 @@ class BookmarksControllerTest extends TestCase
         $this->assertSame([], $this->responseBody()['data']);
     }
 
+    public function testCrashScopesReturnOnlyCurrentMembershipBookmarks(): void
+    {
+        $connection = ConnectionManager::get('test');
+        $timestamp = date('Y-m-d H:i:s');
+        $crashIds = [];
+        foreach (['Browser Accessible Crash', 'Browser Hidden Crash'] as $name) {
+            $connection->insert('crashes', [
+                'name' => $name,
+                'description' => null,
+                'is_public' => false,
+                'created_at' => $timestamp,
+                'updated_at' => $timestamp,
+            ]);
+            $crashIds[$name] = (int)$connection->selectQuery()
+                ->select(['id'])
+                ->from('crashes')
+                ->where(['name' => $name])
+                ->execute()
+                ->fetch('assoc')['id'];
+        }
+        $connection->insert('crash_memberships', [
+            'crash_id' => $crashIds['Browser Accessible Crash'],
+            'account_id' => $this->accountId(self::ACCOUNT_SUBJECT),
+            'role' => 'member',
+            'created_at' => $timestamp,
+        ]);
+        $bodyId = (int)$connection->selectQuery()
+            ->select(['id'])
+            ->from('bodies')
+            ->where(['identity_key' => 'browser-body'])
+            ->execute()
+            ->fetch('assoc')['id'];
+        $accessibleId = $this->createCrashDeposit(
+            $crashIds['Browser Accessible Crash'],
+            $bodyId,
+            'Monazite',
+        );
+        $hiddenId = $this->createCrashDeposit(
+            $crashIds['Browser Hidden Crash'],
+            $bodyId,
+            'Alexandrite',
+        );
+
+        $this->get('/api/v1/bookmarks?scope=crash');
+
+        $this->assertResponseOk();
+        $this->assertCount(1, $this->responseBody()['data']);
+        $bookmark = $this->responseBody()['data'][0];
+        $this->assertSame($accessibleId, $bookmark['id']);
+        $this->assertSame('crash', $bookmark['deposit_type']);
+        $this->assertSame(
+            $crashIds['Browser Accessible Crash'],
+            $bookmark['crash_id'],
+        );
+
+        $this->get('/api/v1/bookmarks?scope=crash&crash_id='
+            . $crashIds['Browser Hidden Crash']);
+        $this->assertResponseOk();
+        $this->assertSame([], $this->responseBody()['data']);
+
+        $this->get("/api/v1/bookmarks/{$hiddenId}");
+        $this->assertResponseCode(404);
+    }
+
     public function testViewReturnsOnlyAnOwnedBookmark(): void
     {
         $accountId = $this->accountId(self::ACCOUNT_SUBJECT);
@@ -503,6 +571,48 @@ class BookmarksControllerTest extends TestCase
         $this->assertResponseCode(404);
         $this->assertContentType('application/problem+json');
         $this->assertContractResponse('/bookmarks/{depositId}', 'get', 404);
+    }
+
+    private function createCrashDeposit(
+        int $crashId,
+        int $bodyId,
+        string $material,
+    ): int {
+        $connection = ConnectionManager::get('test');
+        $timestamp = date('Y-m-d H:i:s');
+        $connection->insert('deposits', [
+            'deposit_type' => 'crash',
+            'account_id' => null,
+            'crash_id' => $crashId,
+            'plugin_deposit_id' => null,
+            'body_record_id' => $bodyId,
+            'location' => 5,
+            'commander' => 'Team Miner',
+            'latitude' => 1.25,
+            'longitude' => 2.5,
+            'heading' => null,
+            'planet_radius' => 500000,
+            'material' => $material,
+            'rigs' => 4,
+            'amount' => 'High',
+            'density' => 'Medium',
+            'terrain' => 'Rocky',
+            'depleted' => false,
+            'received_at' => $timestamp,
+            'payload_snapshot' => null,
+            'created_at' => $timestamp,
+        ]);
+
+        return (int)$connection->selectQuery()
+            ->select(['id'])
+            ->from('deposits')
+            ->where([
+                'crash_id' => $crashId,
+                'material' => $material,
+            ])
+            ->orderBy(['id' => 'DESC'])
+            ->execute()
+            ->fetch('assoc')['id'];
     }
 
     public function testDeleteHardDeletesOnlyTheOwnedSource(): void

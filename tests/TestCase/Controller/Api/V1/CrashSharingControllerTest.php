@@ -95,6 +95,30 @@ class CrashSharingControllerTest extends TestCase
         $this->assertSame('anonymous', $copy['commander']);
         $this->assertSame('Monazite', $copy['material']);
         $this->assertNull($copy['payload_snapshot']);
+        $copyId = $this->latestCrashCopyId($this->crashId);
+        $this->assertSame(1, $this->feedEventCount(
+            $this->accountId,
+            $copyId,
+        ));
+        $this->assertSame(1, $this->feedEventCount(
+            $this->otherAccountId,
+            $copyId,
+        ));
+        /** @var \App\Model\Table\PluginFeedEventsTable $feedEvents */
+        $feedEvents = $this->getTableLocator()->get('PluginFeedEvents');
+        $page = $feedEvents->pageAfter($this->otherAccountId, 0);
+        $this->assertCount(1, $page['deposits']);
+        $this->assertSame($copyId, $page['deposits'][0]['id']);
+        $this->assertSame('Monazite', $page['deposits'][0]['material']);
+        $this->assertSame('anonymous', $page['deposits'][0]['spotted_by']);
+        $this->assertSame('Sharing Test Body', $page['deposits'][0]['body']);
+        $ownerPage = $feedEvents->pageAfter($this->accountId, 0);
+        $this->assertCount(2, $ownerPage['deposits']);
+        $ownerIds = array_column($ownerPage['deposits'], 'id');
+        sort($ownerIds);
+        $expectedIds = [$sourceOneId, $copyId];
+        sort($expectedIds);
+        $this->assertSame($expectedIds, $ownerIds);
 
         $this->uploadDeposit(102, 'Bromellite');
         $this->assertSame(2, $this->crashCopyCount($this->crashId));
@@ -383,6 +407,33 @@ class CrashSharingControllerTest extends TestCase
         }
 
         return (int)$query->execute()->fetch('assoc')['count'];
+    }
+
+    private function latestCrashCopyId(int $crashId): int
+    {
+        return (int)ConnectionManager::get('test')->selectQuery()
+            ->select(['id'])
+            ->from('deposits')
+            ->where([
+                'deposit_type' => 'crash',
+                'crash_id' => $crashId,
+            ])
+            ->orderBy(['id' => 'DESC'])
+            ->execute()
+            ->fetch('assoc')['id'];
+    }
+
+    private function feedEventCount(int $accountId, int $depositId): int
+    {
+        return (int)ConnectionManager::get('test')->selectQuery()
+            ->select(['count' => 'COUNT(*)'])
+            ->from('plugin_feed_events')
+            ->where([
+                'account_id' => $accountId,
+                'deposit_id' => $depositId,
+            ])
+            ->execute()
+            ->fetch('assoc')['count'];
     }
 
     /**

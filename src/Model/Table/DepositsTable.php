@@ -7,6 +7,7 @@ use App\Model\Entity\Deposit;
 use Cake\ORM\Query\SelectQuery;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
+use Cake\ORM\TableRegistry;
 use Cake\Validation\Validator;
 
 class DepositsTable extends Table
@@ -214,14 +215,42 @@ class DepositsTable extends Table
         ?int $rigs = null,
     ): SelectQuery {
         $query
-            ->innerJoinWith('Bodies')
-            ->where([
-                'Deposits.account_id' => $account_id,
-                'Deposits.deposit_type' => 'source',
-            ]);
+            ->innerJoinWith('Bodies');
+        /** @var \App\Model\Table\CrashMembershipsTable $memberships */
+        $memberships = TableRegistry::getTableLocator()->get('CrashMemberships');
+        $membershipIds = $memberships->find()
+            ->select(['crash_id'])
+            ->where(['account_id' => $account_id]);
 
-        if ($scope === 'crash' || $crash_id !== null) {
-            return $query->where(['1 = 0']);
+        if ($scope === 'personal') {
+            $query->where([
+                'Deposits.deposit_type' => 'source',
+                'Deposits.account_id' => $account_id,
+            ]);
+        } elseif ($scope === 'crash' || $crash_id !== null) {
+            $query->where([
+                'Deposits.deposit_type' => 'crash',
+                'Deposits.crash_id IN' => $membershipIds,
+            ]);
+            if ($crash_id !== null) {
+                $query->where(['Deposits.crash_id' => $crash_id]);
+            }
+        } else {
+            $query->where([
+                'OR' => [
+                    [
+                        'Deposits.deposit_type' => 'source',
+                        'Deposits.account_id' => $account_id,
+                    ],
+                    [
+                        'Deposits.deposit_type' => 'crash',
+                        'Deposits.crash_id IN' => $membershipIds,
+                    ],
+                ],
+            ]);
+            if ($crash_id !== null) {
+                $query->where(['Deposits.crash_id' => $crash_id]);
+            }
         }
 
         $filters = [

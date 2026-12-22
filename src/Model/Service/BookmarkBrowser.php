@@ -444,6 +444,9 @@ final class BookmarkBrowser
         return [
             'id' => (int)$deposit->id,
             'deposit_type' => $deposit->deposit_type,
+            'crash_id' => $deposit->crash_id === null
+                ? null
+                : (int)$deposit->crash_id,
             'system_address' => $body->system_address === null
                 ? null
                 : (int)$body->system_address,

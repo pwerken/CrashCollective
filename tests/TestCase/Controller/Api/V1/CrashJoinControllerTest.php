@@ -41,6 +41,9 @@ class CrashJoinControllerTest extends TestCase
         $connection = ConnectionManager::get('test');
         $connection->delete('crashes', ['name LIKE' => 'Join Test%']);
         $connection->delete('accounts', ['frontier_subject IN' => self::SUBJECTS]);
+        $connection->delete('bodies', [
+            'identity_key' => 'join-download-body',
+        ]);
         foreach (self::SUBJECTS as $subject) {
             $connection->insert('accounts', $this->account($subject));
         }
@@ -55,6 +58,9 @@ class CrashJoinControllerTest extends TestCase
         $connection = ConnectionManager::get('test');
         $connection->delete('crashes', ['name LIKE' => 'Join Test%']);
         $connection->delete('accounts', ['frontier_subject IN' => self::SUBJECTS]);
+        $connection->delete('bodies', [
+            'identity_key' => 'join-download-body',
+        ]);
 
         parent::tearDown();
     }
@@ -162,6 +168,7 @@ class CrashJoinControllerTest extends TestCase
     public function testPermanentAndOneUseTokensJoinWithoutApprovalAndCanBeRevoked(): void
     {
         $this->enableTokens(false);
+        $copyId = $this->createCrashDeposit();
         $this->authenticate(self::OWNER);
         $permanent = $this->createToken('link', 'permanent');
 
@@ -181,6 +188,13 @@ class CrashJoinControllerTest extends TestCase
 
         $this->assertSame('approved', $request['status']);
         $this->assertMembership($this->crashId, self::PLAYER_ONE);
+        $this->assertSame(
+            1,
+            $this->feedEventCount(
+                $this->accountId(self::PLAYER_ONE),
+                $copyId,
+            ),
+        );
         $this->jsonPost(
             "/api/v1/crashes/{$this->crashId}/join-requests",
             ['method' => 'token', 'token' => $permanent['token']],
@@ -463,6 +477,65 @@ class CrashJoinControllerTest extends TestCase
             'role' => $role,
             'created_at' => date('Y-m-d H:i:s'),
         ]);
+    }
+
+    private function createCrashDeposit(): int
+    {
+        $connection = ConnectionManager::get('test');
+        $timestamp = date('Y-m-d H:i:s');
+        $connection->insert('bodies', [
+            'identity_key' => 'join-download-body',
+            'system_address' => 987654321,
+            'system' => 'Join Download System',
+            'body_id' => 3,
+            'body' => 'Join Download Body',
+        ]);
+        $bodyId = (int)$connection->selectQuery()
+            ->select(['id'])
+            ->from('bodies')
+            ->where(['identity_key' => 'join-download-body'])
+            ->execute()
+            ->fetch('assoc')['id'];
+        $connection->insert('deposits', [
+            'deposit_type' => 'crash',
+            'crash_id' => $this->crashId,
+            'body_record_id' => $bodyId,
+            'location' => 1,
+            'commander' => 'anonymous',
+            'latitude' => 10.0,
+            'longitude' => 20.0,
+            'planet_radius' => 500000,
+            'material' => 'Monazite',
+            'rigs' => 4,
+            'amount' => 'High',
+            'density' => 'High',
+            'depleted' => false,
+            'received_at' => $timestamp,
+            'created_at' => $timestamp,
+        ]);
+
+        return (int)$connection->selectQuery()
+            ->select(['id'])
+            ->from('deposits')
+            ->where([
+                'deposit_type' => 'crash',
+                'crash_id' => $this->crashId,
+            ])
+            ->execute()
+            ->fetch('assoc')['id'];
+    }
+
+    private function feedEventCount(int $accountId, int $depositId): int
+    {
+        return (int)ConnectionManager::get('test')->selectQuery()
+            ->select(['count' => 'COUNT(*)'])
+            ->from('plugin_feed_events')
+            ->where([
+                'account_id' => $accountId,
+                'deposit_id' => $depositId,
+            ])
+            ->execute()
+            ->fetch('assoc')['count'];
     }
 
     private function crashIsPublic(int $crashId, bool $isPublic): void

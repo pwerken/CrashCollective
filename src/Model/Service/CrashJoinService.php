@@ -819,6 +819,10 @@ final class CrashJoinService
             'role' => 'member',
         ]);
         $memberships->saveOrFail($membership);
+        (new CrashBookmarkAccessService())->publishCrashCopiesForMember(
+            $accountId,
+            $crashId,
+        );
     }
 
     /**

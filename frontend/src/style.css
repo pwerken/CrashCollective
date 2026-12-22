@@ -152,7 +152,7 @@ button:disabled {
 
 .filters {
   display: grid;
-  grid-template-columns: minmax(12rem, 1.5fr) repeat(4, minmax(8rem, 1fr));
+  grid-template-columns: minmax(10rem, 1fr) minmax(10rem, 1fr) minmax(12rem, 1.5fr) repeat(4, minmax(8rem, 1fr));
   gap: 1rem;
   align-items: end;
   margin: 0 0 2rem;
