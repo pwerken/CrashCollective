@@ -24,7 +24,9 @@ use Cake\Codeception\Console\Installer as CodeceptionInstaller;
 use Cake\Utility\Security;
 use Composer\IO\IOInterface;
 use Composer\Script\Event;
+use Composer\Util\ProcessExecutor;
 use Exception;
+use RuntimeException;
 
 /**
  * Provides installation hooks for when this application is installed through
@@ -66,9 +68,37 @@ class Installer
 
         static::setFolderPermissions($rootDir, $io);
         static::setSecuritySalt($rootDir, $io);
+        static::installFrontendDependencies($event);
 
         if (class_exists(CodeceptionInstaller::class)) {
             CodeceptionInstaller::customizeCodeceptionBinary($event);
+        }
+    }
+
+    /**
+     * Install locked frontend dependencies in development mode.
+     *
+     * @param \Composer\Script\Event $event Composer event.
+     * @param \Composer\Util\ProcessExecutor|null $process Process runner.
+     * @return void
+     */
+    public static function installFrontendDependencies(
+        Event $event,
+        ?ProcessExecutor $process = null,
+    ): void {
+        if (!$event->isDevMode()) {
+            $event->getIO()->write(
+                'Skipped frontend dependency installation in --no-dev mode.',
+            );
+
+            return;
+        }
+
+        $process ??= new ProcessExecutor($event->getIO());
+        $output = null;
+        $result = $process->execute(['npm', 'ci'], $output, dirname(__DIR__, 2));
+        if ($result !== 0) {
+            throw new RuntimeException('The frontend dependency install failed.');
         }
     }
 

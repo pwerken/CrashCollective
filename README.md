@@ -13,8 +13,11 @@ Install the PHP and frontend dependencies:
 
 ```bash
 composer install
-npm ci
 ```
+
+The Composer install hook runs `npm ci` when development dependencies are
+enabled. Production installs that use `composer install --no-dev` skip the
+frontend dependency install.
 
 Copy `config/.env.example` to `config/.env` for local development. Keep the file
 outside source control. Configure the Frontier client ID, callback origin, and
