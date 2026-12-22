@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Test\TestCase\Controller\Api\V1;
 
 use App\Model\Service\RhinoSpotterUploadService;
+use App\Test\Support\OpenApiContract;
 use Cake\Datasource\ConnectionManager;
 use Cake\Http\Middleware\CsrfProtectionMiddleware;
 use Cake\TestSuite\IntegrationTestTrait;
@@ -21,11 +22,13 @@ class CrashSharingControllerTest extends TestCase
     private int $otherAccountId;
     private int $crashId;
     private int $otherCrashId;
+    private OpenApiContract $contract;
 
     protected function setUp(): void
     {
         parent::setUp();
 
+        $this->contract = OpenApiContract::load();
         $connection = ConnectionManager::get('test');
         $connection->delete('crashes', ['name LIKE' => 'Sharing Test%']);
         $connection->delete('accounts', ['frontier_subject IN' => [
@@ -74,6 +77,7 @@ class CrashSharingControllerTest extends TestCase
 
         $this->get("/api/v1/crashes/{$this->crashId}/sharing");
         $this->assertResponseOk();
+        $this->assertContractResponse('/crashes/{crashId}/sharing', 'get', 200);
         $this->assertSame([
             'share_everything' => false,
             'attribution_override' => null,
@@ -84,6 +88,7 @@ class CrashSharingControllerTest extends TestCase
             'attribution_override' => null,
         ]);
         $this->assertResponseOk();
+        $this->assertContractResponse('/crashes/{crashId}/sharing', 'put', 200);
         $this->assertSame(1, $this->crashCopyCount($this->crashId));
         $this->assertSame(0, $this->crashCopyCount($this->otherCrashId));
         $copy = $this->copyForSource($sourceOneId, $this->crashId);
@@ -121,6 +126,11 @@ class CrashSharingControllerTest extends TestCase
         );
 
         $this->assertResponseCode(201);
+        $this->assertContractResponse(
+            '/crashes/{crashId}/sharing/include-rules',
+            'post',
+            201,
+        );
         $rule = $this->responseBody()['data'];
         $this->assertSame(1, $this->crashCopyCount($this->crashId));
         $this->assertSame(
@@ -133,6 +143,11 @@ class CrashSharingControllerTest extends TestCase
             . $rule['id'],
         );
         $this->assertResponseCode(204);
+        $this->assertContractResponse(
+            '/crashes/{crashId}/sharing/include-rules/{ruleId}',
+            'delete',
+            204,
+        );
         $this->assertSame(1, $this->crashCopyCount($this->crashId));
 
         $this->uploadDeposit(201, 'Benitoite', '2026-12-24 12:00:00');
@@ -336,6 +351,21 @@ class CrashSharingControllerTest extends TestCase
             true,
             512,
             JSON_THROW_ON_ERROR,
+        );
+    }
+
+    private function assertContractResponse(
+        string $path,
+        string $method,
+        int $status,
+    ): void {
+        $this->contract->assertResponse(
+            $this,
+            $path,
+            $method,
+            $status,
+            (string)$this->_response->getHeaderLine('Content-Type'),
+            (string)$this->_response->getBody(),
         );
     }
 

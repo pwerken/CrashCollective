@@ -379,6 +379,54 @@ button:disabled {
   flex-wrap: wrap;
 }
 
+.join-settings-form select,
+.share-rule-form input,
+.share-rule-form select {
+  min-width: 0;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid rgb(148 163 184 / 36%);
+  border-radius: 0.5rem;
+  color: #f1f5f9;
+  background: rgb(15 23 42 / 90%);
+  font: inherit;
+}
+
+.share-rule-form {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(10rem, 1fr));
+  gap: 0.85rem;
+  align-items: end;
+}
+
+.share-rule-form label {
+  display: grid;
+  gap: 0.4rem;
+  color: #cbd5e1;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.share-rule-form .settings-actions,
+.rule-list button {
+  margin-left: 0;
+}
+
+.rule-list {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.rule-list article {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid rgb(148 163 184 / 20%);
+  border-radius: 0.5rem;
+  background: rgb(8 15 29 / 58%);
+}
+
 .crash-list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
@@ -787,7 +835,8 @@ th {
   }
 
   .crash-search,
-  .join-token-creator {
+  .join-token-creator,
+  .share-rule-form {
     grid-template-columns: 1fr;
   }
 

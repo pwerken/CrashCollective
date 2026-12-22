@@ -118,6 +118,21 @@ type CrashJoinRequest = {
   decided_by: number | null;
 };
 
+type CrashSharing = {
+  share_everything: boolean;
+  attribution_override: boolean | null;
+};
+
+type ShareIncludeRule = {
+  id: number;
+  target_type: 'system' | 'body' | 'location' | 'source';
+  system_address: number | null;
+  system_name: string | null;
+  body_record_id: number | null;
+  location_key: number | null;
+  source_deposit_id: number | null;
+};
+
 type SessionResponse = {
   data: {
     authenticated: boolean;
@@ -238,6 +253,21 @@ const joinTokenExpiryTime = ref('');
 const crashJoinRequests = ref<CrashJoinRequest[]>([]);
 const loadingCrashJoinRequests = ref(false);
 const decidingJoinRequestId = ref<number | null>(null);
+const crashSharing = ref<CrashSharing | null>(null);
+const loadingCrashSharing = ref(false);
+const savingCrashSharing = ref(false);
+const shareIncludeRules = ref<ShareIncludeRule[]>([]);
+const loadingShareIncludeRules = ref(false);
+const addingShareIncludeRule = ref(false);
+const removingShareIncludeRuleId = ref<number | null>(null);
+const includeTargetType = ref<'system' | 'body' | 'location' | 'source'>(
+  'source',
+);
+const includeSystemAddress = ref('');
+const includeSystemName = ref('');
+const includeBodyRecordId = ref('');
+const includeLocationKey = ref('');
+const includeSourceDepositId = ref('');
 const error = ref('');
 let refreshTimer: ReturnType<typeof setTimeout> | undefined;
 let systemRequestId = 0;
@@ -578,6 +608,10 @@ async function selectCrash(crash: Crash): Promise<void> {
   activeCrashPage.value = 'details';
   createdJoinToken.value = null;
   await loadCrashMembers(crash);
+  await Promise.all([
+    loadCrashSharing(crash),
+    loadShareIncludeRules(crash),
+  ]);
   if (canManageCrash()) {
     await Promise.all([
       loadCrashJoinSettings(crash),
@@ -604,6 +638,188 @@ async function loadCrashMembers(crash: Crash): Promise<void> {
       loadingCrashMembers.value = false;
     }
   }
+}
+
+async function loadCrashSharing(crash: Crash): Promise<void> {
+  loadingCrashSharing.value = true;
+  try {
+    crashSharing.value = (
+      await fetchJson<{ data: CrashSharing }>(
+        `/api/v1/crashes/${crash.id}/sharing`,
+      )
+    ).data;
+  } catch (cause) {
+    reportError(cause);
+  } finally {
+    loadingCrashSharing.value = false;
+  }
+}
+
+async function saveCrashSharing(): Promise<void> {
+  const crash = selectedCrash.value;
+  if (crash === null || crashSharing.value === null) {
+    return;
+  }
+  savingCrashSharing.value = true;
+  error.value = '';
+  try {
+    const response = await fetch(`/api/v1/crashes/${crash.id}/sharing`, {
+      method: 'PUT',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': csrfToken(),
+      },
+      body: JSON.stringify(crashSharing.value),
+    });
+    if (!response.ok) {
+      throw await responseProblem(response);
+    }
+    crashSharing.value = (await response.json() as { data: CrashSharing }).data;
+  } catch (cause) {
+    reportError(cause);
+  } finally {
+    savingCrashSharing.value = false;
+  }
+}
+
+async function loadShareIncludeRules(crash: Crash): Promise<void> {
+  loadingShareIncludeRules.value = true;
+  try {
+    shareIncludeRules.value = (
+      await fetchJson<CursorCollection<ShareIncludeRule>>(
+        `/api/v1/crashes/${crash.id}/sharing/include-rules`,
+      )
+    ).data;
+  } catch (cause) {
+    reportError(cause);
+  } finally {
+    loadingShareIncludeRules.value = false;
+  }
+}
+
+async function addShareIncludeRule(): Promise<void> {
+  const crash = selectedCrash.value;
+  if (crash === null) {
+    return;
+  }
+  const body: Record<string, string | number> = {
+    target_type: includeTargetType.value,
+  };
+  if (includeTargetType.value === 'system') {
+    if (includeSystemAddress.value.trim() !== '') {
+      const address = Number(includeSystemAddress.value);
+      if (!Number.isInteger(address) || address < 0) {
+        error.value = 'Enter a non-negative system address.';
+        return;
+      }
+      body.system_address = address;
+    } else if (includeSystemName.value.trim() !== '') {
+      body.system_name = includeSystemName.value.trim();
+    } else {
+      error.value = 'Enter a system address or name.';
+      return;
+    }
+  } else if (includeTargetType.value === 'body') {
+    const bodyId = Number(includeBodyRecordId.value);
+    if (!Number.isInteger(bodyId) || bodyId < 1) {
+      error.value = 'Enter a valid body record ID.';
+      return;
+    }
+    body.body_record_id = bodyId;
+  } else if (includeTargetType.value === 'location') {
+    const bodyId = Number(includeBodyRecordId.value);
+    const location = Number(includeLocationKey.value);
+    if (
+      !Number.isInteger(bodyId)
+      || bodyId < 1
+      || !Number.isInteger(location)
+      || location < 1
+    ) {
+      error.value = 'Enter a valid body record ID and location.';
+      return;
+    }
+    body.body_record_id = bodyId;
+    body.location_key = location;
+  } else {
+    const sourceId = Number(includeSourceDepositId.value);
+    if (!Number.isInteger(sourceId) || sourceId < 1) {
+      error.value = 'Enter a valid source bookmark ID.';
+      return;
+    }
+    body.source_deposit_id = sourceId;
+  }
+
+  addingShareIncludeRule.value = true;
+  error.value = '';
+  try {
+    const response = await fetch(
+      `/api/v1/crashes/${crash.id}/sharing/include-rules`,
+      {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': csrfToken(),
+        },
+        body: JSON.stringify(body),
+      },
+    );
+    if (!response.ok) {
+      throw await responseProblem(response);
+    }
+    shareIncludeRules.value.push(
+      (await response.json() as { data: ShareIncludeRule }).data,
+    );
+  } catch (cause) {
+    reportError(cause);
+  } finally {
+    addingShareIncludeRule.value = false;
+  }
+}
+
+async function removeShareIncludeRule(rule: ShareIncludeRule): Promise<void> {
+  const crash = selectedCrash.value;
+  if (crash === null || !window.confirm('Remove this include rule?')) {
+    return;
+  }
+  removingShareIncludeRuleId.value = rule.id;
+  error.value = '';
+  try {
+    const response = await fetch(
+      `/api/v1/crashes/${crash.id}/sharing/include-rules/${rule.id}`,
+      {
+        method: 'DELETE',
+        headers: { 'X-CSRF-Token': csrfToken() },
+      },
+    );
+    if (!response.ok) {
+      throw await responseProblem(response);
+    }
+    shareIncludeRules.value = shareIncludeRules.value.filter(
+      current => current.id !== rule.id,
+    );
+  } catch (cause) {
+    reportError(cause);
+  } finally {
+    removingShareIncludeRuleId.value = null;
+  }
+}
+
+function includeRuleSummary(rule: ShareIncludeRule): string {
+  if (rule.target_type === 'system') {
+    return rule.system_address === null
+      ? `System ${rule.system_name}`
+      : `System address ${rule.system_address}`;
+  }
+  if (rule.target_type === 'body') {
+    return `Body record ${rule.body_record_id}`;
+  }
+  if (rule.target_type === 'location') {
+    return `Body record ${rule.body_record_id}, location ${rule.location_key}`;
+  }
+
+  return `Bookmark ${rule.source_deposit_id}`;
 }
 
 async function submitPublicJoin(crash: PublicCrash): Promise<void> {
@@ -2034,6 +2250,7 @@ onUnmounted(() => clearTimeout(refreshTimer));
               </tbody>
             </table>
           </div>
+
         </section>
 
         <section
@@ -2449,6 +2666,166 @@ onUnmounted(() => clearTimeout(refreshTimer));
                 </tbody>
             </table>
           </div>
+
+          <div class="join-divider"></div>
+          <section aria-labelledby="crash-sharing-heading">
+            <div class="settings-heading">
+              <div>
+                <p class="section-kicker">Your bookmarks</p>
+                <h3 id="crash-sharing-heading">Share with this crash</h3>
+              </div>
+            </div>
+            <p>
+              Bookmarks stay private until you share everything or add an
+              include rule. Turning sharing off retains copies already shared.
+            </p>
+            <p v-if="loadingCrashSharing" class="muted">
+              Loading sharing settings...
+            </p>
+            <form
+              v-else-if="crashSharing"
+              class="join-settings-form"
+              @submit.prevent="saveCrashSharing"
+            >
+              <label class="checkbox-label">
+                <input
+                  v-model="crashSharing.share_everything"
+                  type="checkbox"
+                >
+                Share all my existing and future bookmarks
+              </label>
+              <label>
+                Attribution
+                <select v-model="crashSharing.attribution_override">
+                  <option :value="null">Use account preference</option>
+                  <option :value="false">Anonymous</option>
+                  <option :value="true">Commander name</option>
+                </select>
+              </label>
+              <div class="settings-actions">
+                <button type="submit" :disabled="savingCrashSharing">
+                  {{
+                    savingCrashSharing
+                      ? 'Saving...'
+                      : 'Save sharing settings'
+                  }}
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <div class="join-divider"></div>
+          <section aria-labelledby="crash-include-rules-heading">
+            <div class="settings-heading">
+              <div>
+                <p class="section-kicker">Selected sharing</p>
+                <h3 id="crash-include-rules-heading">Include rules</h3>
+              </div>
+            </div>
+            <p>
+              Include a system, body, numbered location, or one source
+              bookmark. New matching bookmarks are shared automatically.
+            </p>
+            <form
+              class="share-rule-form"
+              @submit.prevent="addShareIncludeRule"
+            >
+              <label>
+                Target
+                <select v-model="includeTargetType">
+                  <option value="source">Source bookmark</option>
+                  <option value="system">System</option>
+                  <option value="body">Body</option>
+                  <option value="location">Numbered location</option>
+                </select>
+              </label>
+              <template v-if="includeTargetType === 'system'">
+                <label>
+                  System address
+                  <input
+                    v-model="includeSystemAddress"
+                    type="number"
+                    min="0"
+                    placeholder="Use address or name"
+                  >
+                </label>
+                <label>
+                  System name
+                  <input
+                    v-model="includeSystemName"
+                    type="text"
+                    maxlength="255"
+                    placeholder="Only without an address"
+                  >
+                </label>
+              </template>
+              <label
+                v-if="
+                  includeTargetType === 'body'
+                  || includeTargetType === 'location'
+                "
+              >
+                Body record ID
+                <input
+                  v-model="includeBodyRecordId"
+                  type="number"
+                  min="1"
+                  required
+                >
+              </label>
+              <label v-if="includeTargetType === 'location'">
+                Location
+                <input
+                  v-model="includeLocationKey"
+                  type="number"
+                  min="1"
+                  required
+                >
+              </label>
+              <label v-if="includeTargetType === 'source'">
+                Source bookmark ID
+                <input
+                  v-model="includeSourceDepositId"
+                  type="number"
+                  min="1"
+                  required
+                >
+              </label>
+              <div class="settings-actions">
+                <button type="submit" :disabled="addingShareIncludeRule">
+                  {{
+                    addingShareIncludeRule
+                      ? 'Adding...'
+                      : 'Add include rule'
+                  }}
+                </button>
+              </div>
+            </form>
+
+            <p v-if="loadingShareIncludeRules" class="muted">
+              Loading include rules...
+            </p>
+            <p v-else-if="shareIncludeRules.length === 0" class="muted">
+              No include rules.
+            </p>
+            <div v-else class="rule-list">
+              <article v-for="rule in shareIncludeRules" :key="rule.id">
+                <span>{{ includeRuleSummary(rule) }}</span>
+                <button
+                  type="button"
+                  class="remove"
+                  :disabled="removingShareIncludeRuleId !== null"
+                  @click="removeShareIncludeRule(rule)"
+                >
+                  {{
+                    removingShareIncludeRuleId === rule.id
+                      ? 'Removing...'
+                      : 'Remove'
+                  }}
+                </button>
+              </article>
+            </div>
+          </section>
         </section>
       </div>
 

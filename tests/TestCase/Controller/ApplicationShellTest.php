@@ -164,6 +164,11 @@ class ApplicationShellTest extends TestCase
             'GET /account/join-requests',
             'GET /crashes/{crashId}/join-requests/{requestId}',
             'PATCH /crashes/{crashId}/join-requests/{requestId}',
+            'GET /crashes/{crashId}/sharing',
+            'PUT /crashes/{crashId}/sharing',
+            'GET /crashes/{crashId}/sharing/include-rules',
+            'POST /crashes/{crashId}/sharing/include-rules',
+            'DELETE /crashes/{crashId}/sharing/include-rules/{ruleId}',
         ], $operations);
         foreach ($schema['paths'] as $pathItem) {
             foreach (['post', 'put', 'patch', 'delete'] as $method) {
