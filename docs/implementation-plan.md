@@ -10,8 +10,8 @@ The container deployment in milestone 7 is the first public release. Milestones 
 
 ## Implementation progress
 
-- Current milestone: 5. Frontier accounts and plugin credentials.
-- Next target: 5.6 Key replacement. Use real key management for RhinoSpotter access.
+- Current milestone: 6. Crash membership and sharing.
+- Next target: 6.1 Crash membership. Create crashes with owner memberships. Add member and moderator roles, member removal, and leaving a crash.
 - [x] Publish the browser API contract as an OpenAPI document before implementing real account behavior in milestone 5. Define request and response schemas, validation errors, authentication, and status codes from the [REST API design](design/rest-api-design.md).
 
 Mark a target complete only after its check passes. Mark a milestone complete only after its exit check passes. Update the current milestone and next target as work progresses.
@@ -82,10 +82,10 @@ This milestone delivers a demoable upload and download loop for one test account
    **Check:** The implemented API matches the published request and response schemas and status codes.
 5. [x] **Plugin keys:** Issue, view, and revoke plugin keys. Store keys encrypted and use keyed digests for lookup. Require revocation before another key can be issued.
    **Check:** A current key prevents another issue, and revocation prevents further use.
-6. [ ] **Key replacement:** Use real key management for RhinoSpotter access.
+6. [x] **Key replacement:** Use real key management for RhinoSpotter access.
    **Check:** Test fixtures use the new key flow without exposing credentials.
 
-- [ ] **Exit check:** a Frontier user can sign in, issue a plugin key, upload and download bookmarks, and browse personal data. Session, CSRF, provider, key issue, and revocation tests pass.
+- [x] **Exit check:** a Frontier user can sign in, issue a plugin key, upload and download bookmarks, and browse personal data. Session, CSRF, provider, key issue, and revocation tests pass.
 
 ## 6. Crash membership and sharing
 

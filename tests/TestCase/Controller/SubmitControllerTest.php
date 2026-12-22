@@ -3,8 +3,9 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Controller;
 
+use App\Model\Entity\Account;
+use App\Model\Service\PluginKeyManager;
 use App\Model\Service\SourceBookmarkRemover;
-use App\Security\PluginKeyDigest;
 use Cake\Chronos\Chronos;
 use Cake\Core\Configure;
 use Cake\Datasource\ConnectionManager;
@@ -16,9 +17,9 @@ class SubmitControllerTest extends TestCase
     use IntegrationTestTrait;
 
     private const ACCOUNT_SUBJECT = 'submit-account-subject';
-    private const PLUGIN_KEY = 'submit-account-test-key';
     private const SECOND_ACCOUNT_SUBJECT = 'submit-second-account-subject';
-    private const SECOND_PLUGIN_KEY = 'submit-second-account-test-key';
+    private string $pluginKey;
+    private string $secondPluginKey;
     private mixed $testNow;
 
     protected function setUp(): void
@@ -37,11 +38,11 @@ class SubmitControllerTest extends TestCase
             'frontier_subject' => self::ACCOUNT_SUBJECT,
             'attribution_enabled' => false,
             'commander_display_name' => 'Test Commander',
-            'plugin_key_digest' => PluginKeyDigest::hash(self::PLUGIN_KEY),
-            'plugin_key_issued_at' => '2026-12-20 00:00:00',
             'created_at' => '2026-12-20 00:00:00',
             'updated_at' => '2026-12-20 00:00:00',
         ]);
+        $this->pluginKey = (new PluginKeyManager())
+            ->issue($this->accountEntity())['access_key'];
     }
 
     protected function tearDown(): void
@@ -65,7 +66,7 @@ class SubmitControllerTest extends TestCase
         $this->assertNotFalse($fixture);
         $deposit = json_decode($fixture, true, flags: JSON_THROW_ON_ERROR);
         $payload = [
-            'access_key' => self::PLUGIN_KEY,
+            'access_key' => $this->pluginKey,
             'deposits' => [$deposit],
         ];
         for ($attempt = 0; $attempt < 2; $attempt++) {
@@ -141,7 +142,7 @@ class SubmitControllerTest extends TestCase
         foreach ([0, 0, 1, 0] as $cursor) {
             $this->requestAsJson();
             $this->post('/submit', (string)json_encode([
-                'access_key' => self::PLUGIN_KEY,
+                'access_key' => $this->pluginKey,
                 'deposits' => [],
                 'after' => $cursor,
             ], JSON_THROW_ON_ERROR));
@@ -170,7 +171,7 @@ class SubmitControllerTest extends TestCase
 
         try {
             $this->post('/submit', [
-                'access_key' => self::PLUGIN_KEY,
+                'access_key' => $this->pluginKey,
                 'deposits' => [],
             ]);
 
@@ -313,7 +314,7 @@ class SubmitControllerTest extends TestCase
 
         $this->requestAsJson();
         $this->post('/submit', (string)json_encode([
-            'access_key' => self::PLUGIN_KEY,
+            'access_key' => $this->pluginKey,
             'deposits' => [],
             'after' => 1,
         ], JSON_THROW_ON_ERROR));
@@ -472,7 +473,7 @@ class SubmitControllerTest extends TestCase
         foreach ([-1, 'not-a-cursor', 1] as $cursor) {
             $this->requestAsJson();
             $this->post('/submit', (string)json_encode([
-                'access_key' => self::PLUGIN_KEY,
+                'access_key' => $this->pluginKey,
                 'deposits' => [],
                 'after' => $cursor,
             ], JSON_THROW_ON_ERROR));
@@ -494,11 +495,16 @@ class SubmitControllerTest extends TestCase
             'frontier_subject' => self::SECOND_ACCOUNT_SUBJECT,
             'attribution_enabled' => false,
             'commander_display_name' => 'Second Commander',
-            'plugin_key_digest' => PluginKeyDigest::hash(self::SECOND_PLUGIN_KEY),
-            'plugin_key_issued_at' => '2026-12-20 00:00:00',
             'created_at' => '2026-12-20 00:00:00',
             'updated_at' => '2026-12-20 00:00:00',
         ]);
+        $secondAccount = $this->getTableLocator()
+            ->get('Accounts')
+            ->find()
+            ->where(['frontier_subject' => self::SECOND_ACCOUNT_SUBJECT])
+            ->firstOrFail();
+        $this->secondPluginKey = (new PluginKeyManager())
+            ->issue($secondAccount)['access_key'];
         $fixturePath = dirname(__DIR__, 2) . '/Fixture/files/rhinospotter-single-user-upload.json';
         $fixture = file_get_contents($fixturePath);
         $this->assertNotFalse($fixture);
@@ -507,7 +513,7 @@ class SubmitControllerTest extends TestCase
 
         $this->requestAsJson();
         $this->post('/submit', (string)json_encode([
-            'access_key' => self::SECOND_PLUGIN_KEY,
+            'access_key' => $this->secondPluginKey,
             'deposits' => [],
             'after' => 0,
         ], JSON_THROW_ON_ERROR));
@@ -558,7 +564,7 @@ class SubmitControllerTest extends TestCase
     {
         $this->requestAsJson();
         $this->post('/submit', (string)json_encode([
-            'access_key' => self::PLUGIN_KEY,
+            'access_key' => $this->pluginKey,
             'deposits' => [],
         ], JSON_THROW_ON_ERROR));
 
@@ -681,7 +687,7 @@ class SubmitControllerTest extends TestCase
 
         $account = $this->getTableLocator()
             ->get('Accounts')
-            ->findByPluginKey(self::PLUGIN_KEY);
+            ->findByPluginKey($this->pluginKey);
         $this->assertNotNull($account);
         $this->assertTrue((new SourceBookmarkRemover())->remove($account, $depositId));
         $this->assertFalse((new SourceBookmarkRemover())->remove($account, $depositId));
@@ -758,7 +764,7 @@ class SubmitControllerTest extends TestCase
 
         $account = $this->getTableLocator()
             ->get('Accounts')
-            ->findByPluginKey(self::PLUGIN_KEY);
+            ->findByPluginKey($this->pluginKey);
         $this->assertNotNull($account);
         $this->assertTrue((new SourceBookmarkRemover())->remove($account, $depositId));
 
@@ -816,7 +822,7 @@ class SubmitControllerTest extends TestCase
     public function testValidAccessKeyRequiresDepositArray(): void
     {
         $this->post('/submit', [
-            'access_key' => self::PLUGIN_KEY,
+            'access_key' => $this->pluginKey,
         ]);
 
         $this->assertResponseCode(400);
@@ -829,7 +835,7 @@ class SubmitControllerTest extends TestCase
     public function testUploadRejectsMoreThanFiftyDeposits(): void
     {
         $this->post('/submit', [
-            'access_key' => self::PLUGIN_KEY,
+            'access_key' => $this->pluginKey,
             'deposits' => array_fill(0, 51, ['id' => 1]),
         ]);
 
@@ -844,7 +850,7 @@ class SubmitControllerTest extends TestCase
     public function testUploadRejectsMalformedDateTimeWithoutPartialWrite(): void
     {
         $payload = [
-            'access_key' => self::PLUGIN_KEY,
+            'access_key' => $this->pluginKey,
             'deposits' => [
                 [
                     'id' => 1,
@@ -1304,7 +1310,7 @@ class SubmitControllerTest extends TestCase
     {
         $this->requestAsJson();
         $this->post('/submit', (string)json_encode([
-            'access_key' => self::PLUGIN_KEY,
+            'access_key' => $this->pluginKey,
             'deposits' => $deposits,
         ], JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION));
     }
@@ -1411,7 +1417,7 @@ class SubmitControllerTest extends TestCase
     private function probeWithFeatures(int $cursor, array $features): array
     {
         $payload = [
-            'access_key' => self::PLUGIN_KEY,
+            'access_key' => $this->pluginKey,
             'deposits' => [],
             'after' => $cursor,
         ];
@@ -1448,5 +1454,17 @@ class SubmitControllerTest extends TestCase
         $this->assertIsArray($account);
 
         return (int)$account['id'];
+    }
+
+    /**
+     * Return the primary test account entity.
+     *
+     * @return \App\Model\Entity\Account
+     */
+    private function accountEntity(): Account
+    {
+        return $this->getTableLocator()
+            ->get('Accounts')
+            ->get($this->accountId());
     }
 }
