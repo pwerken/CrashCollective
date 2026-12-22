@@ -3,12 +3,14 @@
 ## 1.1 Browser access
 
 - **AP-001** The system shall require a Frontier identity for browser access.
-- **AP-013** The system shall handle exceptional account recovery through an administrator. It shall not provide self-service recovery.
+- **AP-013** The system shall handle exceptional account recovery through an administrator.
+- **AP-004** The system shall not provide self-service account recovery.
 - **AP-024** Before a visitor signs in, the system shall not provide application data to that visitor.
 
 ## 1.2 Frontier sign-in and identity linking
 
-- **AP-002** The system shall associate each account with exactly one stable Frontier subject. Different Frontier subjects shall identify different accounts.
+- **AP-002** The system shall associate each account with exactly one stable Frontier subject.
+- **AP-005** The system shall associate different Frontier subjects with different accounts.
 - **AP-003** On a player's first sign-in, the system shall create an account from the stable Frontier subject.
 - **AP-010** After the first sign-in with Frontier, the system shall recognize future sign-ins as belonging to the account linked to that Frontier identity.
 - **AP-009** If Frontier does not provide the stable subject, the system shall not link or create an account.
@@ -18,7 +20,11 @@
 
 ## 1.3 Account deletion and retained data
 
-- **AP-014** When a player deletes their account, the system shall delete their private data, including private deposits and location commodity records. It shall keep crash-owned deposits and location commodity records, preserve stored deposit attribution strings, and anonymize the account identity on retained location-commodity contributions.
+- **AP-014** When a player deletes their account, the system shall delete their private data, including private deposits and location commodity records.
+- **AP-007** When a player deletes their account, the system shall keep crash-owned deposits and location commodity records.
+- **AP-012** When a player deletes their account, the system shall preserve stored deposit attribution strings.
+- **AP-018** When a player deletes their account, the system shall anonymize the account identity on retained location-commodity contributions.
 - **AP-015** When a player requests account deletion, the system shall reject the request if the player owns any crashes.
-- **AP-016** Before account deletion, if an owned crash has other members but no moderator, the system shall let the owner promote a member to moderator and transfer ownership to that moderator.
+- **AP-016** Before account deletion, if an owned crash has other members but no moderator, the system shall let the owner promote a member to moderator.
+- **AP-019** Before account deletion, if an owned crash has other members and a moderator, the system shall let the owner transfer ownership to that moderator.
 - **AP-017** Before account deletion, if the owner is the only member of an owned crash, the system shall let the owner delete that crash and its crash-only records.

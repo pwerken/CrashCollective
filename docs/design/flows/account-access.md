@@ -16,4 +16,4 @@
 
 ## Recovery
 
-Use the account recovery behavior in AP-013. Keep recovery outside the self-service browser flow.
+Use the account recovery behavior in AP-013 and AP-004.
