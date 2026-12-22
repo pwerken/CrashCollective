@@ -141,16 +141,13 @@ Uploaded bookmark fields are read-only through this API. Players can remove only
 | `GET /api/v1/systems` | Search systems present in bookmarks the player can access. |
 | `GET /api/v1/bodies` | List bodies, optionally filtered by system identity. |
 | `GET /api/v1/bodies/{bodyId}` | Read a body and its known location metadata. |
-| `PATCH /api/v1/bodies/{bodyId}` | Set a missing planet type or manually entered location count. |
 | `GET /api/v1/bodies/{bodyId}/locations` | List numbered locations and their known bookmark and commodity data. |
 | `POST /api/v1/bodies/{bodyId}/location-count-lookups` | Queue one explicit Spansh lookup for location count and planet type. |
 | `GET /api/v1/jobs/{jobId}` | Read the status and result of a lookup requested by the current player. |
 
-Manual body updates may change only the fields the player entered. Clients cannot set the Spansh source or lookup timestamp. A successful explicit lookup can replace a manual count once, according to the location-data design. Return `202 Accepted` and a job resource from the lookup endpoint.
+Body metadata is read-only to clients. A successful explicit lookup replaces both stored values together. Return `202 Accepted` and a job resource from the lookup endpoint.
 
-`PATCH /api/v1/bodies/{bodyId}` accepts only `planet_type` and `location_count`. Each field is optional. `planet_type` is a supported text value or `null`. `location_count` is an integer from 0 through 100000 or `null`.
-
-Manual planet type and count values are shared body data. The latest manual write wins for each field until Spansh provides that field. A successful count lookup provides both a count and a planet type. Record both as Spansh values, replacing manual values if present. Treat a response with a count but no valid planet type as incomplete; do not save either value from that response. If Spansh provides a valid planet type but no count, retain the type and allow manual count entry. A `PATCH` that attempts to clear or change a Spansh value returns `409 Conflict` without changing either field. A player can still update a field that Spansh has not provided.
+There is no `PATCH /api/v1/bodies/{bodyId}` operation. A successful lookup returns both a planet type and a location count. Treat a count without a valid planet type, or a planet type without a valid count, as incomplete and save neither value. Keep a previous complete result after an incomplete or failed lookup.
 
 `GET /api/v1/systems` accepts a text `query`. `GET /api/v1/bodies` accepts `system_address` or exact `system_name`. Both return only entries associated with bookmarks or location records the current player can access. System results are grouped from body records; they do not grant access to deposits. A location list includes known numbered locations, available bookmark counts, and commodity-record presence. It may include `location_key=0` for unassigned bookmarks, but no commodity report is available for that key.
 

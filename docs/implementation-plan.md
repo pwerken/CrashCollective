@@ -11,7 +11,7 @@ The container deployment in milestone 11 is the first public release. Milestone 
 ## Implementation progress
 
 - Current milestone: 7. Body metadata and scouting data.
-- Next target: 7.1 Manual body metadata. Add manual body count and planet-type entry.
+- Next target: 7.2 Spansh jobs. Add a database-backed queue worker and explicit Spansh lookup jobs. Keep the job disabled until the integration is configured.
 - [x] Publish the browser API contract as an OpenAPI document before implementing real account behavior in milestone 5. Define request and response schemas, validation errors, authentication, and status codes from the [REST API design](design/rest-api-design.md).
 
 Mark a target complete only after its check passes. Mark a milestone complete only after its exit check passes. Update the current milestone and next target as work progresses.
@@ -110,16 +110,16 @@ This milestone delivers a demoable upload and download loop for one test account
 
 ## 7. Body metadata and scouting data
 
-1. [ ] **Manual body metadata:** Add manual body count and planet-type entry.
-   **Check:** Manual values appear in browsing and scouting results.
+1. [x] **Spansh body metadata contract:** Define the supported planet-type and location-count fields, persist the lookup result, and test extraction from a Spansh system dump. Do not add manual entry.
+   **Check:** Contract tests extract complete metadata, reject incomplete data, and accept an explicit zero count.
 2. [ ] **Spansh jobs:** Add a database-backed queue worker and explicit Spansh lookup jobs. Keep the job disabled until the integration is configured.
    **Check:** A queued substitute-provider job completes and records its status.
 3. [ ] **Lookup rules:** Apply the documented source, incomplete-response, and failure rules for job results.
-   **Check:** Tests cover successful, incomplete, failed, and manual-value cases.
+   **Check:** Tests cover successful, incomplete, and failed cases without changing a previous complete result.
 4. [ ] **Job status:** Show lookup status in the SPA and allow a new explicit lookup request.
    **Check:** The user can start a lookup and observe its final state.
 
-- [ ] **Exit check:** manual metadata and explicit job results follow the source and failure rules, and the worker restarts without losing queued work.
+- [ ] **Exit check:** explicit Spansh job results follow the source and failure rules, and the worker restarts without losing queued work.
 
 ## 8. Location commodities
 

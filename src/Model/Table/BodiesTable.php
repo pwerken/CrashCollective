@@ -4,8 +4,11 @@ declare(strict_types=1);
 namespace App\Model\Table;
 
 use App\Model\Entity\Body;
+use App\Model\Integration\SpanshBodyMetadata;
+use Cake\Chronos\Chronos;
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
+use InvalidArgumentException;
 
 class BodiesTable extends Table
 {
@@ -20,6 +23,9 @@ class BodiesTable extends Table
         $this->setTable('bodies');
         $this->setDisplayField('body');
         $this->setPrimaryKey('id');
+        $this->addBehavior('StrictDateTime', [
+            'fields' => ['spansh_checked_at'],
+        ]);
     }
 
     /**
@@ -31,9 +37,9 @@ class BodiesTable extends Table
     public function validationDefault(Validator $validator): Validator
     {
         $validator
-            ->requirePresence('system')
+            ->requirePresence('system', 'create')
             ->notEmptyString('system')
-            ->requirePresence('body')
+            ->requirePresence('body', 'create')
             ->notEmptyString('body');
 
         return $validator;
@@ -73,6 +79,35 @@ class BodiesTable extends Table
         } else {
             $body = $this->patchEntity($body, $values);
         }
+
+        return $this->saveOrFail($body);
+    }
+
+    /**
+     * Store one complete explicit Spansh metadata result.
+     *
+     * @param \App\Model\Entity\Body $body Stored body.
+     * @param \App\Model\Integration\SpanshBodyMetadata $metadata Spansh result.
+     * @return \App\Model\Entity\Body
+     */
+    public function storeSpanshMetadata(
+        Body $body,
+        SpanshBodyMetadata $metadata,
+    ): Body {
+        if (
+            (int)$body->system_address !== $metadata->systemAddress
+            || (int)$body->body_id !== $metadata->bodyId
+            || $body->body !== $metadata->bodyName
+        ) {
+            throw new InvalidArgumentException(
+                'The Spansh metadata does not identify the stored body.',
+            );
+        }
+        $this->patchEntity($body, [
+            'planet_type' => $metadata->planetType,
+            'location_count' => $metadata->locationCount,
+            'spansh_checked_at' => Chronos::now(),
+        ]);
 
         return $this->saveOrFail($body);
     }

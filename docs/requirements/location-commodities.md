@@ -4,8 +4,8 @@
 
 - **LC-001** When a player requests location data, the system shall make one explicit Spansh lookup for the body's location count and planet type. It shall use the same response for both values and shall not make automatic extra lookups. See [browsing-location-design.md](../design/browsing-location-design.md) for the endpoint and response fields.
 - **LC-002** After a successful Spansh lookup, the system shall keep the fetched count without refreshing it automatically.
-- **LC-003** If Spansh cannot provide the count or planet type, the system shall let the player enter the missing data manually. A manually entered count shall be replaceable by one explicit API lookup.
-- **LC-004** If Spansh does not provide a valid count or the lookup fails, the system shall not record zero as a successful result.
+- **LC-003** If Spansh does not provide the complete body metadata, the system shall show the lookup as incomplete and shall leave both stored values unchanged.
+- **LC-004** If Spansh does not provide a valid count or the lookup fails, the system shall not record zero as a successful result. An explicit integer zero in a complete response shall be valid.
 - **LC-006** The system shall compare numbered mining locations with the body's known location count and uploaded bookmarks to help players identify locations worth scouting or mapping. See [data-model.md](../design/data-model.md) for how the system stores location and commodity records.
 
 ## 1.2 Private commodity records
