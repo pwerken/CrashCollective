@@ -39,16 +39,18 @@ The inspected plugin documents the contract in `docs/UPLOAD.md` and `docs/API.md
 This is the plugin's exposed bookmark shape. It includes fields used only for downloaded team bookmarks as well as fields in uploaded bookmarks.
 RhinoSpotter stores this value locally as `commodity`; its API and upload format expose it as `material`. CrashCollective stores the uploaded field as `material` and preserves the original wire payload.
 
-## 9.0.0 optional team data
+## 9.0.0 seen materials and maps
 
 RhinoSpotter 9.0.0 adds two optional team protocol extensions:
 
-- Seen materials: RhinoSpotter can upload and download shared location material notes when the server advertises the `seen_owner` feature.
+- Seen materials: RhinoSpotter can upload and download location material records when the server advertises the `seen_owner` feature. These records are the plugin representation of CrashCollective's location commodity records.
 - Coverage maps: RhinoSpotter can upload and download drive points and location center and border values when the server advertises the `maps` feature.
 
-These extensions are outside the current CrashCollective product scope. CrashCollective shall not advertise `seen_owner` or `maps` in a successful `/submit` response. RhinoSpotter will then continue the existing bookmark synchronization contract without sending or requesting those data sets.
+Seen-material synchronization belongs to the existing location commodities milestone. Until that milestone implements it, CrashCollective shall not advertise `seen_owner`. Once implemented, the endpoint shall map RhinoSpotter `seen` records to player-owned private commodity records and authorized crash commodity data.
 
-Coverage points and center or border values are separate from `rs_api.bookmarks()`. They do not become bookmark fields or change bookmark matching. Support for either extension requires a separate requirements and design decision.
+Coverage-map synchronization is outside the current product scope. CrashCollective shall not advertise `maps`. Coverage points and center or border values are separate from `rs_api.bookmarks()`. They do not become bookmark fields or change bookmark matching. Support for coverage maps requires a separate requirements and design decision.
+
+RhinoSpotter's seen-material protocol does not include crash IDs. The location-commodities implementation must define how CrashCollective combines the player's private records and authorized crash unions into the plugin's single location-material view without weakening access control.
 
 ## Website coverage maps
 

@@ -28,11 +28,13 @@ RhinoSpotter 9.0.0 can upload recorded map center, border, and drive-point data 
 
 ## Location commodities
 
-- Use the `locations` table only as the parent for manually entered commodity-presence records; uploaded deposits carry their own `location` and do not reference this table.
-- Commodity presence is available in-game but not through the journal or APIs, so let players manually record the full set at a numbered location by selecting multiple entries from a catalogue filtered by planet type. These rows can exist before any deposits have been mapped there; record presence only, not quantities.
-- Use the body's location count and its numbered deposit `location` values alongside manually reported locations to help users see where additional scouting or deposit mapping may be useful.
+- Use the `locations` table as the parent for location commodity records entered through the website or synchronized from RhinoSpotter; uploaded deposits carry their own `location` and do not reference this table.
+- Let players enter the full commodity set through a website multi-select or synchronize it from RhinoSpotter 9.0.0 seen materials. These rows can exist before any deposits have been mapped there; record presence only, not quantities.
+- Treat a RhinoSpotter seen-material upload as a replacement of that player's private complete set for the location. Treat an empty material set as removal of the private set.
+- Use the body's location count and its numbered deposit `location` values alongside reported locations to help users see where additional scouting or deposit mapping may be useful.
 - Keep a player's records private by default, with explicit sharing to selected crashes.
 - Represent crash-shared commodities as the union of commodities reported for the same crash location. Preserve report/contributor links so account deletion can anonymize contributors.
 - Treat shared entries as crash-owned copies. Later changes or removal of a player's private report do not alter the crash union.
+- Synchronize only authorized location commodity data to RhinoSpotter. Define the single plugin view of private data and multiple crash unions before implementing the protocol.
 - Maintain a built-in, versioned catalogue of allowed commodities by planet type and validate records against it.
 - Restrict editing or removal of crash-shared commodity records to crash moderators.

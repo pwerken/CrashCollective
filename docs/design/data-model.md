@@ -220,7 +220,7 @@ Return each accessible source or crash row as its own downloaded deposit; do not
 ### `locations`
 
 - Fields: `id`, `body_record_id`, `location_key`
-- Constraints: unique `(body_record_id, location_key)`. Rows exist only to associate manually entered commodity-presence records with a numbered location; uploaded deposits do not reference this table. `location_key` is a positive integer and must not exceed `bodies.location_count` when the count is set. Locations with no manual commodity records need no row.
+- Constraints: unique `(body_record_id, location_key)`. Rows associate website-entered or RhinoSpotter-synchronized commodity-presence records with a numbered location; uploaded deposits do not reference this table. `location_key` is a positive integer and must not exceed `bodies.location_count` when the count is set. Locations with no commodity records need no row.
 
 ### `player_location_commodities`
 

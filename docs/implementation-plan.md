@@ -95,7 +95,7 @@ This milestone delivers a demoable upload and download loop for one test account
    **Check:** Ownership remains unique, and deletion fails while other members remain.
 3. [ ] **Join flows:** Add authenticated public discovery, direct links or codes, token expiry, use limits, revocation, immediate joining, and moderator approval. Do not add invitations or account search.
    **Check:** Tests cover discovery and each token or approval lifecycle.
-4. [ ] **RhinoSpotter matching and merging:** Apply RhinoSpotter 9.0.0 bookmark matching, including the 120 m threshold and radius or coordinate fallback. Merge matching shared bookmarks into crash-owned copies. Keep the optional `seen_owner` and `maps` features outside the current scope.
+4. [ ] **RhinoSpotter matching and merging:** Apply RhinoSpotter 9.0.0 bookmark matching, including the 120 m threshold and radius or coordinate fallback. Merge matching shared bookmarks into crash-owned copies. Keep the optional `maps` feature outside the current scope.
    **Check:** Matching tests cover the required threshold and fallback cases and create the expected crash-owned copies.
 5. [ ] **Crash bookmark copies:** Create per-crash copies and add private-by-default share-everything and include rules for existing and future bookmarks.
    **Check:** Sharing changes affect the intended crash and no other crash.
@@ -147,14 +147,14 @@ This milestone delivers a demoable upload and download loop for one test account
 
 1. [ ] **Commodity catalogue:** Add the planet-type catalogue and shared multi-select validation.
    **Check:** Catalogue validation tests reject unsupported values.
-2. [ ] **Private commodities:** Add private commodity records to browsing and scouting.
-   **Check:** Private records remain visible only to their owner.
-3. [ ] **Crash commodity union:** Add shared commodity records, moderator controls, and contributor anonymization.
-   **Check:** Crash members see the correct union, and non-moderators cannot change restricted records.
+2. [ ] **Private commodities:** Add private commodity records to browsing and scouting. Synchronize the complete set with RhinoSpotter 9.0.0 seen-material uploads and downloads.
+   **Check:** Website and RhinoSpotter updates replace the owner's private set, empty sets remove it, and private records remain visible only to their owner.
+3. [ ] **Crash commodity union:** Add shared commodity records, moderator controls, contributor anonymization, and authorized RhinoSpotter seen-material downloads. Define the plugin mapping for records from multiple crashes before implementation.
+   **Check:** Crash members see the correct union, RhinoSpotter receives only authorized data, and non-moderators cannot change restricted records.
 4. [ ] **Scouting summary:** Show known counts, locations, deposits, body metadata, and commodity-record presence.
    **Check:** Scouting tests aggregate only authorized data.
 
-- [ ] **Exit check:** private and shared commodity data passes validation, privacy, union, moderator, anonymization, and scouting tests.
+- [ ] **Exit check:** private and shared commodity data passes validation, website and RhinoSpotter synchronization, privacy, union, moderator, anonymization, and scouting tests.
 
 ## 11. Post-release production hardening
 
