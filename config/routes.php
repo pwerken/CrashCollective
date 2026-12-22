@@ -8,7 +8,10 @@ return function (RouteBuilder $routes): void {
     $routes->setRouteClass(DashedRoute::class);
 
     $routes->scope('/api/v1', function (RouteBuilder $builder): void {
-        $builder->get('/smoke', ['controller' => 'Smoke', 'action' => 'index']);
+        $builder->get('/health', [
+            'controller' => 'Health',
+            'action' => 'index',
+        ]);
     });
 
     $routes->prefix('Api', function (RouteBuilder $api): void {

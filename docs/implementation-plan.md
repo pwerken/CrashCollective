@@ -21,7 +21,7 @@ Mark a target complete only after its check passes. Mark a milestone complete on
 This milestone delivers a demoable upload and download loop for one test account. The application uses SQLite and a test plugin key.
 
 1. [x] **Application shell:** Create the CakePHP application. Add the Vue 3 and TypeScript SPA, build it with Vite, and serve it from the application. Run the application directly from source. Reserve `/api/v1` for the browser API and `/submit` for RhinoSpotter.
-   **Check:** The source application serves the SPA and a smoke endpoint.
+   **Check:** The source application serves the SPA and a health endpoint.
 2. [x] **Persistent bookmark storage:** Store the SQLite database and other persistent data in configured local paths. Run migrations once at application startup and abort startup on a migration failure.
    **Check:** An application restart retains data, and a migration failure prevents startup.
 3. [x] **Plugin access:** Add a test account and authenticate `/submit` with a test key. Do not expose the key in source control or logs.

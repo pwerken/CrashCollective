@@ -24,24 +24,32 @@ class ApplicationShellTest extends TestCase
         );
     }
 
-    public function testSmokeEndpointReturnsJson(): void
+    public function testHealthEndpointReturnsJson(): void
     {
-        $this->get('/api/v1/smoke');
+        $this->get('/api/v1/health');
 
         $this->assertResponseOk();
         $this->assertContentType('application/json');
+        $this->assertHeader('Cache-Control', 'no-store');
         $this->assertJsonStringEqualsJsonString(
             '{"data":{"status":"ok","service":"crash-collective"}}',
             (string)$this->_response->getBody(),
         );
         OpenApiContract::load()->assertResponse(
             $this,
-            '/smoke',
+            '/health',
             'get',
             200,
             $this->_response->getHeaderLine('Content-Type'),
             (string)$this->_response->getBody(),
         );
+    }
+
+    public function testSmokeEndpointNoLongerExists(): void
+    {
+        $this->get('/api/v1/smoke');
+
+        $this->assertResponseCode(404);
     }
 
     #[DataProvider('stateChangingBrowserRequests')]
@@ -121,7 +129,7 @@ class ApplicationShellTest extends TestCase
             }
         }
         $this->assertSame([
-            'GET /smoke',
+            'GET /health',
             'GET /session',
             'DELETE /session',
             'GET /account',

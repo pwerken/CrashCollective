@@ -29,21 +29,21 @@
     }
   ],
   "paths": {
-    "/smoke": {
+    "/health": {
       "get": {
         "tags": [
           "System"
         ],
-        "summary": "Check that the API is available",
-        "operationId": "getSmoke",
+        "summary": "Check the application health",
+        "operationId": "getHealth",
         "security": [],
         "responses": {
           "200": {
-            "description": "The API is available.",
+            "description": "The application is healthy.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SmokeResponse"
+                  "$ref": "#/components/schemas/HealthResponse"
                 }
               }
             }
@@ -1384,7 +1384,7 @@
           "member"
         ]
       },
-      "SmokeResponse": {
+      "HealthResponse": {
         "type": "object",
         "required": [
           "data"
