@@ -735,12 +735,17 @@ async function createCrashJoinToken(): Promise<void> {
   if (crash === null) {
     return;
   }
-  if (
-    joinTokenPolicy.value === 'time-limited'
-    && joinTokenExpiry.value === ''
-  ) {
-    error.value = 'Choose an expiry for a time-limited token.';
-    return;
+  let expiry: Date | null = null;
+  if (joinTokenPolicy.value === 'time-limited') {
+    expiry = parseDisplayedDate(joinTokenExpiry.value);
+    if (expiry === null) {
+      error.value = 'Enter the expiry as YYYY-MM-DD HH:mm:ss.';
+      return;
+    }
+    if (expiry.getTime() <= Date.now()) {
+      error.value = 'The expiry shall be in the future.';
+      return;
+    }
   }
 
   creatingJoinToken.value = true;
@@ -755,7 +760,7 @@ async function createCrashJoinToken(): Promise<void> {
       use_policy: joinTokenPolicy.value,
     };
     if (joinTokenPolicy.value === 'time-limited') {
-      body.expires_at = new Date(joinTokenExpiry.value).toISOString();
+      body.expires_at = expiry?.toISOString();
     }
     const response = await fetch(`/api/v1/crashes/${crash.id}/join-tokens`, {
       method: 'POST',
@@ -1585,6 +1590,37 @@ function formatDate(value: string): string {
   ].join(':');
 }
 
+function parseDisplayedDate(value: string): Date | null {
+  const match = value.match(
+    /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/,
+  );
+  if (match === null) {
+    return null;
+  }
+
+  const parts = match.slice(1).map(Number);
+  const date = new Date(
+    parts[0],
+    parts[1] - 1,
+    parts[2],
+    parts[3],
+    parts[4],
+    parts[5],
+  );
+  if (
+    date.getFullYear() !== parts[0]
+    || date.getMonth() !== parts[1] - 1
+    || date.getDate() !== parts[2]
+    || date.getHours() !== parts[3]
+    || date.getMinutes() !== parts[4]
+    || date.getSeconds() !== parts[5]
+  ) {
+    return null;
+  }
+
+  return date;
+}
+
 function formatLocation(location: number): string {
   return location === 0 ? '?' : String(location);
 }
@@ -2095,7 +2131,9 @@ onUnmounted(() => clearTimeout(refreshTimer));
                   Expires
                   <input
                     v-model="joinTokenExpiry"
-                    type="datetime-local"
+                    type="text"
+                    placeholder="YYYY-MM-DD HH:mm:ss"
+                    pattern="\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}"
                     required
                   >
                 </label>
