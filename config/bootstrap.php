@@ -71,6 +71,7 @@ require CAKE . 'functions.php';
 if (!env('APP_NAME') && class_exists(Loader::class) && file_exists(CONFIG . '.env')) {
     $dotenv = new Loader([CONFIG . '.env']);
     $dotenv->parse()
+        ->skipExisting()
         ->putenv()
         ->toEnv()
         ->toServer();
@@ -84,9 +85,6 @@ if (!env('APP_NAME') && class_exists(Loader::class) && file_exists(CONFIG . '.en
 try {
     Configure::config('default', new PhpConfig());
     Configure::load('app', 'default', false);
-    if (file_exists(CONFIG . 'app_local.php')) {
-        Configure::load('app_local', 'default');
-    }
 } catch (Exception $e) {
     exit($e->getMessage() . "\n");
 }
@@ -152,7 +150,7 @@ if (PHP_SAPI === 'cli') {
  * and validates incoming Host headers against the configured value.
  *
  * Set APP_FULL_BASE_URL in your environment variables or configure App.fullBaseUrl
- * in config/app.php or config/app_local.php
+ * in config/app.php.
  *
  * Example: APP_FULL_BASE_URL=https://example.com
  */

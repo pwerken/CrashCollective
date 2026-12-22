@@ -261,7 +261,7 @@ return [
             'port' => 25,
             'timeout' => 30,
             /*
-             * It is recommended to set these options through your environment or app_local.php
+             * It is recommended to set these options through your environment.
              */
             //'username' => null,
             //'password' => null,

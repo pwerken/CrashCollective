@@ -61,7 +61,7 @@ class Installer
 
         $rootDir = dirname(__DIR__, 2);
 
-        static::createAppLocalConfig($rootDir, $io);
+        static::createLocalEnvironmentConfig($rootDir, $io);
         static::createWritableDirectories($rootDir, $io);
 
         static::setFolderPermissions($rootDir, $io);
@@ -73,19 +73,19 @@ class Installer
     }
 
     /**
-     * Create config/app_local.php file if it does not exist.
+     * Create config/.env if it does not exist.
      *
      * @param string $dir The application's root directory.
      * @param \Composer\IO\IOInterface $io IO interface to write to console.
      * @return void
      */
-    public static function createAppLocalConfig(string $dir, IOInterface $io): void
+    public static function createLocalEnvironmentConfig(string $dir, IOInterface $io): void
     {
-        $appLocalConfig = $dir . '/config/app_local.php';
-        $appLocalConfigTemplate = $dir . '/config/app_local.example.php';
-        if (!file_exists($appLocalConfig)) {
-            copy($appLocalConfigTemplate, $appLocalConfig);
-            $io->write('Created `config/app_local.php` file');
+        $environmentConfig = $dir . '/config/.env';
+        $environmentTemplate = $dir . '/config/.env.example';
+        if (!file_exists($environmentConfig)) {
+            copy($environmentTemplate, $environmentConfig);
+            $io->write('Created `config/.env` file');
         }
     }
 
@@ -183,7 +183,7 @@ class Installer
     public static function setSecuritySalt(string $dir, IOInterface $io): void
     {
         $newKey = hash('sha256', Security::randomBytes(64));
-        static::setSecuritySaltInFile($dir, $io, $newKey, 'app_local.php');
+        static::setSecuritySaltInFile($dir, $io, $newKey, '.env');
     }
 
     /**
