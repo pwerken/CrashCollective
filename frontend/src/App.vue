@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { onMounted, onUnmounted, ref, watch } from 'vue';
 
 type Bookmark = {
   id: number;
@@ -7,6 +7,7 @@ type Bookmark = {
   system_address: number | null;
   system_name: string;
   body_id: number | null;
+  body_record_id: number;
   body_name: string;
   location_key: number;
   material: string | null;
@@ -17,162 +18,442 @@ type Bookmark = {
   received_at: string;
 };
 
-type SynchronizationResponse = {
-  data: Bookmark[];
+type SystemSummary = {
+  system_address: number | null;
+  system_name: string;
+  body_count: number;
+  bookmark_count: number;
+};
+
+type BodySummary = {
+  body_record_id: number;
+  body_id: number | null;
+  body_name: string;
+  location_count: number;
+  bookmark_count: number;
+};
+
+type LocationSummary = {
+  location_key: number;
+  bookmark_count: number;
+};
+
+type CursorCollection<T> = {
+  data: T[];
   meta: {
     next_cursor: string | null;
   };
+};
+
+type Facets = {
+  commodities: string[];
+  densities: string[];
+  amounts: string[];
+  rigs: number[];
 };
 
 type ProblemResponse = {
   detail: string;
 };
 
-const bookmarks = ref<Bookmark[]>([]);
-const loading = ref(true);
-const removingId = ref<number | null>(null);
-const error = ref('');
-const systemOptions = ref<string[]>([]);
-const availableCommodities = ref<Set<string>>(new Set());
-const commodityOptions = [
-  'Alexandrite',
-  'Bastnasite',
-  'Bromellite',
-  'Copper',
-  'Deuterium',
-  'Diamond',
-  'Gold',
-  'Grandidierite',
-  'Haematite',
-  'Helium',
-  'Helium-3',
-  'Iridium',
-  'Jadeite',
-  'Lithium',
-  'Low Temp Diamonds',
-  'Magnesite',
-  'Methanol Monohydrate Crystals',
-  'Monazite',
-  'Olivine',
-  'Osmium',
-  'Palladium',
-  'Periclase Dunite',
-  'Platinum',
-  'Quartz Pyroxenite',
-  'Rhodplumsite',
-  'Ruby',
-  'Samarium',
-  'Sapphire',
-  'Serendibite',
-  'Silver',
-  'Tantalum',
-  'Thorium',
-  'Thortveitite',
-  'Titanium',
-  'Tritium',
-  'Uraninite',
-  'Uranium',
-  'Water',
-] as const;
+const pageSize = 25;
+const systemQuery = ref('');
 const filters = ref({
-  system_name: '',
   commodity: '',
   density: '',
   amount: '',
   rigs: '',
 });
-let filterTimer: ReturnType<typeof setTimeout> | undefined;
-let requestId = 0;
+const facets = ref<Facets>({
+  commodities: [],
+  densities: [],
+  amounts: [],
+  rigs: [],
+});
+const systems = ref<SystemSummary[]>([]);
+const bodies = ref<BodySummary[]>([]);
+const locations = ref<LocationSummary[]>([]);
+const bookmarks = ref<Bookmark[]>([]);
+const systemCursorHistory = ref<Array<string | null>>([null]);
+const bodyCursorHistory = ref<Array<string | null>>([null]);
+const locationCursorHistory = ref<Array<string | null>>([null]);
+const bookmarkCursorHistory = ref<Array<string | null>>([null]);
+const systemPage = ref(0);
+const bodyPage = ref(0);
+const locationPage = ref(0);
+const bookmarkPage = ref(0);
+const systemNextCursor = ref<string | null>(null);
+const bodyNextCursor = ref<string | null>(null);
+const locationNextCursor = ref<string | null>(null);
+const bookmarkNextCursor = ref<string | null>(null);
+const openSystem = ref<SystemSummary | null>(null);
+const openBody = ref<BodySummary | null>(null);
+const openLocation = ref<LocationSummary | null>(null);
+const loadingSystems = ref(true);
+const loadingBodies = ref(false);
+const loadingLocations = ref(false);
+const loadingBookmarks = ref(false);
+const loadingFacets = ref(false);
+const removingId = ref<number | null>(null);
+const error = ref('');
+let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+let systemRequestId = 0;
+let bodyRequestId = 0;
+let locationRequestId = 0;
+let bookmarkRequestId = 0;
+let facetRequestId = 0;
 
-const bookmarkGroups = computed(() => {
-  const groups = new Map<string, {
-    key: string;
-    system: string;
-    body: string;
-    location: number;
-    bookmarks: Bookmark[];
-  }>();
-
-  for (const bookmark of bookmarks.value) {
-    const key = [
-      bookmark.system_address ?? bookmark.system_name,
-      bookmark.body_id ?? bookmark.body_name,
-      bookmark.location_key,
-    ].join(':');
-    const group = groups.get(key) ?? {
-      key,
-      system: bookmark.system_name,
-      body: bookmark.body_name,
-      location: bookmark.location_key,
-      bookmarks: [],
-    };
-    group.bookmarks.push(bookmark);
-    groups.set(key, group);
+function activeFilterQuery(): URLSearchParams {
+  const query = new URLSearchParams();
+  for (const [field, value] of Object.entries(filters.value)) {
+    if (value !== '') {
+      query.set(field, value);
+    }
   }
 
-  return [...groups.values()];
-});
+  return query;
+}
 
-async function loadSynchronization(): Promise<void> {
-  const currentRequest = ++requestId;
-  loading.value = true;
-  error.value = '';
+async function fetchJson<T>(url: string): Promise<T> {
+  const response = await fetch(url, {
+    headers: { Accept: 'application/json' },
+  });
+  if (!response.ok) {
+    const problem = (await response.json().catch(() => null)) as ProblemResponse | null;
+    throw new Error(
+      problem?.detail ?? `The server returned status ${response.status}.`,
+    );
+  }
+
+  return await response.json() as T;
+}
+
+function reportError(cause: unknown): void {
+  error.value = cause instanceof Error
+    ? cause.message
+    : 'The bookmark browser could not be loaded.';
+}
+
+async function loadFacets(): Promise<void> {
+  const currentRequest = ++facetRequestId;
+  loadingFacets.value = true;
+  const query = activeFilterQuery();
+  if (systemQuery.value.trim() !== '') {
+    query.set('system_name', systemQuery.value.trim());
+  }
 
   try {
-    const loaded: Bookmark[] = [];
-    let cursor: string | null = null;
-    do {
-      const query = new URLSearchParams();
-      for (const [field, value] of Object.entries(filters.value)) {
-        if (value !== '') {
-          query.set(field, value);
-        }
-      }
-      if (cursor !== null) {
-        query.set('cursor', cursor);
-      }
-      const suffix = query.size === 0 ? '' : `?${query.toString()}`;
-      const response = await fetch(`/api/v1/bookmarks${suffix}`, {
-        headers: { Accept: 'application/json' },
-      });
-      if (!response.ok) {
-        const problem = (await response.json().catch(() => null)) as ProblemResponse | null;
-        throw new Error(
-          problem?.detail ?? `The server returned status ${response.status}.`,
-        );
-      }
-
-      const result = (await response.json()) as SynchronizationResponse;
-      loaded.push(...result.data);
-      cursor = result.meta.next_cursor;
-    } while (cursor !== null);
-
-    if (currentRequest !== requestId) {
-      return;
-    }
-
-    bookmarks.value = loaded;
-    if (Object.values(filters.value).every(value => value === '')) {
-      systemOptions.value = [...new Set(loaded.map(bookmark => bookmark.system_name))]
-        .sort((left, right) => left.localeCompare(right));
-      availableCommodities.value = new Set(
-        loaded
-          .map(bookmark => bookmark.material)
-          .filter((value): value is string => value !== null),
-      );
+    const result = await fetchJson<{ data: Facets }>(
+      `/api/v1/bookmark-facets?${query.toString()}`,
+    );
+    if (currentRequest === facetRequestId) {
+      facets.value = result.data;
     }
   } catch (cause) {
-    if (currentRequest !== requestId) {
-      return;
+    if (currentRequest === facetRequestId) {
+      reportError(cause);
     }
-    error.value = cause instanceof Error
-      ? cause.message
-      : 'The synchronization list could not be loaded.';
   } finally {
-    if (currentRequest === requestId) {
-      loading.value = false;
+    if (currentRequest === facetRequestId) {
+      loadingFacets.value = false;
     }
   }
+}
+
+async function loadSystemPage(): Promise<void> {
+  const currentRequest = ++systemRequestId;
+  loadingSystems.value = true;
+  error.value = '';
+  const query = activeFilterQuery();
+  query.set('limit', String(pageSize));
+  if (systemQuery.value.trim() !== '') {
+    query.set('query', systemQuery.value.trim());
+  }
+  const cursor = systemCursorHistory.value[systemPage.value];
+  if (cursor !== null) {
+    query.set('cursor', cursor);
+  }
+
+  try {
+    const result = await fetchJson<CursorCollection<SystemSummary>>(
+      `/api/v1/systems?${query.toString()}`,
+    );
+    if (currentRequest !== systemRequestId) {
+      return;
+    }
+    systems.value = result.data;
+    systemNextCursor.value = result.meta.next_cursor;
+  } catch (cause) {
+    if (currentRequest === systemRequestId) {
+      reportError(cause);
+    }
+  } finally {
+    if (currentRequest === systemRequestId) {
+      loadingSystems.value = false;
+    }
+  }
+}
+
+function systemParams(system: SystemSummary): URLSearchParams {
+  const query = activeFilterQuery();
+  if (system.system_address !== null) {
+    query.set('system_address', String(system.system_address));
+  } else {
+    query.set('system_name', system.system_name);
+  }
+
+  return query;
+}
+
+async function loadBodyPage(): Promise<void> {
+  if (openSystem.value === null) {
+    return;
+  }
+  const currentRequest = ++bodyRequestId;
+  loadingBodies.value = true;
+  error.value = '';
+  const query = systemParams(openSystem.value);
+  query.set('limit', String(pageSize));
+  const cursor = bodyCursorHistory.value[bodyPage.value];
+  if (cursor !== null) {
+    query.set('cursor', cursor);
+  }
+
+  try {
+    const result = await fetchJson<CursorCollection<BodySummary>>(
+      `/api/v1/bodies?${query.toString()}`,
+    );
+    if (currentRequest === bodyRequestId) {
+      bodies.value = result.data;
+      bodyNextCursor.value = result.meta.next_cursor;
+    }
+  } catch (cause) {
+    if (currentRequest === bodyRequestId) {
+      reportError(cause);
+    }
+  } finally {
+    if (currentRequest === bodyRequestId) {
+      loadingBodies.value = false;
+    }
+  }
+}
+
+async function loadLocationPage(): Promise<void> {
+  if (openBody.value === null) {
+    return;
+  }
+  const currentRequest = ++locationRequestId;
+  loadingLocations.value = true;
+  error.value = '';
+  const query = activeFilterQuery();
+  query.set('limit', String(pageSize));
+  const cursor = locationCursorHistory.value[locationPage.value];
+  if (cursor !== null) {
+    query.set('cursor', cursor);
+  }
+
+  try {
+    const result = await fetchJson<CursorCollection<LocationSummary>>(
+      `/api/v1/bodies/${openBody.value.body_record_id}/locations?${query.toString()}`,
+    );
+    if (currentRequest === locationRequestId) {
+      locations.value = result.data;
+      locationNextCursor.value = result.meta.next_cursor;
+    }
+  } catch (cause) {
+    if (currentRequest === locationRequestId) {
+      reportError(cause);
+    }
+  } finally {
+    if (currentRequest === locationRequestId) {
+      loadingLocations.value = false;
+    }
+  }
+}
+
+async function loadBookmarkPage(): Promise<void> {
+  if (openBody.value === null || openLocation.value === null) {
+    return;
+  }
+  const currentRequest = ++bookmarkRequestId;
+  loadingBookmarks.value = true;
+  error.value = '';
+  const query = activeFilterQuery();
+  query.set('body_record_id', String(openBody.value.body_record_id));
+  query.set('location_key', String(openLocation.value.location_key));
+  query.set('limit', String(pageSize));
+  const cursor = bookmarkCursorHistory.value[bookmarkPage.value];
+  if (cursor !== null) {
+    query.set('cursor', cursor);
+  }
+
+  try {
+    const result = await fetchJson<CursorCollection<Bookmark>>(
+      `/api/v1/bookmarks?${query.toString()}`,
+    );
+    if (currentRequest !== bookmarkRequestId) {
+      return;
+    }
+    bookmarks.value = result.data;
+    bookmarkNextCursor.value = result.meta.next_cursor;
+  } catch (cause) {
+    if (currentRequest === bookmarkRequestId) {
+      reportError(cause);
+    }
+  } finally {
+    if (currentRequest === bookmarkRequestId) {
+      loadingBookmarks.value = false;
+    }
+  }
+}
+
+function closeLocations(): void {
+  ++locationRequestId;
+  ++bookmarkRequestId;
+  openLocation.value = null;
+  locations.value = [];
+  bookmarks.value = [];
+  locationCursorHistory.value = [null];
+  bookmarkCursorHistory.value = [null];
+  locationPage.value = 0;
+  bookmarkPage.value = 0;
+  locationNextCursor.value = null;
+  bookmarkNextCursor.value = null;
+}
+
+function closeBodies(): void {
+  ++bodyRequestId;
+  openBody.value = null;
+  bodies.value = [];
+  bodyCursorHistory.value = [null];
+  bodyPage.value = 0;
+  bodyNextCursor.value = null;
+  closeLocations();
+}
+
+function closeHierarchy(): void {
+  openSystem.value = null;
+  closeBodies();
+}
+
+async function toggleSystem(system: SystemSummary): Promise<void> {
+  if (openSystem.value === system) {
+    closeHierarchy();
+    return;
+  }
+  openSystem.value = system;
+  closeBodies();
+  await loadBodyPage();
+}
+
+async function toggleBody(body: BodySummary): Promise<void> {
+  if (openBody.value === body) {
+    openBody.value = null;
+    closeLocations();
+    return;
+  }
+  openBody.value = body;
+  closeLocations();
+  await loadLocationPage();
+}
+
+async function toggleLocation(location: LocationSummary): Promise<void> {
+  if (openLocation.value === location) {
+    ++bookmarkRequestId;
+    openLocation.value = null;
+    bookmarks.value = [];
+    bookmarkCursorHistory.value = [null];
+    bookmarkPage.value = 0;
+    bookmarkNextCursor.value = null;
+    return;
+  }
+  openLocation.value = location;
+  bookmarks.value = [];
+  bookmarkCursorHistory.value = [null];
+  bookmarkPage.value = 0;
+  bookmarkNextCursor.value = null;
+  await loadBookmarkPage();
+}
+
+function nextPage(
+  page: { value: number },
+  history: { value: Array<string | null> },
+  cursor: { value: string | null },
+  loader: () => Promise<void>,
+): void {
+  if (cursor.value === null) {
+    return;
+  }
+  if (history.value.length === page.value + 1) {
+    history.value.push(cursor.value);
+  }
+  page.value++;
+  void loader();
+}
+
+function previousPage(
+  page: { value: number },
+  loader: () => Promise<void>,
+): void {
+  if (page.value === 0) {
+    return;
+  }
+  page.value--;
+  void loader();
+}
+
+function nextSystemPage(): void {
+  closeHierarchy();
+  nextPage(systemPage, systemCursorHistory, systemNextCursor, loadSystemPage);
+}
+
+function previousSystemPage(): void {
+  closeHierarchy();
+  previousPage(systemPage, loadSystemPage);
+}
+
+function nextBodyPage(): void {
+  openBody.value = null;
+  closeLocations();
+  nextPage(bodyPage, bodyCursorHistory, bodyNextCursor, loadBodyPage);
+}
+
+function previousBodyPage(): void {
+  openBody.value = null;
+  closeLocations();
+  previousPage(bodyPage, loadBodyPage);
+}
+
+function nextLocationPage(): void {
+  openLocation.value = null;
+  ++bookmarkRequestId;
+  bookmarks.value = [];
+  nextPage(
+    locationPage,
+    locationCursorHistory,
+    locationNextCursor,
+    loadLocationPage,
+  );
+}
+
+function previousLocationPage(): void {
+  openLocation.value = null;
+  ++bookmarkRequestId;
+  bookmarks.value = [];
+  previousPage(locationPage, loadLocationPage);
+}
+
+function nextBookmarkPage(): void {
+  nextPage(
+    bookmarkPage,
+    bookmarkCursorHistory,
+    bookmarkNextCursor,
+    loadBookmarkPage,
+  );
+}
+
+function previousBookmarkPage(): void {
+  previousPage(bookmarkPage, loadBookmarkPage);
 }
 
 async function removeBookmark(bookmark: Bookmark): Promise<void> {
@@ -199,20 +480,31 @@ async function removeBookmark(bookmark: Bookmark): Promise<void> {
       );
     }
 
-    await loadSynchronization();
+    await loadBookmarkPage();
+    if (bookmarks.value.length === 0 && bookmarkPage.value > 0) {
+      previousPage(bookmarkPage, loadBookmarkPage);
+    }
+    await Promise.all([
+      loadLocationPage(),
+      loadBodyPage(),
+      loadSystemPage(),
+      loadFacets(),
+    ]);
   } catch (cause) {
-    error.value = cause instanceof Error
-      ? cause.message
-      : 'The bookmark could not be removed.';
+    reportError(cause);
   } finally {
     removingId.value = null;
   }
 }
 
-function scheduleSynchronization(): void {
-  clearTimeout(filterTimer);
-  filterTimer = setTimeout(() => {
-    void loadSynchronization();
+function scheduleRefresh(): void {
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(() => {
+    closeHierarchy();
+    systemCursorHistory.value = [null];
+    systemPage.value = 0;
+    systemNextCursor.value = null;
+    void Promise.all([loadSystemPage(), loadFacets()]);
   }, 250);
 }
 
@@ -223,79 +515,128 @@ function formatDate(value: string): string {
   }).format(new Date(value));
 }
 
-onMounted(loadSynchronization);
-watch(filters, scheduleSynchronization, { deep: true });
-onUnmounted(() => clearTimeout(filterTimer));
+function systemKey(system: SystemSummary): string {
+  return system.system_address === null
+    ? `name:${system.system_name}`
+    : `address:${system.system_address}`;
+}
+
+function rigAvailable(rigs: number): boolean {
+  return facets.value.rigs.some(value => value >= rigs);
+}
+
+onMounted(() => {
+  void Promise.all([loadSystemPage(), loadFacets()]);
+});
+watch([systemQuery, filters], scheduleRefresh, { deep: true });
+onUnmounted(() => clearTimeout(refreshTimer));
 </script>
 
 <template>
   <main class="shell">
     <section class="panel">
       <p class="eyebrow">Elite Dangerous RhinoSpotter bookmark synchronization</p>
-      <h1>CrashCollective</h1>
-
-      <div class="status">
-        <p>
-          <strong>{{ bookmarks.length }}</strong>
-          synchronized
-          {{ bookmarks.length === 1 ? 'bookmark' : 'bookmarks' }}
-        </p>
-        <button type="button" :disabled="loading" @click="loadSynchronization">
-          {{ loading ? 'Loading...' : 'Reload' }}
+      <div class="heading-row">
+        <div>
+          <h1>CrashCollective</h1>
+          <p class="intro">Browse synchronized bookmarks by system, body, and location.</p>
+        </div>
+        <button
+          type="button"
+          class="secondary"
+          :disabled="loadingSystems"
+          @click="loadSystemPage"
+        >
+          {{ loadingSystems ? 'Loading...' : 'Reload' }}
         </button>
       </div>
 
       <form class="filters" @submit.prevent>
-        <label>
+        <label class="system-search">
           System
           <input
-            v-model.trim="filters.system_name"
-            type="text"
-            list="system-options"
+            v-model.trim="systemQuery"
+            type="search"
             maxlength="255"
+            placeholder="Search system names"
           >
-          <datalist id="system-options">
-            <option v-for="system in systemOptions" :key="system" :value="system" />
-          </datalist>
         </label>
         <label>
           Commodity
-          <select v-model="filters.commodity">
-            <option value=""></option>
+          <select v-model="filters.commodity" :disabled="loadingFacets">
+            <option value="">Any commodity</option>
             <option
-              v-for="commodity in commodityOptions"
+              v-for="commodity in facets.commodities"
               :key="commodity"
               :value="commodity"
-              :disabled="!availableCommodities.has(commodity)"
             >
               {{ commodity }}
+            </option>
+            <option
+              v-if="
+                filters.commodity !== ''
+                && !facets.commodities.includes(filters.commodity)
+              "
+              :value="filters.commodity"
+              disabled
+            >
+              {{ filters.commodity }}
             </option>
           </select>
         </label>
         <label>
           Density
-          <select v-model="filters.density">
-            <option value=""></option>
-            <option value="High">High</option>
-            <option value="Medium">Medium</option>
-            <option value="Low">Low</option>
+          <select v-model="filters.density" :disabled="loadingFacets">
+            <option value="">Any density</option>
+            <option
+              v-for="density in facets.densities"
+              :key="density"
+              :value="density"
+            >
+              {{ density }}
+            </option>
+            <option
+              v-if="
+                filters.density !== ''
+                && !facets.densities.includes(filters.density)
+              "
+              :value="filters.density"
+              disabled
+            >
+              {{ filters.density }}
+            </option>
           </select>
         </label>
         <label>
           Amount
-          <select v-model="filters.amount">
-            <option value=""></option>
-            <option value="High">High</option>
-            <option value="Medium">Medium</option>
-            <option value="Low">Low</option>
-            <option value="Depleted">Depleted</option>
+          <select v-model="filters.amount" :disabled="loadingFacets">
+            <option value="">Any amount</option>
+            <option
+              v-for="amount in facets.amounts"
+              :key="amount"
+              :value="amount"
+            >
+              {{ amount }}
+            </option>
+            <option
+              v-if="filters.amount !== '' && !facets.amounts.includes(filters.amount)"
+              :value="filters.amount"
+              disabled
+            >
+              {{ filters.amount }}
+            </option>
           </select>
         </label>
         <label>
           Rigs
-          <select v-model="filters.rigs">
-            <option value=""></option>
-            <option v-for="rigs in 6" :key="rigs" :value="String(rigs)">
+          <select v-model="filters.rigs" :disabled="loadingFacets">
+            <option value="">Any rig count</option>
+            <option
+              v-for="rigs in 6"
+              :key="rigs"
+              :value="String(rigs)"
+              :disabled="!rigAvailable(rigs)"
+            >
               {{ rigs }} or more
             </option>
           </select>
@@ -303,53 +644,238 @@ onUnmounted(() => clearTimeout(filterTimer));
       </form>
 
       <p v-if="error" class="error" role="alert">{{ error }}</p>
-      <p v-else-if="loading" class="muted">Loading synchronized bookmarks...</p>
-      <p v-else-if="bookmarks.length === 0" class="muted">
-        No synchronized bookmarks match the selected filters.
-      </p>
-      <div v-else class="bookmark-groups">
-        <section v-for="group in bookmarkGroups" :key="group.key" class="bookmark-group">
-          <h2>
-            {{ group.system }} / {{ group.body }} /
-            {{ group.location ? `Location ${group.location}` : 'Unassigned' }}
-          </h2>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Material</th>
-                  <th>Density</th>
-                  <th>Amount</th>
-                  <th>Rigs</th>
-                  <th>Commander</th>
-                  <th>Received</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="bookmark in group.bookmarks" :key="bookmark.id">
-                  <td>{{ bookmark.material || 'Unknown' }}</td>
-                  <td>{{ bookmark.density || 'Unknown' }}</td>
-                  <td>{{ bookmark.amount || 'Unknown' }}</td>
-                  <td>{{ bookmark.rigs ?? 'Unknown' }}</td>
-                  <td>{{ bookmark.commander }}</td>
-                  <td>{{ formatDate(bookmark.received_at) }}</td>
-                  <td>
-                    <button
-                      type="button"
-                      class="remove"
-                      :disabled="removingId !== null"
-                      @click="removeBookmark(bookmark)"
-                    >
-                      {{ removingId === bookmark.id ? 'Removing...' : 'Remove' }}
-                    </button>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+
+      <section class="results" aria-labelledby="systems-heading">
+        <div class="results-heading">
+          <div>
+            <p class="section-kicker">Results</p>
+            <h2 id="systems-heading">Systems</h2>
           </div>
-        </section>
-      </div>
+          <span>Page {{ systemPage + 1 }}</span>
+        </div>
+
+        <p v-if="loadingSystems" class="muted">Loading systems...</p>
+        <p v-else-if="systems.length === 0" class="muted">
+          No systems match the selected filters.
+        </p>
+        <div v-else class="tree">
+          <article
+            v-for="system in systems"
+            :key="systemKey(system)"
+            class="tree-node system-node"
+          >
+            <button
+              type="button"
+              class="tree-trigger"
+              :aria-expanded="openSystem === system"
+              @click="toggleSystem(system)"
+            >
+              <span class="chevron" aria-hidden="true">
+                {{ openSystem === system ? '−' : '+' }}
+              </span>
+              <span class="node-name">{{ system.system_name }}</span>
+              <span class="node-count">
+                {{ system.body_count }} {{ system.body_count === 1 ? 'body' : 'bodies' }}
+                · {{ system.bookmark_count }}
+                {{ system.bookmark_count === 1 ? 'bookmark' : 'bookmarks' }}
+              </span>
+            </button>
+
+            <div v-if="openSystem === system" class="tree-children">
+              <p v-if="loadingBodies" class="muted">Loading bodies...</p>
+              <p v-else-if="bodies.length === 0" class="muted">
+                No bodies match the selected filters.
+              </p>
+              <template v-else>
+                <article
+                  v-for="body in bodies"
+                  :key="body.body_record_id"
+                  class="tree-node body-node"
+                >
+                  <button
+                    type="button"
+                    class="tree-trigger"
+                    :aria-expanded="openBody === body"
+                    @click="toggleBody(body)"
+                  >
+                    <span class="chevron" aria-hidden="true">
+                      {{ openBody === body ? '−' : '+' }}
+                    </span>
+                    <span class="node-name">{{ body.body_name }}</span>
+                    <span class="node-count">
+                      {{ body.location_count }}
+                      {{ body.location_count === 1 ? 'location' : 'locations' }}
+                      · {{ body.bookmark_count }}
+                      {{ body.bookmark_count === 1 ? 'bookmark' : 'bookmarks' }}
+                    </span>
+                  </button>
+
+                  <div v-if="openBody === body" class="tree-children">
+                    <p v-if="loadingLocations" class="muted">Loading locations...</p>
+                    <p v-else-if="locations.length === 0" class="muted">
+                      No locations match the selected filters.
+                    </p>
+                    <template v-else>
+                      <article
+                        v-for="location in locations"
+                        :key="location.location_key"
+                        class="tree-node location-node"
+                      >
+                        <button
+                          type="button"
+                          class="tree-trigger"
+                          :aria-expanded="openLocation === location"
+                          @click="toggleLocation(location)"
+                        >
+                          <span class="chevron" aria-hidden="true">
+                            {{ openLocation === location ? '−' : '+' }}
+                          </span>
+                          <span class="node-name">
+                            {{ location.location_key === 0
+                              ? 'Unassigned'
+                              : `Location ${location.location_key}` }}
+                          </span>
+                          <span class="node-count">
+                            {{ location.bookmark_count }}
+                            {{ location.bookmark_count === 1 ? 'bookmark' : 'bookmarks' }}
+                          </span>
+                        </button>
+
+                        <div v-if="openLocation === location" class="deposits">
+                          <p v-if="loadingBookmarks" class="muted">Loading deposits...</p>
+                          <p v-else-if="bookmarks.length === 0" class="muted">
+                            No deposits match the selected filters.
+                          </p>
+                          <template v-else>
+                            <div class="table-wrap">
+                              <table>
+                                <thead>
+                                  <tr>
+                                    <th>Material</th>
+                                    <th>Density</th>
+                                    <th>Amount</th>
+                                    <th>Rigs</th>
+                                    <th>Commander</th>
+                                    <th>Received</th>
+                                    <th></th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  <tr v-for="bookmark in bookmarks" :key="bookmark.id">
+                                    <td>{{ bookmark.material || 'Unknown' }}</td>
+                                    <td>{{ bookmark.density || 'Unknown' }}</td>
+                                    <td>{{ bookmark.amount || 'Unknown' }}</td>
+                                    <td>{{ bookmark.rigs ?? 'Unknown' }}</td>
+                                    <td>{{ bookmark.commander }}</td>
+                                    <td>{{ formatDate(bookmark.received_at) }}</td>
+                                    <td>
+                                      <button
+                                        type="button"
+                                        class="remove"
+                                        :disabled="removingId !== null"
+                                        @click="removeBookmark(bookmark)"
+                                      >
+                                        {{
+                                          removingId === bookmark.id
+                                            ? 'Removing...'
+                                            : 'Remove'
+                                        }}
+                                      </button>
+                                    </td>
+                                  </tr>
+                                </tbody>
+                              </table>
+                            </div>
+                            <nav class="pagination" aria-label="Deposit pages">
+                              <button
+                                type="button"
+                                class="secondary"
+                                :disabled="bookmarkPage === 0 || loadingBookmarks"
+                                @click="previousBookmarkPage"
+                              >
+                                Previous
+                              </button>
+                              <span>Page {{ bookmarkPage + 1 }}</span>
+                              <button
+                                type="button"
+                                class="secondary"
+                                :disabled="bookmarkNextCursor === null || loadingBookmarks"
+                                @click="nextBookmarkPage"
+                              >
+                                Next
+                              </button>
+                            </nav>
+                          </template>
+                        </div>
+                      </article>
+
+                      <nav class="pagination nested" aria-label="Location pages">
+                        <button
+                          type="button"
+                          class="secondary"
+                          :disabled="locationPage === 0 || loadingLocations"
+                          @click="previousLocationPage"
+                        >
+                          Previous locations
+                        </button>
+                        <span>Page {{ locationPage + 1 }}</span>
+                        <button
+                          type="button"
+                          class="secondary"
+                          :disabled="locationNextCursor === null || loadingLocations"
+                          @click="nextLocationPage"
+                        >
+                          Next locations
+                        </button>
+                      </nav>
+                    </template>
+                  </div>
+                </article>
+
+                <nav class="pagination nested" aria-label="Body pages">
+                  <button
+                    type="button"
+                    class="secondary"
+                    :disabled="bodyPage === 0 || loadingBodies"
+                    @click="previousBodyPage"
+                  >
+                    Previous bodies
+                  </button>
+                  <span>Page {{ bodyPage + 1 }}</span>
+                  <button
+                    type="button"
+                    class="secondary"
+                    :disabled="bodyNextCursor === null || loadingBodies"
+                    @click="nextBodyPage"
+                  >
+                    Next bodies
+                  </button>
+                </nav>
+              </template>
+            </div>
+          </article>
+        </div>
+
+        <nav class="pagination" aria-label="System pages">
+          <button
+            type="button"
+            class="secondary"
+            :disabled="systemPage === 0 || loadingSystems"
+            @click="previousSystemPage"
+          >
+            Previous systems
+          </button>
+          <span>Page {{ systemPage + 1 }}</span>
+          <button
+            type="button"
+            class="secondary"
+            :disabled="systemNextCursor === null || loadingSystems"
+            @click="nextSystemPage"
+          >
+            Next systems
+          </button>
+        </nav>
+      </section>
     </section>
   </main>
 </template>
