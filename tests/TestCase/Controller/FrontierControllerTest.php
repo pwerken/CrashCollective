@@ -51,6 +51,27 @@ class FrontierControllerTest extends TestCase
         $this->assertContentType('application/problem+json');
     }
 
+    public function testCallbackHandlesProviderErrorResponse(): void
+    {
+        $this->session([
+            'CrashCollective.frontier_state' => 'expected-state',
+            'CrashCollective.frontier_code_verifier' =>
+                'pkce-verifier-1234567890-abcdefghijklmnopqrstuvwxyz',
+        ]);
+
+        $this->get(
+            '/auth/frontier/callback?error=access_denied'
+            . '&error_description=Sign-in%20cancelled'
+            . '&state=expected-state',
+        );
+
+        $this->assertResponseCode(400);
+        $this->assertContentType('application/problem+json');
+        $this->assertNull(
+            $this->getSession()->read('CrashCollective.frontier_state'),
+        );
+    }
+
     public function testStartStoresPkceVerifierAndRequestsS256(): void
     {
         $this->configureProvider();
@@ -115,9 +136,12 @@ class FrontierControllerTest extends TestCase
             new Response(
                 ['HTTP/1.1 200 OK', 'Content-Type: application/json'],
                 (string)json_encode([
-                    'sub' => 'controller-frontier-subject',
-                    'email' => 'controller-frontier@example.test',
-                    'email_verified' => true,
+                    'iss' => 'https://auth.frontierstore.net',
+                    'exp' => time() + 300,
+                    'usr' => [
+                        'customer_id' => 'controller-frontier-subject',
+                        'email' => 'controller-frontier@example.test',
+                    ],
                 ]),
             ),
         );

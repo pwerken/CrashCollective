@@ -70,9 +70,12 @@ class FrontierOAuthProviderTest extends TestCase
             new Response(
                 ['HTTP/1.1 200 OK', 'Content-Type: application/json'],
                 (string)json_encode([
-                    'sub' => 'frontier-subject',
-                    'email' => 'verified@example.test',
-                    'email_verified' => true,
+                    'iss' => 'https://auth.frontierstore.net',
+                    'exp' => time() + 300,
+                    'usr' => [
+                        'customer_id' => '1234567890',
+                        'email' => 'verified@example.test',
+                    ],
                 ]),
             ),
         );
@@ -83,7 +86,7 @@ class FrontierOAuthProviderTest extends TestCase
             self::CODE_VERIFIER,
         );
 
-        $this->assertSame('frontier-subject', $claims->subject);
+        $this->assertSame('1234567890', $claims->subject);
         $this->assertSame(
             'verified@example.test',
             $claims->verifiedEmail(),
@@ -106,9 +109,11 @@ class FrontierOAuthProviderTest extends TestCase
             new Response(
                 ['HTTP/1.1 200 OK', 'Content-Type: application/json'],
                 (string)json_encode([
-                    'sub' => 'frontier-subject',
-                    'email' => 'unverified@example.test',
-                    'email_verified' => false,
+                    'iss' => 'https://auth.frontierstore.net',
+                    'exp' => time() + 300,
+                    'usr' => [
+                        'customer_id' => '1234567890',
+                    ],
                 ]),
             ),
         );
@@ -142,6 +147,52 @@ class FrontierOAuthProviderTest extends TestCase
         );
     }
 
+    public function testRejectsIdentityFromWrongIssuer(): void
+    {
+        $this->mockDecodeResponse([
+            'iss' => 'https://attacker.example.test',
+            'exp' => time() + 300,
+            'usr' => [
+                'customer_id' => '1234567890',
+                'email' => 'verified@example.test',
+            ],
+        ]);
+
+        $this->expectException(FrontierIdentityProviderException::class);
+        $this->expectExceptionMessage(
+            'The Frontier identity response has an invalid issuer.',
+        );
+
+        $this->provider()->exchange(
+            'authorization-code',
+            'state-value',
+            self::CODE_VERIFIER,
+        );
+    }
+
+    public function testRejectsExpiredIdentityResponse(): void
+    {
+        $this->mockDecodeResponse([
+            'iss' => 'https://auth.frontierstore.net',
+            'exp' => time() - 1,
+            'usr' => [
+                'customer_id' => '1234567890',
+                'email' => 'verified@example.test',
+            ],
+        ]);
+
+        $this->expectException(FrontierIdentityProviderException::class);
+        $this->expectExceptionMessage(
+            'The Frontier identity response has expired.',
+        );
+
+        $this->provider()->exchange(
+            'authorization-code',
+            'state-value',
+            self::CODE_VERIFIER,
+        );
+    }
+
     private function provider(): FrontierOAuthProvider
     {
         return new FrontierOAuthProvider(
@@ -163,6 +214,30 @@ class FrontierOAuthProviderTest extends TestCase
                 '-_',
             ),
             '=',
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $body Decoded identity response.
+     * @return void
+     */
+    private function mockDecodeResponse(array $body): void
+    {
+        Client::addMockResponse(
+            'POST',
+            'https://frontier.example.test/token',
+            new Response(
+                ['HTTP/1.1 200 OK', 'Content-Type: application/json'],
+                (string)json_encode(['access_token' => 'access-token']),
+            ),
+        );
+        Client::addMockResponse(
+            'GET',
+            'https://frontier.example.test/identity',
+            new Response(
+                ['HTTP/1.1 200 OK', 'Content-Type: application/json'],
+                (string)json_encode($body),
+            ),
         );
     }
 }

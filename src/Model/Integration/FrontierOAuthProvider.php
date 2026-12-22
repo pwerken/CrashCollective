@@ -175,23 +175,46 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
             );
         }
         $identity = $this->decodeResponse($identityResponse->getStringBody());
-        $subject = $identity['sub'] ?? $identity['subject'] ?? null;
-        if (!is_string($subject) || $subject === '') {
+        $issuer = $identity['iss'] ?? null;
+        if (
+            !is_string($issuer)
+            || $issuer !== 'https://auth.frontierstore.net'
+        ) {
             throw new FrontierIdentityProviderException(
-                'The Frontier identity response did not contain a subject.',
+                'The Frontier identity response has an invalid issuer.',
+            );
+        }
+        $expiresAt = $identity['exp'] ?? null;
+        if (
+            (!is_int($expiresAt) && !is_numeric($expiresAt))
+            || (int)$expiresAt <= time()
+        ) {
+            throw new FrontierIdentityProviderException(
+                'The Frontier identity response has expired.',
+            );
+        }
+        $user = $identity['usr'] ?? null;
+        if (!is_array($user)) {
+            throw new FrontierIdentityProviderException(
+                'The Frontier identity response did not contain user details.',
+            );
+        }
+        $customerId = $user['customer_id'] ?? null;
+        if (
+            (!is_string($customerId) && !is_int($customerId))
+            || trim((string)$customerId) === ''
+        ) {
+            throw new FrontierIdentityProviderException(
+                'The Frontier identity response did not contain a customer ID.',
             );
         }
 
-        $verified = $identity['email_verified'] ?? false;
-        $email = $identity['email'] ?? null;
-        if (
-            ($verified !== true && $verified !== 1 && $verified !== 'true')
-            || !is_string($email)
-        ) {
+        $email = $user['email'] ?? null;
+        if (!is_string($email) || trim($email) === '') {
             $email = null;
         }
 
-        return new FrontierIdentityClaims($subject, $email);
+        return new FrontierIdentityClaims((string)$customerId, $email);
     }
 
     /**

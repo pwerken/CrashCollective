@@ -69,6 +69,23 @@ class FrontierController extends AppController
             ->read(self::CODE_VERIFIER_KEY);
         $this->request->getSession()->delete(self::STATE_KEY);
         $this->request->getSession()->delete(self::CODE_VERIFIER_KEY);
+        $providerError = $this->request->getQuery('error');
+        if (is_string($providerError) && $providerError !== '') {
+            $description = $this->request->getQuery('error_description');
+            $detail = is_string($description) && $description !== ''
+                ? ': ' . $description
+                : '';
+            Log::notice(
+                'Frontier sign-in was rejected: ' . $providerError . $detail,
+            );
+
+            return $this->problemResponse(
+                400,
+                'https://crashcollective.invalid/problems/provider-rejected',
+                'Provider sign-in rejected',
+                'Frontier sign-in was not completed.',
+            );
+        }
         if (
             !is_string($state)
             || !is_string($code)
@@ -98,6 +115,11 @@ class FrontierController extends AppController
                 $exception->getMessage(),
             );
         } catch (FrontierIdentityProviderException $exception) {
+            Log::warning(
+                'Frontier sign-in provider failure: '
+                . $exception->getMessage(),
+            );
+
             return $this->problemResponse(
                 502,
                 'https://crashcollective.invalid/problems/provider-failure',
