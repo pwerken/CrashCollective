@@ -7,12 +7,6 @@ use Cake\Log\Engine\FileLog;
 use Cake\Mailer\Transport\MailTransport;
 use function Cake\Core\env;
 
-$dataPath = (string)env('DATA_DIR', ROOT . DS . 'data');
-if (!str_starts_with($dataPath, DS)) {
-    $dataPath = ROOT . DS . $dataPath;
-}
-$dataPath = rtrim($dataPath, DS) ?: DS;
-
 return [
     /*
      * Debug Level:
@@ -77,7 +71,7 @@ return [
     ],
 
     'CrashCollective' => [
-        'dataPath' => $dataPath,
+        'dataPath' => DATA_DIR,
         'developmentAccountEmail' => env('DEVELOPMENT_ACCOUNT_EMAIL'),
         'developmentCommanderDisplayName' => env('DEVELOPMENT_COMMANDER_DISPLAY_NAME'),
         'developmentPluginKey' => env('DEVELOPMENT_PLUGIN_KEY'),
@@ -306,7 +300,7 @@ return [
             'driver' => Sqlite::class,
             'persistent' => false,
             'timezone' => 'UTC',
-            'database' => $dataPath . DS . 'crash_collective.sqlite',
+            'database' => DATA_DIR . 'crash_collective.sqlite',
             'url' => env('DATABASE_URL', null),
 
             /*
