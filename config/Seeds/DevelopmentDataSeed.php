@@ -194,6 +194,89 @@ class DevelopmentDataSeed extends BaseSeed
             $testerAccountId,
         );
         $this->table('deposits')->insert($depositRows)->save();
+
+        $this->seedCrashDeposits(
+            $crashIds,
+            $accountIds,
+            $timestamp,
+            $testerAccountId,
+        );
+    }
+
+    /**
+     * Seed independent crash copies for browser development.
+     *
+     * @param array<string, int> $crashIds Seed crash IDs.
+     * @param array<string, int> $accountIds Seed account IDs.
+     * @param string $timestamp Seed timestamp.
+     * @param int $testerAccountId Account used for owner-focused test data.
+     * @return void
+     */
+    private function seedCrashDeposits(
+        array $crashIds,
+        array $accountIds,
+        string $timestamp,
+        int $testerAccountId,
+    ): void {
+        $targets = [
+            [$testerAccountId, 900001, $crashIds['Demo Ring Miners']],
+            [
+                $accountIds['development-moderator'],
+                900011,
+                $crashIds['Demo Ring Miners'],
+            ],
+            [
+                $accountIds['development-member'],
+                900021,
+                $crashIds['Demo Ring Miners'],
+            ],
+            [
+                $testerAccountId,
+                900003,
+                $crashIds['Demo Survey Crew'],
+            ],
+            [
+                $accountIds['development-moderator'],
+                900012,
+                $crashIds['Demo Survey Crew'],
+            ],
+        ];
+
+        foreach ($targets as [$accountId, $pluginDepositId, $crashId]) {
+            $source = $this->fetchRow(
+                'SELECT * FROM deposits WHERE deposit_type = \'source\' '
+                . "AND account_id = {$accountId} "
+                . "AND plugin_deposit_id = {$pluginDepositId}",
+            );
+            if ($source === false) {
+                throw new RuntimeException(
+                    "Seed source deposit {$pluginDepositId} was not created.",
+                );
+            }
+            $copy = $this->crashDeposit(
+                $crashId,
+                $source,
+                $timestamp,
+            );
+            $this->table('deposits')->insert($copy)->save();
+            $created = $this->fetchRow(
+                'SELECT id FROM deposits WHERE deposit_type = \'crash\' '
+                . "AND crash_id = {$crashId} "
+                . "AND body_record_id = {$source['body_record_id']} "
+                . "AND material = '{$source['material']}' "
+                . 'ORDER BY id DESC LIMIT 1',
+            );
+            if ($created === false) {
+                throw new RuntimeException(
+                    "Seed crash deposit {$pluginDepositId} was not created.",
+                );
+            }
+            $this->table('crash_deposit_sources')->insert([
+                'crash_id' => $crashId,
+                'source_deposit_id' => (int)$source['id'],
+                'crash_deposit_id' => (int)$created['id'],
+            ])->save();
+        }
     }
 
     /**
@@ -382,6 +465,45 @@ class DevelopmentDataSeed extends BaseSeed
                 $payload,
                 JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION,
             ),
+            'created_at' => $timestamp,
+        ];
+    }
+
+    /**
+     * @param int $crashId Crash ID.
+     * @param array<string, mixed> $source Seed source deposit.
+     * @param string $timestamp Seed timestamp.
+     * @return array<string, mixed>
+     */
+    private function crashDeposit(
+        int $crashId,
+        array $source,
+        string $timestamp,
+    ): array {
+        return [
+            'deposit_type' => 'crash',
+            'account_id' => null,
+            'crash_id' => $crashId,
+            'plugin_deposit_id' => null,
+            'body_record_id' => (int)$source['body_record_id'],
+            'location' => (int)$source['location'],
+            'commander' => $source['commander'],
+            'latitude' => $source['latitude'],
+            'longitude' => $source['longitude'],
+            'heading' => $source['heading'],
+            'planet_radius' => $source['planet_radius'],
+            'material' => $source['material'],
+            'rigs' => $source['rigs'],
+            'amount' => $source['amount'],
+            'density' => $source['density'],
+            'terrain' => $source['terrain'],
+            'depleted' => $source['depleted'],
+            'depleted_at' => $source['depleted_at'],
+            'mined_again_at' => $source['mined_again_at'],
+            'marked_at' => $source['marked_at'],
+            'updated_at' => $source['updated_at'],
+            'received_at' => $source['received_at'],
+            'payload_snapshot' => null,
             'created_at' => $timestamp,
         ];
     }
