@@ -205,6 +205,7 @@ return [
         'skipLog' => [],
         'log' => true,
         'trace' => true,
+        'exceptionRenderer' => 'App\Error\ExceptionRenderer',
         'ignoredDeprecationPaths' => [],
         'traceFormat' => null,
     ],

@@ -25,6 +25,7 @@ use Cake\Datasource\FactoryLocator;
 use Cake\Error\Middleware\ErrorHandlerMiddleware;
 use Cake\Event\EventManagerInterface;
 use Cake\Http\BaseApplication;
+use Cake\Http\Cookie\CookieInterface;
 use Cake\Http\Middleware\BodyParserMiddleware;
 use Cake\Http\Middleware\CsrfProtectionMiddleware;
 use Cake\Http\MiddlewareQueue;
@@ -68,8 +69,11 @@ class Application extends BaseApplication
      */
     public function middleware(MiddlewareQueue $middlewareQueue): MiddlewareQueue
     {
+        $session = (array)Configure::read('Session.ini');
         $csrf = new CsrfProtectionMiddleware([
             'httponly' => true,
+            'secure' => $session['session.cookie_secure'] === '1',
+            'samesite' => CookieInterface::SAMESITE_LAX,
         ]);
         $csrf->skipCheckCallback(
             static fn(ServerRequest $request): bool => $request->getPath() === '/submit',

@@ -11,7 +11,7 @@ The container deployment in milestone 7 is the first public release. Milestones 
 ## Implementation progress
 
 - Current milestone: 5. Frontier accounts and plugin credentials.
-- Next target: 5.3 CSRF protection. Protect every state-changing browser request with the published contract.
+- Next target: 5.4 OpenAPI enforcement. Publish the browser API contract before enabling real account endpoints, then enforce it with contract tests.
 - [x] Publish the browser API contract as an OpenAPI document before implementing real account behavior in milestone 5. Define request and response schemas, validation errors, authentication, and status codes from the [REST API design](design/rest-api-design.md).
 
 Mark a target complete only after its check passes. Mark a milestone complete only after its exit check passes. Update the current milestone and next target as work progresses.
@@ -76,7 +76,7 @@ This milestone delivers a demoable upload and download loop for one test account
    **Check:** Substitute-provider tests cover account linking, sign-in, and recovery rules.
 2. [x] **Real accounts:** Add Frontier account sign-in, sign-out, session handling, and account preferences. Do not expose application data to logged-out visitors.
    **Check:** Session, logged-out access, and provider failure tests pass.
-3. [ ] **CSRF protection:** Add CSRF protection to all state-changing browser requests.
+3. [x] **CSRF protection:** Add CSRF protection to all state-changing browser requests.
    **Check:** Contract tests reject requests without a valid CSRF token.
 4. [ ] **OpenAPI enforcement:** Publish the browser API contract before enabling real account endpoints, then enforce it with contract tests.
    **Check:** The implemented API matches the published request and response schemas and status codes.

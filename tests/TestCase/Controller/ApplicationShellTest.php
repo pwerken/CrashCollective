@@ -5,6 +5,7 @@ namespace App\Test\TestCase\Controller;
 
 use Cake\TestSuite\IntegrationTestTrait;
 use Cake\TestSuite\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class ApplicationShellTest extends TestCase
 {
@@ -34,6 +35,35 @@ class ApplicationShellTest extends TestCase
         );
     }
 
+    #[DataProvider('stateChangingBrowserRequests')]
+    public function testStateChangingBrowserRequestsRequireCsrfToken(
+        string $method,
+        string $path,
+    ): void {
+        $this->$method($path);
+
+        $this->assertResponseCode(403);
+        $this->assertContentType('application/problem+json');
+        $this->assertJsonStringEqualsJsonString(
+            '{"type":"https://crashcollective.invalid/problems/'
+            . 'csrf-token-invalid","title":"CSRF token invalid","status":403,'
+            . '"detail":"The request requires a valid CSRF token."}',
+            (string)$this->_response->getBody(),
+        );
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function stateChangingBrowserRequests(): array
+    {
+        return [
+            'delete bookmark' => ['delete', '/api/v1/bookmarks/1'],
+            'sign out' => ['delete', '/api/v1/session'],
+            'update account' => ['patch', '/api/v1/account'],
+        ];
+    }
+
     public function testOpenApiDocumentIsServed(): void
     {
         $this->get('/api/openapi.json');
@@ -48,6 +78,18 @@ class ApplicationShellTest extends TestCase
         $this->assertSame('3.1.0', $schema['openapi']);
         $this->assertArrayHasKey('/bookmarks', $schema['paths']);
         $this->assertArrayHasKey('/bookmarks/{depositId}', $schema['paths']);
+        $this->assertSame(
+            [['browserSession' => [], 'csrfToken' => []]],
+            $schema['paths']['/bookmarks/{depositId}']['delete']['security'],
+        );
+        $this->assertSame(
+            '#/components/responses/CsrfTokenInvalid',
+            $schema['paths']['/bookmarks/{depositId}']['delete']['responses']['403']['$ref'],
+        );
+        $this->assertSame(
+            'X-CSRF-Token',
+            $schema['components']['securitySchemes']['csrfToken']['name'],
+        );
     }
 
     public function testSwaggerUiUsesTheLocalOpenApiDocument(): void

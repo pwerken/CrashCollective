@@ -149,10 +149,15 @@ async function fetchJson<T>(url: string): Promise<T> {
   return await response.json() as T;
 }
 
-function csrfToken(): string | undefined {
-  return document
+function csrfToken(): string {
+  const token = document
     .querySelector<HTMLMetaElement>('meta[name="csrf-token"]')
     ?.content;
+  if (token === undefined || token === '') {
+    throw new Error('The page did not provide a CSRF token.');
+  }
+
+  return token;
 }
 
 async function loadSession(): Promise<void> {
@@ -171,11 +176,10 @@ async function signOut(): Promise<void> {
   signingOut.value = true;
   error.value = '';
   try {
-    const token = csrfToken();
     const response = await fetch('/api/v1/session', {
       method: 'DELETE',
-      headers: token === undefined ? undefined : {
-        'X-CSRF-Token': token,
+      headers: {
+        'X-CSRF-Token': csrfToken(),
       },
     });
     if (!response.ok) {
@@ -531,13 +535,10 @@ async function removeBookmark(bookmark: Bookmark): Promise<void> {
   removingId.value = bookmark.id;
   error.value = '';
   try {
-    const csrfToken = document
-      .querySelector<HTMLMetaElement>('meta[name="csrf-token"]')
-      ?.content;
     const response = await fetch(`/api/v1/bookmarks/${bookmark.id}`, {
       method: 'DELETE',
-      headers: csrfToken === undefined ? undefined : {
-        'X-CSRF-Token': csrfToken,
+      headers: {
+        'X-CSRF-Token': csrfToken(),
       },
     });
     if (!response.ok) {

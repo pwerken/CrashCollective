@@ -404,6 +404,12 @@
         "summary": "Remove one source bookmark",
         "description": "Deletes the current account's source bookmark and publishes a plugin deletion event. Uploaded bookmark values are deleted with the row.",
         "operationId": "deleteBookmark",
+        "security": [
+          {
+            "browserSession": [],
+            "csrfToken": []
+          }
+        ],
         "parameters": [
           {
             "name": "depositId",
@@ -422,6 +428,9 @@
           "401": {
             "$ref": "#/components/responses/AuthenticationRequired"
           },
+          "403": {
+            "$ref": "#/components/responses/CsrfTokenInvalid"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -438,6 +447,12 @@
         "type": "apiKey",
         "in": "cookie",
         "name": "cakephp"
+      },
+      "csrfToken": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-CSRF-Token",
+        "description": "The salted CSRF token published in the SPA page metadata."
       }
     },
     "parameters": {
@@ -610,6 +625,16 @@
     "responses": {
       "AuthenticationRequired": {
         "description": "Authentication is required.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "CsrfTokenInvalid": {
+        "description": "The CSRF cookie or request token is missing or invalid.",
         "content": {
           "application/problem+json": {
             "schema": {
