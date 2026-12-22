@@ -15,7 +15,6 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
 {
     /**
      * @param string $clientId OAuth client ID.
-     * @param string $clientSecret OAuth client secret.
      * @param string $authorizationEndpoint Provider authorization URL.
      * @param string $tokenEndpoint Provider token URL.
      * @param string $identityEndpoint Provider identity URL.
@@ -24,7 +23,6 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
      */
     public function __construct(
         private string $clientId,
-        private string $clientSecret,
         private string $authorizationEndpoint,
         private string $tokenEndpoint,
         private string $identityEndpoint,
@@ -43,7 +41,6 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
         foreach (
             [
                 $this->clientId,
-                $this->clientSecret,
                 $this->authorizationEndpoint,
                 $this->tokenEndpoint,
                 $this->identityEndpoint,
@@ -67,7 +64,6 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
     {
         return new self(
             (string)Configure::read('CrashCollective.frontier.clientId', ''),
-            (string)Configure::read('CrashCollective.frontier.clientSecret', ''),
             (string)Configure::read(
                 'CrashCollective.frontier.authorizationEndpoint',
                 '',
@@ -123,7 +119,6 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
                 'code' => $authorizationCode,
                 'redirect_uri' => $this->redirectUri,
                 'client_id' => $this->clientId,
-                'client_secret' => $this->clientSecret,
                 'code_verifier' => $codeVerifier,
             ]);
         } catch (ClientExceptionInterface $exception) {

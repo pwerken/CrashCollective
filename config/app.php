@@ -77,7 +77,6 @@ return [
         'developmentPluginKey' => env('DEVELOPMENT_PLUGIN_KEY'),
         'frontier' => [
             'clientId' => env('FRONTIER_CLIENT_ID'),
-            'clientSecret' => env('FRONTIER_CLIENT_SECRET'),
             'authorizationEndpoint' => env(
                 'FRONTIER_AUTHORIZATION_ENDPOINT',
                 'https://auth.frontierstore.net/auth',

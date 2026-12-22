@@ -16,7 +16,7 @@
 
 The system does not use an email address to identify or merge accounts. A different Frontier subject therefore results in a separate account.
 
-Frontier sign-in uses the authorization-code flow with PKCE S256 and confidential-client authentication. Frontier OAuth remains disabled until the client ID, client secret, and callback URL are available. Players cannot unlink the identity themselves in the initial version. Account deletion or administrator-assisted recovery handles exceptional cases.
+Frontier sign-in uses the authorization-code flow with PKCE S256 as a public client. The token exchange does not use a client secret. Frontier OAuth remains disabled until the client ID and callback URL are available. Players cannot unlink the identity themselves in the initial version. Account deletion or administrator-assisted recovery handles exceptional cases.
 
 ## Recovery
 

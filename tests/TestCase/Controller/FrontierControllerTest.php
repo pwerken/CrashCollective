@@ -85,8 +85,12 @@ class FrontierControllerTest extends TestCase
         );
         $this->assertIsString($verifier);
         $this->assertSame(
-            64,
+            43,
             strlen($verifier),
+        );
+        $this->assertMatchesRegularExpression(
+            '/\A[A-Za-z0-9_-]{43}\z/',
+            $verifier,
         );
         $this->assertSame('S256', $query['code_challenge_method']);
         $this->assertNotSame('', $query['code_challenge']);
@@ -167,7 +171,6 @@ class FrontierControllerTest extends TestCase
     {
         Configure::write('CrashCollective.frontier', [
             'clientId' => 'client-id',
-            'clientSecret' => 'client-secret',
             'authorizationEndpoint' => 'https://frontier.example.test/authorize',
             'tokenEndpoint' => 'https://frontier.example.test/token',
             'identityEndpoint' => 'https://frontier.example.test/identity',

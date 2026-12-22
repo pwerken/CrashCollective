@@ -32,7 +32,14 @@ class FrontierController extends AppController
     public function start(FrontierIdentityProvider $provider): Response
     {
         $state = bin2hex(Security::randomBytes(32));
-        $codeVerifier = Security::randomString(64);
+        $codeVerifier = rtrim(
+            strtr(
+                base64_encode(Security::randomBytes(32)),
+                '+/',
+                '-_',
+            ),
+            '=',
+        );
         $this->request->getSession()->write([
             self::STATE_KEY => $state,
             self::CODE_VERIFIER_KEY => $codeVerifier,
