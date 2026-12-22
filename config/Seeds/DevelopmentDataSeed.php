@@ -72,6 +72,10 @@ class DevelopmentDataSeed extends BaseSeed
             "DELETE FROM crashes WHERE name IN ('Demo Ring Miners', "
             . "'Demo Survey Crew', 'Demo Solo Crash')",
         );
+        $this->execute(
+            'DELETE FROM crash_memberships '
+            . 'WHERE crash_id NOT IN (SELECT id FROM crashes)',
+        );
         $crashes = [
             [
                 'name' => 'Demo Ring Miners',

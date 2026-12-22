@@ -52,7 +52,8 @@ final class BookmarkBrowser
         /** @var \App\Model\Table\CrashMembershipsTable $memberships */
         $memberships = TableRegistry::getTableLocator()->get('CrashMemberships');
         $crashCount = $memberships->find()
-            ->where(['account_id' => $accountId])
+            ->innerJoinWith('Crashes')
+            ->where(['CrashMemberships.account_id' => $accountId])
             ->count();
         $recent = $deposits
             ->find('browser', account_id: $accountId)

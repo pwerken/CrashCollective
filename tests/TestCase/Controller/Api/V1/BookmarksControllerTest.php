@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Controller\Api\V1;
 
+use App\Model\Service\CrashBookmarkAccessService;
 use App\Model\Service\PluginKeyManager;
 use App\Test\Support\OpenApiContract;
 use Cake\Datasource\ConnectionManager;
@@ -42,6 +43,7 @@ class BookmarksControllerTest extends TestCase
         for ($index = 1; $index <= 28; $index++) {
             $this->createDeposit($accountId, $bodyId, $index);
         }
+
         $this->createDeposit($otherAccountId, $bodyId, 1);
         $this->createDeposit($accountId, $bodyId, 999, removed: true);
         $connection->update('deposits', [
@@ -94,6 +96,7 @@ class BookmarksControllerTest extends TestCase
             'Overview Test Crash',
             'Browser Accessible Crash',
             'Browser Hidden Crash',
+            'Bookmark Overlap Crash',
         ]]);
         $accountIds = [
             $this->accountId(self::ACCOUNT_SUBJECT),
@@ -681,6 +684,68 @@ class BookmarksControllerTest extends TestCase
             ->execute()
             ->fetch('assoc');
         $this->assertIsArray($stored);
+    }
+
+    public function testSourceRemovalTombstonesSourceAndReinsertsAccessibleCrashMatch(): void
+    {
+        $accountId = $this->accountId(self::ACCOUNT_SUBJECT);
+        $source = ConnectionManager::get('test')->selectQuery()
+            ->select(['id', 'body_record_id'])
+            ->from('deposits')
+            ->where([
+                'account_id' => $accountId,
+                'deposit_type' => 'source',
+            ])
+            ->orderBy(['id' => 'ASC'])
+            ->execute()
+            ->fetch('assoc');
+        $timestamp = date('Y-m-d H:i:s');
+        $connection = ConnectionManager::get('test');
+        $connection->insert('crashes', [
+            'name' => 'Bookmark Overlap Crash',
+            'description' => null,
+            'is_public' => false,
+            'created_at' => $timestamp,
+            'updated_at' => $timestamp,
+        ]);
+        $crashId = (int)$connection->selectQuery()
+            ->select(['id'])
+            ->from('crashes')
+            ->where(['name' => 'Bookmark Overlap Crash'])
+            ->execute()
+            ->fetch('assoc')['id'];
+        $connection->insert('crash_memberships', [
+            'crash_id' => $crashId,
+            'account_id' => $accountId,
+            'role' => 'owner',
+            'created_at' => $timestamp,
+        ]);
+        $crashDepositId = $this->createCrashDeposit(
+            $crashId,
+            (int)$source['body_record_id'],
+            'Monazite',
+        );
+        (new CrashBookmarkAccessService())
+            ->publishCrashCopiesForMember($accountId, $crashId);
+
+        $this->enableCsrfToken();
+        $this->delete('/api/v1/bookmarks/' . $source['id']);
+
+        $this->assertResponseCode(204);
+        $events = $connection->selectQuery()
+            ->select(['deposit_id', 'change_type', 'revision'])
+            ->from('plugin_feed_events')
+            ->where([
+                'account_id' => $accountId,
+                'deposit_id IN' => [(int)$source['id'], $crashDepositId],
+            ])
+            ->orderBy(['revision' => 'DESC'])
+            ->execute()
+            ->fetchAll('assoc');
+        $this->assertSame('upsert', $events[0]['change_type']);
+        $this->assertSame($crashDepositId, (int)$events[0]['deposit_id']);
+        $this->assertSame('deleted', $events[1]['change_type']);
+        $this->assertSame((int)$source['id'], (int)$events[1]['deposit_id']);
     }
 
     public function testDeleteValidatesTheDepositId(): void

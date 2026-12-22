@@ -88,6 +88,9 @@ final class CrashSharingService
                 $settings->saveOrFail($setting);
                 (new CrashBookmarkSynchronizer())
                     ->synchronizeAccountCrash($account, $crashId);
+                (new CrashBookmarkAccessService())->reconcileAccount(
+                    (int)$account->id,
+                );
 
                 return [
                     'share_everything' => $shareEverything,
@@ -167,6 +170,9 @@ final class CrashSharingService
                 $saved = $rules->saveOrFail($entity);
                 (new CrashBookmarkSynchronizer())
                     ->synchronizeAccountCrash($account, $crashId);
+                (new CrashBookmarkAccessService())->reconcileAccount(
+                    (int)$account->id,
+                );
 
                 return $this->ruleData($saved);
             },
@@ -184,21 +190,30 @@ final class CrashSharingService
         int $crashId,
         int $ruleId,
     ): void {
-        $this->requireMember($account, $crashId);
         /** @var \App\Model\Table\ShareIncludeRulesTable $rules */
         $rules = TableRegistry::getTableLocator()->get('ShareIncludeRules');
-        /** @var \App\Model\Entity\ShareIncludeRule|null $rule */
-        $rule = $rules->find()
-            ->where([
-                'id' => $ruleId,
-                'crash_id' => $crashId,
-                'account_id' => $account->id,
-            ])
-            ->first();
-        if ($rule === null) {
-            throw new CrashNotVisibleException('The include rule does not exist.');
-        }
-        $rules->deleteOrFail($rule);
+        $rules->getConnection()->transactional(
+            function () use ($account, $crashId, $ruleId, $rules): void {
+                $this->requireMember($account, $crashId);
+                /** @var \App\Model\Entity\ShareIncludeRule|null $rule */
+                $rule = $rules->find()
+                    ->where([
+                        'id' => $ruleId,
+                        'crash_id' => $crashId,
+                        'account_id' => $account->id,
+                    ])
+                    ->first();
+                if ($rule === null) {
+                    throw new CrashNotVisibleException(
+                        'The include rule does not exist.',
+                    );
+                }
+                $rules->deleteOrFail($rule);
+                (new CrashBookmarkAccessService())->reconcileAccount(
+                    (int)$account->id,
+                );
+            },
+        );
     }
 
     /**

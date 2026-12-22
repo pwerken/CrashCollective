@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Controller\Api\V1;
 
+use App\Model\Service\CrashBookmarkAccessService;
 use App\Test\Support\OpenApiContract;
 use Cake\Datasource\ConnectionManager;
 use Cake\Http\Middleware\CsrfProtectionMiddleware;
@@ -36,6 +37,9 @@ class CrashMembershipsControllerTest extends TestCase
         $connection = ConnectionManager::get('test');
         $connection->delete('crashes', ['name LIKE' => 'Membership Test%']);
         $connection->delete('accounts', ['frontier_subject IN' => self::SUBJECTS]);
+        $connection->delete('bodies', [
+            'identity_key' => 'membership-overlap-body',
+        ]);
         foreach (self::SUBJECTS as $subject) {
             $connection->insert('accounts', $this->account($subject));
         }
@@ -46,6 +50,9 @@ class CrashMembershipsControllerTest extends TestCase
         $connection = ConnectionManager::get('test');
         $connection->delete('crashes', ['name LIKE' => 'Membership Test%']);
         $connection->delete('accounts', ['frontier_subject IN' => self::SUBJECTS]);
+        $connection->delete('bodies', [
+            'identity_key' => 'membership-overlap-body',
+        ]);
 
         parent::tearDown();
     }
@@ -373,6 +380,66 @@ class CrashMembershipsControllerTest extends TestCase
         $this->assertSame(1, $this->crashCount($crashId));
     }
 
+    public function testMembershipRemovalTombstonesCrashAndReinsertsPersonalMatch(): void
+    {
+        $crashId = $this->createCrash();
+        $memberId = $this->accountId(self::MEMBER_SUBJECT);
+        $connection = ConnectionManager::get('test');
+        $timestamp = date('Y-m-d H:i:s');
+        $connection->insert('bodies', [
+            'identity_key' => 'membership-overlap-body',
+            'system_address' => 987654,
+            'system' => 'Membership Overlap System',
+            'body_id' => 4,
+            'body' => 'Membership Overlap Body',
+        ]);
+        $bodyId = (int)$connection->selectQuery()
+            ->select(['id'])
+            ->from('bodies')
+            ->where(['identity_key' => 'membership-overlap-body'])
+            ->execute()
+            ->fetch('assoc')['id'];
+        $sourceId = $this->createOverlapDeposit(
+            'source',
+            $memberId,
+            null,
+            $bodyId,
+            $timestamp,
+        );
+        $crashDepositId = $this->createOverlapDeposit(
+            'crash',
+            null,
+            $crashId,
+            $bodyId,
+            $timestamp,
+        );
+        (new CrashBookmarkAccessService())->reconcileAccount($memberId);
+
+        $this->session([
+            'CrashCollective.account_id' => $this->accountId(self::OWNER_SUBJECT),
+        ]);
+        $this->enableCsrfToken();
+        $this->delete(
+            "/api/v1/crashes/{$crashId}/members/{$memberId}",
+        );
+
+        $this->assertResponseCode(204);
+        $events = $connection->selectQuery()
+            ->select(['deposit_id', 'change_type', 'revision'])
+            ->from('plugin_feed_events')
+            ->where([
+                'account_id' => $memberId,
+                'deposit_id IN' => [$sourceId, $crashDepositId],
+            ])
+            ->orderBy(['revision' => 'DESC'])
+            ->execute()
+            ->fetchAll('assoc');
+        $this->assertSame('upsert', $events[0]['change_type']);
+        $this->assertSame($sourceId, (int)$events[0]['deposit_id']);
+        $this->assertSame('deleted', $events[1]['change_type']);
+        $this->assertSame($crashDepositId, (int)$events[1]['deposit_id']);
+    }
+
     private function createCrash(): int
     {
         $connection = ConnectionManager::get('test');
@@ -409,6 +476,51 @@ class CrashMembershipsControllerTest extends TestCase
         }
 
         return $crashId;
+    }
+
+    private function createOverlapDeposit(
+        string $type,
+        ?int $accountId,
+        ?int $crashId,
+        int $bodyId,
+        string $timestamp,
+    ): int {
+        $payload = $type === 'source' ? json_encode([
+            'id' => 880001,
+            'material' => 'Monazite',
+            'latitude' => 10.0,
+            'longitude' => 20.0,
+        ], JSON_THROW_ON_ERROR) : null;
+        ConnectionManager::get('test')->insert('deposits', [
+            'deposit_type' => $type,
+            'account_id' => $accountId,
+            'crash_id' => $crashId,
+            'plugin_deposit_id' => $type === 'source' ? 880001 : null,
+            'body_record_id' => $bodyId,
+            'location' => 1,
+            'commander' => $type === 'source' ? 'Member' : 'anonymous',
+            'latitude' => 10.0,
+            'longitude' => 20.0,
+            'planet_radius' => 500000,
+            'material' => 'Monazite',
+            'rigs' => 4,
+            'amount' => 'High',
+            'density' => 'High',
+            'depleted' => false,
+            'received_at' => $timestamp,
+            'payload_snapshot' => $payload,
+            'created_at' => $timestamp,
+        ]);
+
+        return (int)ConnectionManager::get('test')->selectQuery()
+            ->select(['id'])
+            ->from('deposits')
+            ->where([
+                'deposit_type' => $type,
+                'body_record_id' => $bodyId,
+            ])
+            ->execute()
+            ->fetch('assoc')['id'];
     }
 
     private function createOwnerOnlyCrash(): int

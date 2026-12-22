@@ -47,6 +47,9 @@ final class SourceBookmarkRemover
                 }
                 $feedEvents->deleted((int)$account->id, $depositId);
                 $deposits->deleteOrFail($deposit);
+                (new CrashBookmarkAccessService())->reconcileAccount(
+                    (int)$account->id,
+                );
 
                 return true;
             },

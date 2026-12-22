@@ -204,6 +204,7 @@ final class CrashMembershipManager
                 }
 
                 $memberships->deleteOrFail($target);
+                (new CrashBookmarkAccessService())->reconcileAccount($accountId);
             },
         );
     }
@@ -233,6 +234,9 @@ final class CrashMembershipManager
                 }
 
                 $memberships->deleteOrFail($membership);
+                (new CrashBookmarkAccessService())->reconcileAccount(
+                    (int)$account->id,
+                );
             },
         );
     }

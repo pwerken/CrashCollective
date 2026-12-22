@@ -6,6 +6,8 @@ namespace App\Model\Service;
 use App\Model\Entity\Deposit;
 use Cake\ORM\TableRegistry;
 use DateTimeInterface;
+use JsonException;
+use LogicException;
 
 /**
  * Resolves source and crash bookmarks visible through crash membership.
@@ -77,6 +79,57 @@ final class CrashBookmarkAccessService
     }
 
     /**
+     * Reconcile one account feed after access changes.
+     *
+     * Inaccessible IDs are tombstoned first. Every still-accessible row is
+     * then upserted so RhinoSpotter can restore a locally merged bookmark.
+     *
+     * @param int $accountId Member account ID.
+     * @return void
+     */
+    public function reconcileAccount(int $accountId): void
+    {
+        /** @var \App\Model\Table\DepositsTable $deposits */
+        $deposits = TableRegistry::getTableLocator()->get('Deposits');
+        /** @var \App\Model\Table\PluginFeedEventsTable $feedEvents */
+        $feedEvents = TableRegistry::getTableLocator()->get('PluginFeedEvents');
+        $accessible = $deposits->find(
+            'browser',
+            account_id: $accountId,
+        )->contain(['Bodies'])->orderBy(['Deposits.id' => 'ASC'])->all()->toList();
+        $accessibleIds = array_fill_keys(
+            array_map(
+                static fn(Deposit $deposit): int => (int)$deposit->id,
+                $accessible,
+            ),
+            true,
+        );
+        $events = $feedEvents->find()
+            ->select(['deposit_id', 'change_type'])
+            ->where([
+                'account_id' => $accountId,
+                'change_type' => 'upsert',
+            ])
+            ->orderBy(['revision' => 'ASC'])
+            ->all();
+        foreach ($events as $event) {
+            if (!isset($accessibleIds[(int)$event->deposit_id])) {
+                $feedEvents->deleted(
+                    $accountId,
+                    (int)$event->deposit_id,
+                );
+            }
+        }
+        foreach ($accessible as $deposit) {
+            $feedEvents->upsert(
+                $accountId,
+                (int)$deposit->id,
+                $this->downloadPayload($deposit),
+            );
+        }
+    }
+
+    /**
      * Build the RhinoSpotter download shape for a crash copy.
      *
      * @param \App\Model\Entity\Deposit $copy Crash deposit.
@@ -91,6 +144,41 @@ final class CrashBookmarkAccessService
             $body = $bodies->get((int)$copy->body_record_id);
         }
 
+        if ($copy->deposit_type === 'source') {
+            if ($copy->payload_snapshot === null) {
+                return $this->typedPayload($copy, $body);
+            }
+            try {
+                $payload = json_decode(
+                    (string)$copy->payload_snapshot,
+                    true,
+                    flags: JSON_THROW_ON_ERROR,
+                );
+            } catch (JsonException $exception) {
+                throw new LogicException(
+                    'A source deposit payload is invalid.',
+                    previous: $exception,
+                );
+            }
+            if (!is_array($payload)) {
+                throw new LogicException('A source deposit payload is not an object.');
+            }
+            $payload['id'] = (int)$copy->id;
+            $payload['spotted_by'] = $copy->commander;
+
+            return $payload;
+        }
+
+        return $this->typedPayload($copy, $body);
+    }
+
+    /**
+     * @param \App\Model\Entity\Deposit $copy Stored deposit.
+     * @param mixed $body Associated body.
+     * @return array<string, mixed>
+     */
+    private function typedPayload(Deposit $copy, mixed $body): array
+    {
         return [
             'id' => (int)$copy->id,
             'system_address' => $body->system_address,

@@ -107,6 +107,9 @@ final class CrashOwnershipManager
 
                 $crash = $crashes->get($crashId);
                 $crashes->deleteOrFail($crash);
+                (new CrashBookmarkAccessService())->reconcileAccount(
+                    (int)$account->id,
+                );
             },
         );
     }
