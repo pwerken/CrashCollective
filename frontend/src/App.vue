@@ -1096,6 +1096,10 @@ function formatDate(value: string): string {
   }).format(new Date(value));
 }
 
+function formatLocation(location: number): string {
+  return location === 0 ? '?' : String(location);
+}
+
 function systemKey(system: SystemSummary): string {
   return system.system_address === null
     ? `name:${system.system_name}`
@@ -1584,11 +1588,7 @@ onUnmounted(() => clearTimeout(refreshTimer));
                     <td>{{ bookmark.system_name }}</td>
                     <td>{{ bookmark.body_name }}</td>
                     <td>
-                      {{
-                        bookmark.location_key === 0
-                          ? 'Unassigned'
-                          : `Location ${bookmark.location_key}`
-                      }}
+                      {{ formatLocation(bookmark.location_key) }}
                     </td>
                     <td>{{ bookmark.material || 'Unknown' }}</td>
                     <td>{{ bookmark.density || 'Unknown' }}</td>
@@ -1781,9 +1781,7 @@ onUnmounted(() => clearTimeout(refreshTimer));
                             {{ openLocation === location ? '−' : '+' }}
                           </span>
                           <span class="node-name">
-                            {{ location.location_key === 0
-                              ? 'Unassigned'
-                              : `Location ${location.location_key}` }}
+                            {{ formatLocation(location.location_key) }}
                           </span>
                           <span class="node-count">
                             {{ location.bookmark_count }}
