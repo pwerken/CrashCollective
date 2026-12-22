@@ -124,6 +124,9 @@ class BookmarksControllerTest extends TestCase
             $body['latest_received_at'],
         );
         $this->assertCount(5, $body['recent_bookmarks']);
+        $this->assertLessThanOrEqual(5, count($body['recent_bookmarks']));
+        $this->assertArrayHasKey('density', $body['recent_bookmarks'][0]);
+        $this->assertArrayHasKey('rigs', $body['recent_bookmarks'][0]);
         $this->assertGreaterThan(
             $body['recent_bookmarks'][1]['id'],
             $body['recent_bookmarks'][0]['id'],

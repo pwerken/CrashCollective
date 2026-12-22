@@ -1008,7 +1008,7 @@ onUnmounted(() => clearTimeout(refreshTimer));
       <div v-else-if="activeView === 'overview'" class="overview">
         <p v-if="loadingOverview" class="muted">Loading overview...</p>
         <template v-else-if="overview">
-          <section class="overview-hero">
+          <section v-if="overview.plugin_key_active" class="overview-hero">
             <div>
               <p class="section-kicker">Synchronization</p>
               <h2>
@@ -1028,6 +1028,17 @@ onUnmounted(() => clearTimeout(refreshTimer));
             </div>
             <button type="button" @click="openSearch">
               Search bookmarks
+            </button>
+          </section>
+
+          <section v-else class="attention-card">
+            <div>
+              <p class="section-kicker">Action needed</p>
+              <h2>Connect RhinoSpotter</h2>
+              <p>Generate a plugin access key in account settings.</p>
+            </div>
+            <button type="button" @click="openSettings">
+              Open account settings
             </button>
           </section>
 
@@ -1052,24 +1063,12 @@ onUnmounted(() => clearTimeout(refreshTimer));
             </article>
           </div>
 
-          <section v-if="!overview.plugin_key_active" class="attention-card">
-            <div>
-              <p class="section-kicker">Action needed</p>
-              <h2>Connect RhinoSpotter</h2>
-              <p>Generate a plugin access key in account settings.</p>
-            </div>
-            <button type="button" @click="openSettings">Open account settings</button>
-          </section>
-
           <section class="recent-section" aria-labelledby="recent-heading">
             <div class="results-heading">
               <div>
                 <p class="section-kicker">Activity</p>
                 <h2 id="recent-heading">Recent bookmarks</h2>
               </div>
-              <button type="button" class="secondary" @click="openSearch">
-                View all
-              </button>
             </div>
             <p v-if="overview.recent_bookmarks.length === 0" class="muted">
               No bookmarks have been synchronized yet.
@@ -1082,6 +1081,8 @@ onUnmounted(() => clearTimeout(refreshTimer));
                     <th>Body</th>
                     <th>Location</th>
                     <th>Material</th>
+                    <th>Density</th>
+                    <th>Rigs</th>
                     <th>Received</th>
                   </tr>
                 </thead>
@@ -1097,6 +1098,8 @@ onUnmounted(() => clearTimeout(refreshTimer));
                       }}
                     </td>
                     <td>{{ bookmark.material || 'Unknown' }}</td>
+                    <td>{{ bookmark.density || 'Unknown' }}</td>
+                    <td>{{ bookmark.rigs ?? 'Unknown' }}</td>
                     <td>{{ formatDate(bookmark.received_at) }}</td>
                   </tr>
                 </tbody>
