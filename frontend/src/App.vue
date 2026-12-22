@@ -108,6 +108,7 @@ const authenticated = ref<boolean | null>(null);
 const account = ref<Account | null>(null);
 const signingOut = ref(false);
 const activeView = ref<'overview' | 'search' | 'crashes' | 'settings'>('overview');
+const activeCrashPage = ref<'list' | 'create' | 'details'>('list');
 const overview = ref<Overview | null>(null);
 const loadingOverview = ref(false);
 const savingPreferences = ref(false);
@@ -319,10 +320,24 @@ async function openSearch(): Promise<void> {
 
 async function openCrashes(): Promise<void> {
   activeView.value = 'crashes';
+  activeCrashPage.value = 'list';
+  selectedCrash.value = null;
   pluginKey.value = null;
   showPluginKey.value = false;
   error.value = '';
   await loadCrashes();
+}
+
+function openCrashList(): void {
+  activeCrashPage.value = 'list';
+  selectedCrash.value = null;
+  error.value = '';
+}
+
+function openCreateCrash(): void {
+  activeCrashPage.value = 'create';
+  selectedCrash.value = null;
+  error.value = '';
 }
 
 async function closeSettings(): Promise<void> {
@@ -351,11 +366,11 @@ async function loadCrashes(): Promise<void> {
     const selected = crashes.value.find(
       crash => crash.id === selectedCrash.value?.id,
     );
-    selectedCrash.value = selected ?? crashes.value[0] ?? null;
-    if (selectedCrash.value === null) {
-      crashMembers.value = [];
-    } else {
+    selectedCrash.value = selected ?? null;
+    if (selectedCrash.value !== null) {
       await loadCrashMembers(selectedCrash.value);
+    } else {
+      crashMembers.value = [];
     }
   } catch (cause) {
     reportError(cause);
@@ -394,6 +409,7 @@ async function createCrash(): Promise<void> {
     crashes.value.push(created);
     crashes.value.sort((left, right) => left.name.localeCompare(right.name));
     selectedCrash.value = created;
+    activeCrashPage.value = 'details';
     await loadCrashMembers(created);
   } catch (cause) {
     reportError(cause);
@@ -404,6 +420,7 @@ async function createCrash(): Promise<void> {
 
 async function selectCrash(crash: Crash): Promise<void> {
   selectedCrash.value = crash;
+  activeCrashPage.value = 'details';
   await loadCrashMembers(crash);
 }
 
@@ -545,6 +562,7 @@ async function leaveCrash(): Promise<void> {
 
     selectedCrash.value = null;
     await loadCrashes();
+    activeCrashPage.value = 'list';
   } catch (cause) {
     reportError(cause);
   } finally {
@@ -580,6 +598,7 @@ async function deleteCrash(): Promise<void> {
 
     selectedCrash.value = null;
     await loadCrashes();
+    activeCrashPage.value = 'list';
   } catch (cause) {
     reportError(cause);
   } finally {
@@ -1224,12 +1243,19 @@ onUnmounted(() => clearTimeout(refreshTimer));
       <p v-if="error" class="error" role="alert">{{ error }}</p>
 
       <div v-if="activeView === 'crashes'" class="crash-manager">
-        <section class="settings-card" aria-labelledby="create-crash-heading">
+        <section
+          v-if="activeCrashPage === 'create'"
+          class="settings-card"
+          aria-labelledby="create-crash-heading"
+        >
           <div class="settings-heading">
             <div>
               <p class="section-kicker">New crash</p>
               <h2 id="create-crash-heading">Create a crash</h2>
             </div>
+            <button type="button" class="secondary" @click="openCrashList">
+              Back to crashes
+            </button>
           </div>
           <p>
             You become the owner. Crash join controls are not available yet.
@@ -1262,35 +1288,37 @@ onUnmounted(() => clearTimeout(refreshTimer));
           </form>
         </section>
 
-        <p v-if="loadingCrashes" class="muted">Loading crashes...</p>
-        <template v-else-if="crashes.length === 0">
-          <p class="muted">
-            You do not belong to a crash yet. Create one above.
-          </p>
-        </template>
-        <template v-else>
+        <template v-else-if="activeCrashPage === 'list'">
           <div class="results-heading crash-list-heading">
             <div>
               <p class="section-kicker">Memberships</p>
               <h2>Your crashes</h2>
             </div>
-            <button
-              type="button"
-              class="secondary"
-              :disabled="loadingCrashes"
-              @click="loadCrashes"
-            >
-              Reload
-            </button>
+            <div class="settings-actions">
+              <button
+                type="button"
+                class="secondary"
+                :disabled="loadingCrashes"
+                @click="loadCrashes"
+              >
+                Reload
+              </button>
+              <button type="button" @click="openCreateCrash">
+                Create crash
+              </button>
+            </div>
           </div>
 
-          <div class="crash-list">
+          <p v-if="loadingCrashes" class="muted">Loading crashes...</p>
+          <p v-else-if="crashes.length === 0" class="muted">
+            You do not belong to a crash yet.
+          </p>
+          <div v-else class="crash-list">
             <button
               v-for="crash in crashes"
               :key="crash.id"
               type="button"
               class="crash-choice"
-              :class="{ active: selectedCrash?.id === crash.id }"
               @click="selectCrash(crash)"
             >
               <span class="crash-choice-name">{{ crash.name }}</span>
@@ -1300,17 +1328,26 @@ onUnmounted(() => clearTimeout(refreshTimer));
               </span>
             </button>
           </div>
+        </template>
 
-          <section
-            v-if="selectedCrash"
-            class="settings-card crash-details"
-            aria-labelledby="crash-members-heading"
-          >
-            <div class="settings-heading">
-              <div>
-                <p class="section-kicker">{{ selectedCrash.role }}</p>
-                <h2 id="crash-members-heading">{{ selectedCrash.name }}</h2>
-              </div>
+        <section
+          v-else-if="activeCrashPage === 'details' && selectedCrash"
+          class="settings-card crash-details"
+          aria-labelledby="crash-members-heading"
+        >
+          <div class="settings-heading">
+            <div>
+              <p class="section-kicker">{{ selectedCrash.role }}</p>
+              <h2 id="crash-members-heading">{{ selectedCrash.name }}</h2>
+            </div>
+            <div class="crash-detail-actions">
+              <button
+                type="button"
+                class="secondary"
+                @click="openCrashList"
+              >
+                Back to crashes
+              </button>
               <button
                 v-if="selectedCrash.role !== 'owner'"
                 type="button"
@@ -1333,13 +1370,14 @@ onUnmounted(() => clearTimeout(refreshTimer));
                 </button>
               </div>
             </div>
-            <p v-if="selectedCrash.description">
-              {{ selectedCrash.description }}
-            </p>
+          </div>
+          <p v-if="selectedCrash.description">
+            {{ selectedCrash.description }}
+          </p>
 
-            <p v-if="loadingCrashMembers" class="muted">Loading members...</p>
-            <div v-else class="table-wrap">
-              <table>
+          <p v-if="loadingCrashMembers" class="muted">Loading members...</p>
+          <div v-else class="table-wrap">
+            <table>
                 <thead>
                   <tr>
                     <th>Account</th>
@@ -1408,10 +1446,9 @@ onUnmounted(() => clearTimeout(refreshTimer));
                     </td>
                   </tr>
                 </tbody>
-              </table>
-            </div>
-          </section>
-        </template>
+            </table>
+          </div>
+        </section>
       </div>
 
       <div v-else-if="activeView === 'settings'" class="settings">

@@ -334,6 +334,15 @@ button:disabled {
   gap: 0.75rem;
 }
 
+.crash-detail-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.crash-detail-actions button,
 .owner-actions button {
   margin-left: 0;
 }
