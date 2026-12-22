@@ -11,7 +11,7 @@ The container deployment in milestone 7 is the first public release. Milestones 
 ## Implementation progress
 
 - Current milestone: 6. Crash membership and sharing.
-- Next target: 6.1 Crash membership. Create crashes with owner memberships. Add member and moderator roles, member removal, and leaving a crash.
+- Next target: 6.2 Ownership rules. Add moderator role changes, owner transfer, unique ownership, and deletion rules in transactions.
 - [x] Publish the browser API contract as an OpenAPI document before implementing real account behavior in milestone 5. Define request and response schemas, validation errors, authentication, and status codes from the [REST API design](design/rest-api-design.md).
 
 Mark a target complete only after its check passes. Mark a milestone complete only after its exit check passes. Update the current milestone and next target as work progresses.
@@ -89,7 +89,7 @@ This milestone delivers a demoable upload and download loop for one test account
 
 ## 6. Crash membership and sharing
 
-1. [ ] **Crash membership:** Create crashes with owner memberships. Add member and moderator roles, member removal, and leaving a crash.
+1. [x] **Crash membership:** Create crashes with owner memberships. Add member and moderator roles, member removal, and leaving a crash.
    **Check:** Membership and role permissions prevent unauthorized access and changes.
 2. [ ] **Ownership rules:** Add moderator role changes, owner transfer, unique ownership, and deletion rules in transactions.
    **Check:** Ownership remains unique, and deletion fails while other members remain.
