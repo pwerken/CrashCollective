@@ -37,7 +37,7 @@ class FrontierOAuthProviderTest extends TestCase
         parse_str((string)parse_url($url, PHP_URL_QUERY), $query);
         $this->assertSame('client-id', $query['client_id']);
         $this->assertSame('state-value', $query['state']);
-        $this->assertSame('openid email profile', $query['scope']);
+        $this->assertSame('auth', $query['scope']);
         $this->assertSame('S256', $query['code_challenge_method']);
         $this->assertSame(
             $this->challenge(self::CODE_VERIFIER),

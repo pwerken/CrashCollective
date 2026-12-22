@@ -95,7 +95,7 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
             'response_type' => 'code',
             'client_id' => $this->clientId,
             'redirect_uri' => $this->redirectUri,
-            'scope' => 'openid email profile',
+            'scope' => 'auth',
             'state' => $state,
             'code_challenge' => $this->codeChallenge($codeVerifier),
             'code_challenge_method' => 'S256',
