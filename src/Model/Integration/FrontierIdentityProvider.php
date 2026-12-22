@@ -15,19 +15,22 @@ interface FrontierIdentityProvider
      * Build the provider authorization URL.
      *
      * @param string $state Opaque authorization state.
+     * @param string $codeVerifier PKCE code verifier.
      * @return string
      */
-    public function authorizationUrl(string $state): string;
+    public function authorizationUrl(string $state, string $codeVerifier): string;
 
     /**
      * Exchange a provider callback for verified identity claims.
      *
      * @param string $authorizationCode Provider authorization code.
      * @param string $state Opaque authorization state.
+     * @param string $codeVerifier PKCE code verifier.
      * @return \App\Model\Integration\FrontierIdentityClaims
      */
     public function exchange(
         string $authorizationCode,
         string $state,
+        string $codeVerifier,
     ): FrontierIdentityClaims;
 }

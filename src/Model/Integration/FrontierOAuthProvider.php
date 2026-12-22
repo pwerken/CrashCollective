@@ -15,7 +15,6 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
 {
     /**
      * @param string $clientId OAuth client ID.
-     * @param string $clientSecret OAuth client secret.
      * @param string $authorizationEndpoint Provider authorization URL.
      * @param string $tokenEndpoint Provider token URL.
      * @param string $identityEndpoint Provider identity URL.
@@ -24,7 +23,6 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
      */
     public function __construct(
         private string $clientId,
-        private string $clientSecret,
         private string $authorizationEndpoint,
         private string $tokenEndpoint,
         private string $identityEndpoint,
@@ -43,7 +41,6 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
         foreach (
             [
                 $this->clientId,
-                $this->clientSecret,
                 $this->authorizationEndpoint,
                 $this->tokenEndpoint,
                 $this->identityEndpoint,
@@ -67,7 +64,6 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
     {
         return new self(
             (string)Configure::read('CrashCollective.frontier.clientId', ''),
-            (string)Configure::read('CrashCollective.frontier.clientSecret', ''),
             (string)Configure::read(
                 'CrashCollective.frontier.authorizationEndpoint',
                 '',
@@ -90,9 +86,10 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
     /**
      * @inheritDoc
      */
-    public function authorizationUrl(string $state): string
+    public function authorizationUrl(string $state, string $codeVerifier): string
     {
         $this->assertConfigured();
+        $this->assertCodeVerifier($codeVerifier);
 
         return $this->authorizationEndpoint . '?' . http_build_query([
             'response_type' => 'code',
@@ -100,6 +97,8 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
             'redirect_uri' => $this->redirectUri,
             'scope' => 'openid email profile',
             'state' => $state,
+            'code_challenge' => $this->codeChallenge($codeVerifier),
+            'code_challenge_method' => 'S256',
         ], '', '&', PHP_QUERY_RFC3986);
     }
 
@@ -109,8 +108,10 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
     public function exchange(
         string $authorizationCode,
         string $state,
+        string $codeVerifier,
     ): FrontierIdentityClaims {
         $this->assertConfigured();
+        $this->assertCodeVerifier($codeVerifier);
 
         try {
             $tokenResponse = $this->client->post($this->tokenEndpoint, [
@@ -118,7 +119,7 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
                 'code' => $authorizationCode,
                 'redirect_uri' => $this->redirectUri,
                 'client_id' => $this->clientId,
-                'client_secret' => $this->clientSecret,
+                'code_verifier' => $codeVerifier,
             ]);
         } catch (ClientExceptionInterface $exception) {
             throw new FrontierIdentityProviderException(
@@ -178,6 +179,44 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
         }
 
         return new FrontierIdentityClaims($subject, $email);
+    }
+
+    /**
+     * Validate a PKCE verifier before using it.
+     *
+     * @param string $codeVerifier PKCE code verifier.
+     * @return void
+     */
+    private function assertCodeVerifier(string $codeVerifier): void
+    {
+        if (
+            preg_match(
+                '/\A[A-Za-z0-9._~-]{43,128}\z/',
+                $codeVerifier,
+            ) !== 1
+        ) {
+            throw new FrontierIdentityProviderException(
+                'The PKCE code verifier is invalid.',
+            );
+        }
+    }
+
+    /**
+     * Build an RFC 7636 S256 code challenge.
+     *
+     * @param string $codeVerifier PKCE code verifier.
+     * @return string
+     */
+    private function codeChallenge(string $codeVerifier): string
+    {
+        return rtrim(
+            strtr(
+                base64_encode(hash('sha256', $codeVerifier, true)),
+                '+/',
+                '-_',
+            ),
+            '=',
+        );
     }
 
     /**

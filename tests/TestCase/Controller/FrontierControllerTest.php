@@ -51,10 +51,34 @@ class FrontierControllerTest extends TestCase
         $this->assertContentType('application/problem+json');
     }
 
+    public function testStartStoresPkceVerifierAndRequestsS256(): void
+    {
+        $this->configureProvider();
+
+        $this->get('/auth/frontier');
+
+        $location = $this->_response->getHeaderLine('Location');
+        parse_str((string)parse_url($location, PHP_URL_QUERY), $query);
+        $verifier = $this->getSession()->read(
+            'CrashCollective.frontier_code_verifier',
+        );
+        $this->assertIsString($verifier);
+        $this->assertSame(
+            64,
+            strlen($verifier),
+        );
+        $this->assertSame('S256', $query['code_challenge_method']);
+        $this->assertNotSame('', $query['code_challenge']);
+    }
+
     public function testCallbackReportsProviderFailure(): void
     {
         $this->configureProvider();
-        $this->session(['CrashCollective.frontier_state' => 'expected-state']);
+        $this->session([
+            'CrashCollective.frontier_state' => 'expected-state',
+            'CrashCollective.frontier_code_verifier' =>
+                'pkce-verifier-1234567890-abcdefghijklmnopqrstuvwxyz',
+        ]);
         Client::addMockResponse(
             'POST',
             'https://frontier.example.test/token',
@@ -72,7 +96,11 @@ class FrontierControllerTest extends TestCase
     public function testCallbackLinksIdentityAndStartsSession(): void
     {
         $this->configureProvider();
-        $this->session(['CrashCollective.frontier_state' => 'expected-state']);
+        $this->session([
+            'CrashCollective.frontier_state' => 'expected-state',
+            'CrashCollective.frontier_code_verifier' =>
+                'pkce-verifier-1234567890-abcdefghijklmnopqrstuvwxyz',
+        ]);
         Client::addMockResponse(
             'POST',
             'https://frontier.example.test/token',
@@ -115,7 +143,6 @@ class FrontierControllerTest extends TestCase
     {
         Configure::write('CrashCollective.frontier', [
             'clientId' => 'client-id',
-            'clientSecret' => 'client-secret',
             'authorizationEndpoint' => 'https://frontier.example.test/authorize',
             'tokenEndpoint' => 'https://frontier.example.test/token',
             'identityEndpoint' => 'https://frontier.example.test/identity',

@@ -20,6 +20,7 @@ use Cake\Utility\Security;
 class FrontierController extends AppController
 {
     private const STATE_KEY = 'CrashCollective.frontier_state';
+    private const CODE_VERIFIER_KEY = 'CrashCollective.frontier_code_verifier';
 
     /**
      * Redirect the visitor to Frontier for authorization.
@@ -30,10 +31,16 @@ class FrontierController extends AppController
     public function start(FrontierIdentityProvider $provider): Response
     {
         $state = bin2hex(Security::randomBytes(32));
-        $this->request->getSession()->write(self::STATE_KEY, $state);
+        $codeVerifier = Security::randomString(64);
+        $this->request->getSession()->write([
+            self::STATE_KEY => $state,
+            self::CODE_VERIFIER_KEY => $codeVerifier,
+        ]);
 
         try {
-            return $this->redirect($provider->authorizationUrl($state));
+            return $this->redirect(
+                $provider->authorizationUrl($state, $codeVerifier),
+            );
         } catch (FrontierIdentityProviderException $exception) {
             return $this->problemResponse(
                 503,
@@ -55,11 +62,15 @@ class FrontierController extends AppController
         $state = $this->request->getQuery('state');
         $code = $this->request->getQuery('code');
         $expectedState = $this->request->getSession()->read(self::STATE_KEY);
+        $codeVerifier = $this->request->getSession()
+            ->read(self::CODE_VERIFIER_KEY);
         $this->request->getSession()->delete(self::STATE_KEY);
+        $this->request->getSession()->delete(self::CODE_VERIFIER_KEY);
         if (
             !is_string($state)
             || !is_string($code)
             || !is_string($expectedState)
+            || !is_string($codeVerifier)
             || !hash_equals($expectedState, $state)
         ) {
             return $this->problemResponse(
@@ -71,7 +82,11 @@ class FrontierController extends AppController
         }
 
         try {
-            $account = (new FrontierIdentityLinker($provider))->signIn($code, $state);
+            $account = (new FrontierIdentityLinker($provider))->signIn(
+                $code,
+                $state,
+                $codeVerifier,
+            );
         } catch (FrontierIdentityLinkingException $exception) {
             return $this->problemResponse(
                 403,

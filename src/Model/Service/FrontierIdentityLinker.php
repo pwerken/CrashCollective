@@ -33,13 +33,19 @@ final class FrontierIdentityLinker
      *
      * @param string $authorizationCode Provider authorization code.
      * @param string $state Opaque authorization state.
+     * @param string $codeVerifier PKCE code verifier.
      * @return \App\Model\Entity\Account
      */
     public function signIn(
         string $authorizationCode,
         string $state,
+        string $codeVerifier,
     ): Account {
-        $claims = $this->provider->exchange($authorizationCode, $state);
+        $claims = $this->provider->exchange(
+            $authorizationCode,
+            $state,
+            $codeVerifier,
+        );
 
         return $this->linkIdentity($claims);
     }

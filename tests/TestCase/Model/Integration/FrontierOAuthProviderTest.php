@@ -11,6 +11,9 @@ use Cake\TestSuite\TestCase;
 
 class FrontierOAuthProviderTest extends TestCase
 {
+    private const CODE_VERIFIER =
+        'pkce-verifier-1234567890-abcdefghijklmnopqrstuvwxyz';
+
     protected function tearDown(): void
     {
         Client::clearMockResponses();
@@ -22,7 +25,10 @@ class FrontierOAuthProviderTest extends TestCase
     {
         $provider = $this->provider();
 
-        $url = $provider->authorizationUrl('state-value');
+        $url = $provider->authorizationUrl(
+            'state-value',
+            self::CODE_VERIFIER,
+        );
 
         $this->assertStringStartsWith(
             'https://frontier.example.test/authorize?',
@@ -32,6 +38,11 @@ class FrontierOAuthProviderTest extends TestCase
         $this->assertSame('client-id', $query['client_id']);
         $this->assertSame('state-value', $query['state']);
         $this->assertSame('openid email profile', $query['scope']);
+        $this->assertSame('S256', $query['code_challenge_method']);
+        $this->assertSame(
+            $this->challenge(self::CODE_VERIFIER),
+            $query['code_challenge'],
+        );
     }
 
     public function testExchangesVerifiedIdentityClaims(): void
@@ -43,6 +54,15 @@ class FrontierOAuthProviderTest extends TestCase
                 ['HTTP/1.1 200 OK', 'Content-Type: application/json'],
                 (string)json_encode(['access_token' => 'access-token']),
             ),
+            [
+                'match' => function ($request): bool {
+                    parse_str((string)$request->getBody(), $body);
+
+                    return $body['code_verifier'] === self::CODE_VERIFIER
+                        && !array_key_exists('client_secret', $body)
+                        && $body['client_id'] === 'client-id';
+                },
+            ],
         );
         Client::addMockResponse(
             'GET',
@@ -57,7 +77,11 @@ class FrontierOAuthProviderTest extends TestCase
             ),
         );
 
-        $claims = $this->provider()->exchange('authorization-code', 'state-value');
+        $claims = $this->provider()->exchange(
+            'authorization-code',
+            'state-value',
+            self::CODE_VERIFIER,
+        );
 
         $this->assertSame('frontier-subject', $claims->subject);
         $this->assertSame(
@@ -89,7 +113,11 @@ class FrontierOAuthProviderTest extends TestCase
             ),
         );
 
-        $claims = $this->provider()->exchange('authorization-code', 'state-value');
+        $claims = $this->provider()->exchange(
+            'authorization-code',
+            'state-value',
+            self::CODE_VERIFIER,
+        );
 
         $this->assertNull($claims->verifiedEmail());
     }
@@ -105,18 +133,33 @@ class FrontierOAuthProviderTest extends TestCase
         $this->expectException(FrontierIdentityProviderException::class);
         $this->expectExceptionMessage('The Frontier token exchange failed.');
 
-        $this->provider()->exchange('authorization-code', 'state-value');
+        $this->provider()->exchange(
+            'authorization-code',
+            'state-value',
+            self::CODE_VERIFIER,
+        );
     }
 
     private function provider(): FrontierOAuthProvider
     {
         return new FrontierOAuthProvider(
             'client-id',
-            'client-secret',
             'https://frontier.example.test/authorize',
             'https://frontier.example.test/token',
             'https://frontier.example.test/identity',
             'https://crashcollective.example.test/auth/frontier/callback',
+        );
+    }
+
+    private function challenge(string $codeVerifier): string
+    {
+        return rtrim(
+            strtr(
+                base64_encode(hash('sha256', $codeVerifier, true)),
+                '+/',
+                '-_',
+            ),
+            '=',
         );
     }
 }

@@ -13,6 +13,9 @@ use Cake\TestSuite\TestCase;
 
 class FrontierIdentityLinkerTest extends TestCase
 {
+    private const CODE_VERIFIER =
+        'pkce-verifier-1234567890-abcdefghijklmnopqrstuvwxyz';
+
     private const SUBJECTS = [
         'frontier-linker-existing',
         'frontier-linker-new',
@@ -63,7 +66,11 @@ class FrontierIdentityLinkerTest extends TestCase
         );
 
         $linked = (new FrontierIdentityLinker($provider))
-            ->signIn('authorization-code', 'expected-state');
+            ->signIn(
+                'authorization-code',
+                'expected-state',
+                self::CODE_VERIFIER,
+            );
 
         $this->assertSame($existing->id, $linked->id);
         $this->assertTrue($linked->attribution_enabled);
@@ -71,7 +78,11 @@ class FrontierIdentityLinkerTest extends TestCase
         $this->assertNull($linked->email);
         $this->assertNull($linked->password_hash);
         $this->assertSame(
-            [['authorization-code', 'expected-state']],
+            [[
+                'authorization-code',
+                'expected-state',
+                self::CODE_VERIFIER,
+            ]],
             $provider->exchanges,
         );
 
@@ -93,7 +104,7 @@ class FrontierIdentityLinkerTest extends TestCase
         );
 
         $account = (new FrontierIdentityLinker($provider))
-            ->signIn('new-code', 'new-state');
+            ->signIn('new-code', 'new-state', self::CODE_VERIFIER);
 
         $this->assertInstanceOf(Account::class, $account);
         $this->assertNull($account->email);
@@ -123,7 +134,7 @@ class FrontierIdentityLinkerTest extends TestCase
             ),
         );
         $firstAccount = (new FrontierIdentityLinker($firstProvider))
-            ->signIn('first-code', 'first-state');
+            ->signIn('first-code', 'first-state', self::CODE_VERIFIER);
         $returningProvider = new SubstituteFrontierIdentityProvider(
             new FrontierIdentityClaims(
                 'frontier-linker-returning',
@@ -132,7 +143,11 @@ class FrontierIdentityLinkerTest extends TestCase
         );
 
         $returningAccount = (new FrontierIdentityLinker($returningProvider))
-            ->signIn('returning-code', 'returning-state');
+            ->signIn(
+                'returning-code',
+                'returning-state',
+                self::CODE_VERIFIER,
+            );
 
         $this->assertSame($firstAccount->id, $returningAccount->id);
     }
@@ -153,7 +168,11 @@ class FrontierIdentityLinkerTest extends TestCase
 
         try {
             (new FrontierIdentityLinker($provider))
-                ->signIn('unverified-code', 'unverified-state');
+                ->signIn(
+                    'unverified-code',
+                    'unverified-state',
+                    self::CODE_VERIFIER,
+                );
         } finally {
             $this->assertFalse(
                 $this->getTableLocator()
@@ -172,7 +191,7 @@ class FrontierIdentityLinkerTest extends TestCase
             ),
         );
         $account = (new FrontierIdentityLinker($firstProvider))
-            ->signIn('original-code', 'original-state');
+            ->signIn('original-code', 'original-state', self::CODE_VERIFIER);
 
         $accounts = $this->getTableLocator()->get('Accounts');
         $accounts->saveOrFail($accounts->patchEntity($account, [
@@ -187,7 +206,11 @@ class FrontierIdentityLinkerTest extends TestCase
 
         try {
             (new FrontierIdentityLinker($replacementProvider))
-                ->signIn('replacement-code', 'replacement-state');
+                ->signIn(
+                    'replacement-code',
+                    'replacement-state',
+                    self::CODE_VERIFIER,
+                );
             $this->fail('Expected the existing identity link to be preserved.');
         } catch (FrontierIdentityLinkingException $exception) {
             $this->assertSame(

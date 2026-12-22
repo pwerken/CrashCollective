@@ -16,7 +16,7 @@
 
 The system does not detect whether another Frontier identity previously used the same email address. A different Frontier subject can therefore result in a separate account.
 
-Frontier OAuth is deferred until the required application key is available. Players cannot unlink the identity themselves in the initial version. Account deletion or administrator-assisted recovery handles exceptional cases.
+Frontier sign-in uses the authorization-code flow with PKCE S256. The application does not use a client secret. Frontier OAuth remains disabled until the required client configuration is available. Players cannot unlink the identity themselves in the initial version. Account deletion or administrator-assisted recovery handles exceptional cases.
 
 ## Password recovery
 
