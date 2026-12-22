@@ -13,7 +13,7 @@ class AccountSessionControllerTest extends TestCase
 {
     use IntegrationTestTrait;
 
-    private const EMAIL = 'session-controller@example.test';
+    private const SUBJECT = 'session-controller-subject';
     private OpenApiContract $contract;
 
     protected function setUp(): void
@@ -24,7 +24,7 @@ class AccountSessionControllerTest extends TestCase
         $this->removeTestAccounts();
         $connection = ConnectionManager::get('test');
         $connection->insert('accounts', [
-            'email' => self::EMAIL,
+            'frontier_subject' => self::SUBJECT,
             'attribution_enabled' => false,
             'plugin_feed_revision' => 0,
             'created_at' => date('Y-m-d H:i:s'),
@@ -75,7 +75,7 @@ class AccountSessionControllerTest extends TestCase
 
     public function testSignOutInvalidatesTheSession(): void
     {
-        $this->session(['CrashCollective.account_id' => $this->accountId(self::EMAIL)]);
+        $this->session(['CrashCollective.account_id' => $this->accountId()]);
         $this->enableCsrfToken();
 
         $this->delete('/api/v1/session');
@@ -89,7 +89,7 @@ class AccountSessionControllerTest extends TestCase
 
     public function testAccountPreferencesAreAuthenticatedAndRestricted(): void
     {
-        $this->session(['CrashCollective.account_id' => $this->accountId(self::EMAIL)]);
+        $this->session(['CrashCollective.account_id' => $this->accountId()]);
         $this->get('/api/v1/account');
 
         $this->assertResponseOk();
@@ -126,13 +126,16 @@ class AccountSessionControllerTest extends TestCase
         $this->assertContractResponse('/account', 'patch', 422);
         $account = $this->getTableLocator()
             ->get('Accounts')
-            ->get($this->accountId(self::EMAIL));
-        $this->assertSame(self::EMAIL, $account->email);
+            ->get($this->accountId());
+        $this->assertSame(
+            self::SUBJECT,
+            $account->frontier_subject,
+        );
     }
 
     public function testAuthenticatedSessionUsesTheAccountSchema(): void
     {
-        $this->session(['CrashCollective.account_id' => $this->accountId(self::EMAIL)]);
+        $this->session(['CrashCollective.account_id' => $this->accountId()]);
 
         $this->get('/api/v1/session');
 
@@ -149,7 +152,7 @@ class AccountSessionControllerTest extends TestCase
         $this->assertResponseCode(401);
         $this->assertContractResponse('/account', 'get', 401);
 
-        $this->session(['CrashCollective.account_id' => $this->accountId(self::EMAIL)]);
+        $this->session(['CrashCollective.account_id' => $this->accountId()]);
         $this->contract->assertInvalidRequest($this, '/account', 'patch', []);
         $this->jsonPatch('/api/v1/account', []);
 
@@ -207,12 +210,12 @@ class AccountSessionControllerTest extends TestCase
         );
     }
 
-    private function accountId(string $email): int
+    private function accountId(): int
     {
         $account = $this->getTableLocator()
             ->get('Accounts')
             ->find()
-            ->where(['email' => $email])
+            ->where(['frontier_subject' => self::SUBJECT])
             ->firstOrFail();
 
         return $account->id;
@@ -222,7 +225,7 @@ class AccountSessionControllerTest extends TestCase
     {
         $connection = ConnectionManager::get('test');
         $connection->delete('accounts', [
-            'email' => self::EMAIL,
+            'frontier_subject' => self::SUBJECT,
         ]);
     }
 }

@@ -15,8 +15,8 @@ class PluginAccessKeysControllerTest extends TestCase
 {
     use IntegrationTestTrait;
 
-    private const EMAIL = 'plugin-key-controller@example.test';
-    private const OTHER_EMAIL = 'plugin-key-other@example.test';
+    private const SUBJECT = 'plugin-key-controller-subject';
+    private const OTHER_SUBJECT = 'plugin-key-other-subject';
     private OpenApiContract $contract;
 
     protected function setUp(): void
@@ -25,8 +25,11 @@ class PluginAccessKeysControllerTest extends TestCase
 
         $this->contract = OpenApiContract::load();
         $this->removeTestAccounts();
-        ConnectionManager::get('test')->insert('accounts', $this->account(self::EMAIL));
-        $this->session(['CrashCollective.account_id' => $this->accountId(self::EMAIL)]);
+        ConnectionManager::get('test')->insert(
+            'accounts',
+            $this->account(self::SUBJECT),
+        );
+        $this->session(['CrashCollective.account_id' => $this->accountId(self::SUBJECT)]);
     }
 
     protected function tearDown(): void
@@ -53,7 +56,7 @@ class PluginAccessKeysControllerTest extends TestCase
         $firstKey = $this->responseBody()['data']['access_key'];
         $this->assertMatchesRegularExpression('/\Acc_[0-9a-f]{64}\z/', $firstKey);
 
-        $stored = $this->accountEntity(self::EMAIL);
+        $stored = $this->accountEntity(self::SUBJECT);
         $this->assertNotSame($firstKey, $stored->plugin_key_ciphertext);
         $this->assertStringNotContainsString($firstKey, $stored->plugin_key_ciphertext);
         $this->assertSame(
@@ -72,7 +75,7 @@ class PluginAccessKeysControllerTest extends TestCase
         $this->assertResponseCode(409);
         $this->assertContractResponse('/account/plugin-access-key', 'post', 409);
         $this->assertSame(
-            $this->accountId(self::EMAIL),
+            $this->accountId(self::SUBJECT),
             $this->getTableLocator()->get('Accounts')
                 ->findByPluginKey($firstKey)
                 ?->id,
@@ -99,7 +102,7 @@ class PluginAccessKeysControllerTest extends TestCase
     public function testRevokedKeysCannotUseThePluginEndpoint(): void
     {
         $manager = new PluginKeyManager();
-        $account = $this->accountEntity(self::EMAIL);
+        $account = $this->accountEntity(self::SUBJECT);
         $key = $manager->issue($account);
 
         $this->assertPluginKeyAccepted($key['access_key']);
@@ -160,15 +163,15 @@ class PluginAccessKeysControllerTest extends TestCase
     {
         ConnectionManager::get('test')->insert(
             'accounts',
-            $this->account(self::OTHER_EMAIL),
+            $this->account(self::OTHER_SUBJECT),
         );
         $accounts = $this->getTableLocator()->get('Accounts');
-        $account = $accounts->get($this->accountId(self::OTHER_EMAIL));
+        $account = $accounts->get($this->accountId(self::OTHER_SUBJECT));
         $digest = PluginKeyDigest::hash('duplicate-plugin-key');
         $account->set('plugin_key_digest', $digest);
         $accounts->saveOrFail($account);
 
-        $duplicate = $accounts->get($this->accountId(self::EMAIL));
+        $duplicate = $accounts->get($this->accountId(self::SUBJECT));
         $duplicate->set('plugin_key_digest', $digest);
 
         $this->assertFalse($accounts->save($duplicate));
@@ -227,13 +230,13 @@ class PluginAccessKeysControllerTest extends TestCase
     }
 
     /**
-     * @param string $email Account email.
+     * @param string $subject Frontier subject.
      * @return array<string, bool|int|string>
      */
-    private function account(string $email): array
+    private function account(string $subject): array
     {
         return [
-            'email' => $email,
+            'frontier_subject' => $subject,
             'attribution_enabled' => false,
             'plugin_feed_revision' => 0,
             'created_at' => '2026-12-22 10:00:00',
@@ -241,29 +244,29 @@ class PluginAccessKeysControllerTest extends TestCase
         ];
     }
 
-    private function accountId(string $email): int
+    private function accountId(string $subject): int
     {
         $account = $this->getTableLocator()
             ->get('Accounts')
             ->find()
-            ->where(['email' => $email])
+            ->where(['frontier_subject' => $subject])
             ->firstOrFail();
 
         return $account->id;
     }
 
-    private function accountEntity(string $email): Account
+    private function accountEntity(string $subject): Account
     {
         return $this->getTableLocator()
             ->get('Accounts')
-            ->get($this->accountId($email));
+            ->get($this->accountId($subject));
     }
 
     private function removeTestAccounts(): void
     {
-        ConnectionManager::get('test')->delete('accounts', ['email IN' => [
-            self::EMAIL,
-            self::OTHER_EMAIL,
+        ConnectionManager::get('test')->delete('accounts', ['frontier_subject IN' => [
+            self::SUBJECT,
+            self::OTHER_SUBJECT,
         ]]);
     }
 }

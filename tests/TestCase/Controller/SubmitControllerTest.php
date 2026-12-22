@@ -15,9 +15,9 @@ class SubmitControllerTest extends TestCase
 {
     use IntegrationTestTrait;
 
-    private const ACCOUNT_EMAIL = 'submit-account@example.test';
+    private const ACCOUNT_SUBJECT = 'submit-account-subject';
     private const PLUGIN_KEY = 'submit-account-test-key';
-    private const SECOND_ACCOUNT_EMAIL = 'submit-second-account@example.test';
+    private const SECOND_ACCOUNT_SUBJECT = 'submit-second-account-subject';
     private const SECOND_PLUGIN_KEY = 'submit-second-account-test-key';
     private mixed $testNow;
 
@@ -28,10 +28,13 @@ class SubmitControllerTest extends TestCase
         $this->testNow = Chronos::getTestNow();
 
         $connection = ConnectionManager::get('test');
-        $connection->delete('accounts', ['email' => self::ACCOUNT_EMAIL]);
-        $connection->delete('accounts', ['email' => self::SECOND_ACCOUNT_EMAIL]);
+        $connection->delete('accounts', ['frontier_subject' => self::ACCOUNT_SUBJECT]);
+        $connection->delete(
+            'accounts',
+            ['frontier_subject' => self::SECOND_ACCOUNT_SUBJECT],
+        );
         $connection->insert('accounts', [
-            'email' => self::ACCOUNT_EMAIL,
+            'frontier_subject' => self::ACCOUNT_SUBJECT,
             'attribution_enabled' => false,
             'commander_display_name' => 'Test Commander',
             'plugin_key_digest' => PluginKeyDigest::hash(self::PLUGIN_KEY),
@@ -44,8 +47,11 @@ class SubmitControllerTest extends TestCase
     protected function tearDown(): void
     {
         $connection = ConnectionManager::get('test');
-        $connection->delete('accounts', ['email' => self::ACCOUNT_EMAIL]);
-        $connection->delete('accounts', ['email' => self::SECOND_ACCOUNT_EMAIL]);
+        $connection->delete('accounts', ['frontier_subject' => self::ACCOUNT_SUBJECT]);
+        $connection->delete(
+            'accounts',
+            ['frontier_subject' => self::SECOND_ACCOUNT_SUBJECT],
+        );
         $connection->delete('bodies', ['system' => 'Test System']);
         Chronos::setTestNow($this->testNow);
 
@@ -485,7 +491,7 @@ class SubmitControllerTest extends TestCase
     {
         $connection = ConnectionManager::get('test');
         $connection->insert('accounts', [
-            'email' => self::SECOND_ACCOUNT_EMAIL,
+            'frontier_subject' => self::SECOND_ACCOUNT_SUBJECT,
             'attribution_enabled' => false,
             'commander_display_name' => 'Second Commander',
             'plugin_key_digest' => PluginKeyDigest::hash(self::SECOND_PLUGIN_KEY),
@@ -1435,7 +1441,7 @@ class SubmitControllerTest extends TestCase
             ->selectQuery()
             ->select(['id'])
             ->from('accounts')
-            ->where(['email' => self::ACCOUNT_EMAIL])
+            ->where(['frontier_subject' => self::ACCOUNT_SUBJECT])
             ->execute()
             ->fetch('assoc');
 

@@ -159,10 +159,10 @@ class FrontierControllerTest extends TestCase
         $this->assertIsInt($accountId);
         $this->assertTrue(
             $this->getTableLocator()
-                ->get('FrontierIdentities')
+                ->get('Accounts')
                 ->exists([
-                    'account_id' => $accountId,
-                    'subject' => 'controller-frontier-subject',
+                    'id' => $accountId,
+                    'frontier_subject' => 'controller-frontier-subject',
                 ]),
         );
     }
@@ -180,20 +180,8 @@ class FrontierControllerTest extends TestCase
 
     private function removeCallbackData(): void
     {
-        $connection = ConnectionManager::get('test');
-        $rows = $connection
-            ->selectQuery()
-            ->select(['account_id'])
-            ->from('frontier_identities')
-            ->where(['subject' => 'controller-frontier-subject'])
-            ->execute()
-            ->fetchAll('assoc');
-        $accountIds = array_column($rows, 'account_id');
-        $connection->delete('frontier_identities', [
-            'subject' => 'controller-frontier-subject',
+        ConnectionManager::get('test')->delete('accounts', [
+            'frontier_subject' => 'controller-frontier-subject',
         ]);
-        if ($accountIds !== []) {
-            $connection->delete('accounts', ['id IN' => $accountIds]);
-        }
     }
 }

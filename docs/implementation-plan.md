@@ -72,7 +72,7 @@ This milestone delivers a demoable upload and download loop for one test account
 
 ## 5. Frontier accounts and plugin credentials
 
-1. [x] **Frontier integration boundary:** Add the one-to-one Frontier identity relationship and an identity-provider boundary. Keep OAuth disabled until the application key is available.
+1. [x] **Frontier integration boundary:** Store the unique Frontier subject on the account and add an identity-provider boundary. Keep OAuth disabled until the application key is available.
    **Check:** Substitute-provider tests cover account linking, sign-in, and recovery rules.
 2. [x] **Real accounts:** Add Frontier account sign-in, sign-out, session handling, and account preferences. Do not expose application data to logged-out visitors.
    **Check:** Session, logged-out access, and provider failure tests pass.

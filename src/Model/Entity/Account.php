@@ -7,8 +7,7 @@ use Cake\ORM\Entity;
 
 /**
  * @property int $id
- * @property string|null $email
- * @property string|null $password_hash
+ * @property string $frontier_subject
  * @property bool $attribution_enabled
  * @property string|null $commander_display_name
  * @property string|null $plugin_key_ciphertext
@@ -17,7 +16,6 @@ use Cake\ORM\Entity;
  * @property int $plugin_feed_revision
  * @property \Cake\Chronos\Chronos $created_at
  * @property \Cake\Chronos\Chronos $updated_at
- * @property \App\Model\Entity\FrontierIdentity|null $frontier_identity
  */
 class Account extends Entity
 {
@@ -27,20 +25,19 @@ class Account extends Entity
     protected array $_accessible = [
         '*' => true,
         'id' => false,
+        'frontier_subject' => false,
         'plugin_key_ciphertext' => false,
         'plugin_key_digest' => false,
         'plugin_key_issued_at' => false,
-        'frontier_identity' => false,
     ];
 
     /**
      * @var list<string>
      */
     protected array $_hidden = [
-        'password_hash',
+        'frontier_subject',
         'plugin_key_ciphertext',
         'plugin_key_digest',
         'plugin_feed_revision',
-        'frontier_identity',
     ];
 }

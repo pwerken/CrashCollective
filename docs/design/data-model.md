@@ -12,14 +12,11 @@ The diagrams show the main table relationships. Shared tables appear in more tha
 erDiagram
     ACCOUNTS {
         int id PK
+        string frontier_subject
         string plugin_key_ciphertext
         string plugin_key_digest
         datetime plugin_key_issued_at
         int plugin_feed_revision
-    }
-    FRONTIER_IDENTITIES {
-        int id PK
-        int account_id FK
     }
     CRASHES {
         int id PK
@@ -44,7 +41,6 @@ erDiagram
         int decided_by FK
     }
 
-    ACCOUNTS ||--o| FRONTIER_IDENTITIES : links
     ACCOUNTS ||--o{ CRASH_JOIN_REQUESTS : submits
     ACCOUNTS o|--o{ CRASH_JOIN_REQUESTS : decides
     ACCOUNTS ||--o{ CRASH_MEMBERSHIPS : joins
@@ -153,15 +149,10 @@ Each deposit belongs to either an account as a source deposit or a crash as a cr
 
 ### `accounts`
 
-- Fields: `id`, `email?`, `password_hash?`, `attribution_enabled`, `commander_display_name?`, `plugin_key_ciphertext?`, `plugin_key_digest?`, `plugin_key_issued_at?`, `plugin_feed_revision`, `created_at`, `updated_at`
-- Constraints: A non-null `email` is unique. The pre-release schema retains local email and password fields for legacy data only. Product sign-in never uses them, and Frontier sign-in never searches for an account by email. Frontier-created accounts have neither field. The account row is also the internal commander identity when plugin access is configured; there is no separate commanders table or commander ID. An account may exist without plugin access.
+- Fields: `id`, `frontier_subject`, `attribution_enabled`, `commander_display_name?`, `plugin_key_ciphertext?`, `plugin_key_digest?`, `plugin_key_issued_at?`, `plugin_feed_revision`, `created_at`, `updated_at`
+- Constraints: `frontier_subject` is unique and is the stable Frontier login identity. The account row is also the internal commander identity when plugin access is configured; there is no separate commanders table or commander ID. A verified Frontier email is used only during first sign-in and is not stored. An account may exist without plugin access.
 - Plugin key fields are all null when plugin access is revoked. A current key has a non-null ciphertext, keyed digest, and issue timestamp. `plugin_key_digest` is unique and supports authentication lookup. Store the key encrypted so the owner can view it. A new key can be stored only after revocation clears the current fields.
 - `plugin_feed_revision` records the latest allocated account feed revision. Increment it atomically before publishing a feed event.
-
-### `frontier_identities`
-
-- Fields: `id`, `account_id`, `subject`, `created_at`
-- Constraints: `account_id` and `subject` are each unique. A verified Frontier email is used only during the first login to find an account or create one; do not store it. A Frontier identity belongs to one account, whose row also represents its commander identity. `subject` is the stable login identity.
 
 ## Crashes and membership
 

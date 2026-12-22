@@ -21,18 +21,8 @@ class FrontierIdentityLinkerTest extends TestCase
         'frontier-linker-new',
         'frontier-linker-returning',
         'frontier-linker-unverified',
-        'frontier-linker-original',
-        'frontier-linker-replacement',
-        'frontier-linker-rule-subject',
-        'frontier-linker-rule-account',
-    ];
-
-    private const ACCOUNT_EMAILS = [
-        'existing-frontier@example.test',
-        'returning-frontier@example.test',
-        'linked-frontier@example.test',
-        'rule-first@example.test',
-        'rule-second@example.test',
+        'frontier-linker-other',
+        'frontier-linker-duplicate',
     ];
 
     protected function setUp(): void
@@ -49,58 +39,7 @@ class FrontierIdentityLinkerTest extends TestCase
         parent::tearDown();
     }
 
-    public function testDoesNotLinkOrChangeExistingAccountWithSameEmail(): void
-    {
-        $accounts = $this->getTableLocator()->get('Accounts');
-        $existing = $accounts->saveOrFail($accounts->newEntity([
-            'email' => 'existing-frontier@example.test',
-            'password_hash' => 'password-hash',
-            'attribution_enabled' => true,
-            'commander_display_name' => 'Existing Commander',
-        ]));
-        $provider = new SubstituteFrontierIdentityProvider(
-            new FrontierIdentityClaims(
-                'frontier-linker-existing',
-                'existing-frontier@example.test',
-            ),
-        );
-
-        $linked = (new FrontierIdentityLinker($provider))
-            ->signIn(
-                'authorization-code',
-                'expected-state',
-                self::CODE_VERIFIER,
-            );
-
-        $this->assertNotSame($existing->id, $linked->id);
-        $this->assertFalse($linked->attribution_enabled);
-        $this->assertNull($linked->email);
-        $this->assertSame(
-            [[
-                'authorization-code',
-                'expected-state',
-                self::CODE_VERIFIER,
-            ]],
-            $provider->exchanges,
-        );
-
-        $identity = $this->getTableLocator()
-            ->get('FrontierIdentities')
-            ->find()
-            ->where(['subject' => 'frontier-linker-existing'])
-            ->firstOrFail();
-        $this->assertSame($linked->id, $identity->account_id);
-
-        $unchanged = $this->getTableLocator()
-            ->get('Accounts')
-            ->get($existing->id);
-        $this->assertSame('existing-frontier@example.test', $unchanged->email);
-        $this->assertSame('password-hash', $unchanged->password_hash);
-        $this->assertTrue($unchanged->attribution_enabled);
-        $this->assertSame('Existing Commander', $unchanged->commander_display_name);
-    }
-
-    public function testCreatesAccountWithoutPersistingFrontierEmail(): void
+    public function testCreatesAccountFromFrontierSubjectWithoutStoringEmail(): void
     {
         $provider = new SubstituteFrontierIdentityProvider(
             new FrontierIdentityClaims(
@@ -113,21 +52,24 @@ class FrontierIdentityLinkerTest extends TestCase
             ->signIn('new-code', 'new-state', self::CODE_VERIFIER);
 
         $this->assertInstanceOf(Account::class, $account);
-        $this->assertNull($account->email);
-        $this->assertNull($account->password_hash);
+        $this->assertSame('frontier-linker-new', $account->frontier_subject);
         $this->assertFalse($account->attribution_enabled);
-        $this->assertFalse(
+        $this->assertSame(
+            [[
+                'new-code',
+                'new-state',
+                self::CODE_VERIFIER,
+            ]],
+            $provider->exchanges,
+        );
+        $this->assertSame(
+            $account->id,
             $this->getTableLocator()
                 ->get('Accounts')
-                ->exists(['email' => 'new-frontier@example.test']),
-        );
-        $this->assertTrue(
-            $this->getTableLocator()
-                ->get('FrontierIdentities')
-                ->exists([
-                    'account_id' => $account->id,
-                    'subject' => 'frontier-linker-new',
-                ]),
+                ->find()
+                ->where(['frontier_subject' => 'frontier-linker-new'])
+                ->firstOrFail()
+                ->id,
         );
     }
 
@@ -142,29 +84,41 @@ class FrontierIdentityLinkerTest extends TestCase
         $firstAccount = (new FrontierIdentityLinker($firstProvider))
             ->signIn('first-code', 'first-state', self::CODE_VERIFIER);
         $returningProvider = new SubstituteFrontierIdentityProvider(
-            new FrontierIdentityClaims(
-                'frontier-linker-returning',
-                null,
-            ),
+            new FrontierIdentityClaims('frontier-linker-returning', null),
         );
 
         $returningAccount = (new FrontierIdentityLinker($returningProvider))
-            ->signIn(
-                'returning-code',
-                'returning-state',
-                self::CODE_VERIFIER,
-            );
+            ->signIn('returning-code', 'returning-state', self::CODE_VERIFIER);
 
         $this->assertSame($firstAccount->id, $returningAccount->id);
+    }
+
+    public function testDifferentSubjectsCreateDifferentAccountsWithSameEmail(): void
+    {
+        $first = (new FrontierIdentityLinker(
+            new SubstituteFrontierIdentityProvider(
+                new FrontierIdentityClaims(
+                    'frontier-linker-existing',
+                    'shared-frontier@example.test',
+                ),
+            ),
+        ))->signIn('first-code', 'first-state', self::CODE_VERIFIER);
+        $other = (new FrontierIdentityLinker(
+            new SubstituteFrontierIdentityProvider(
+                new FrontierIdentityClaims(
+                    'frontier-linker-other',
+                    'shared-frontier@example.test',
+                ),
+            ),
+        ))->signIn('other-code', 'other-state', self::CODE_VERIFIER);
+
+        $this->assertNotSame($first->id, $other->id);
     }
 
     public function testFirstSignInRequiresVerifiedEmail(): void
     {
         $provider = new SubstituteFrontierIdentityProvider(
-            new FrontierIdentityClaims(
-                'frontier-linker-unverified',
-                null,
-            ),
+            new FrontierIdentityClaims('frontier-linker-unverified', null),
         );
 
         $this->expectException(FrontierIdentityLinkingException::class);
@@ -172,83 +126,39 @@ class FrontierIdentityLinkerTest extends TestCase
             'A verified email address is required to link a new Frontier identity.',
         );
 
-        try {
-            (new FrontierIdentityLinker($provider))
-                ->signIn(
-                    'unverified-code',
-                    'unverified-state',
-                    self::CODE_VERIFIER,
-                );
-        } finally {
-            $this->assertFalse(
-                $this->getTableLocator()
-                    ->get('FrontierIdentities')
-                    ->exists(['subject' => 'frontier-linker-unverified']),
-            );
-        }
+        (new FrontierIdentityLinker($provider))
+            ->signIn('unverified-code', 'unverified-state', self::CODE_VERIFIER);
     }
 
-    public function testOrmRulesEnforceSubjectAndAccountUniqueness(): void
+    public function testAccountRulesEnforceFrontierSubjectUniqueness(): void
     {
         $accounts = $this->getTableLocator()->get('Accounts');
-        $firstAccount = $accounts->saveOrFail($accounts->newEntity([
-            'email' => 'rule-first@example.test',
-        ]));
-        $secondAccount = $accounts->saveOrFail($accounts->newEntity([
-            'email' => 'rule-second@example.test',
-        ]));
-        $identities = $this->getTableLocator()->get('FrontierIdentities');
-        $firstIdentity = $identities->newEntity(
+        $first = $accounts->newEntity(
             [
-                'account_id' => $firstAccount->id,
-                'subject' => 'frontier-linker-rule-subject',
+                'frontier_subject' => 'frontier-linker-duplicate',
+                'attribution_enabled' => false,
             ],
-            ['accessibleFields' => ['account_id' => true]],
+            ['accessibleFields' => ['frontier_subject' => true]],
         );
-        $identities->saveOrFail($firstIdentity);
+        $accounts->saveOrFail($first);
 
-        $duplicateSubject = $identities->newEntity(
+        $duplicate = $accounts->newEntity(
             [
-                'account_id' => $secondAccount->id,
-                'subject' => 'frontier-linker-rule-subject',
+                'frontier_subject' => 'frontier-linker-duplicate',
+                'attribution_enabled' => false,
             ],
-            ['accessibleFields' => ['account_id' => true]],
+            ['accessibleFields' => ['frontier_subject' => true]],
         );
-        $this->assertFalse($identities->save($duplicateSubject));
-        $this->assertArrayHasKey('subject', $duplicateSubject->getErrors());
 
-        $duplicateAccount = $identities->newEntity(
-            [
-                'account_id' => $firstAccount->id,
-                'subject' => 'frontier-linker-rule-account',
-            ],
-            ['accessibleFields' => ['account_id' => true]],
-        );
-        $this->assertFalse($identities->save($duplicateAccount));
-        $this->assertArrayHasKey('account_id', $duplicateAccount->getErrors());
+        $this->assertFalse($accounts->save($duplicate));
+        $this->assertArrayHasKey('frontier_subject', $duplicate->getErrors());
     }
 
     private function removeTestData(): void
     {
-        $connection = ConnectionManager::get('test');
-        $accountRows = $connection
-            ->selectQuery()
-            ->select(['account_id'])
-            ->from('frontier_identities')
-            ->where(['subject IN' => self::SUBJECTS])
-            ->execute()
-            ->fetchAll('assoc');
-        $accountIds = array_column($accountRows, 'account_id');
-
-        $connection->delete('frontier_identities', [
-            'subject IN' => self::SUBJECTS,
-        ]);
-        if ($accountIds !== []) {
-            $connection->delete('accounts', ['id IN' => $accountIds]);
-        }
-
-        $connection->delete('accounts', [
-            'email IN' => self::ACCOUNT_EMAILS,
-        ]);
+        ConnectionManager::get('test')->delete(
+            'accounts',
+            ['frontier_subject IN' => self::SUBJECTS],
+        );
     }
 }

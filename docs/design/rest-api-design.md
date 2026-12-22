@@ -27,7 +27,7 @@ Successful single-resource responses use `{"data": ...}`. Collection responses u
 
 The main representations are:
 
-- **Account:** `id`, local `email` when present, `commander_display_name`, and `attribution_enabled`. Never return password credentials, Frontier subjects, or stored plugin-key material.
+- **Account:** `id`, `commander_display_name`, and `attribution_enabled`. Never return Frontier subjects or stored plugin-key material.
 - **Crash:** `id`, `name`, `description`, `is_public`, and the current player's role when authenticated.
 - **Membership:** `account_id`, `role`, and `created_at`.
 - **Bookmark:** stable `id`, `deposit_type`, optional `crash_id`, system and body identity, `location_key`, typed bookmark fields, and display attribution. Keep source and crash deposits separate.

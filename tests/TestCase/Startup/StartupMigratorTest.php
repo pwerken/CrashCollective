@@ -45,8 +45,23 @@ class StartupMigratorTest extends TestCase
             $runner->run();
 
             $connection = ConnectionManager::get($connectionName);
+            $accountColumns = array_column(
+                $connection->execute('PRAGMA table_info(accounts)')->fetchAll('assoc'),
+                'name',
+            );
+            $this->assertContains('frontier_subject', $accountColumns);
+            $this->assertNotContains('email', $accountColumns);
+            $this->assertNotContains('password_hash', $accountColumns);
+            $table = $connection
+                ->execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table' "
+                    . "AND name = 'frontier_identities'",
+                )
+                ->fetch('assoc');
+            $this->assertFalse($table);
+
             $connection->insert('accounts', [
-                'email' => 'retained@example.test',
+                'frontier_subject' => 'startup-retained-subject',
                 'attribution_enabled' => 0,
                 'created_at' => '2026-12-20 00:00:00',
                 'updated_at' => '2026-12-20 00:00:00',

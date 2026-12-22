@@ -12,8 +12,8 @@ class BookmarksControllerTest extends TestCase
 {
     use IntegrationTestTrait;
 
-    private const ACCOUNT_EMAIL = 'browser-account@example.test';
-    private const OTHER_ACCOUNT_EMAIL = 'browser-other-account@example.test';
+    private const ACCOUNT_SUBJECT = 'browser-account-subject';
+    private const OTHER_ACCOUNT_SUBJECT = 'browser-other-account-subject';
     private OpenApiContract $contract;
 
     protected function setUp(): void
@@ -24,16 +24,19 @@ class BookmarksControllerTest extends TestCase
         $connection = ConnectionManager::get('test');
         $connection->delete('deposits', ['commander' => 'Browser Commander']);
         $connection->delete('bodies', ['identity_key' => 'browser-body']);
-        $connection->delete('accounts', ['email IN' => [
-            self::ACCOUNT_EMAIL,
-            self::OTHER_ACCOUNT_EMAIL,
+        $connection->delete('accounts', ['frontier_subject IN' => [
+            self::ACCOUNT_SUBJECT,
+            self::OTHER_ACCOUNT_SUBJECT,
         ]]);
-        $connection->insert('accounts', $this->account(self::ACCOUNT_EMAIL));
-        $connection->insert('accounts', $this->account(self::OTHER_ACCOUNT_EMAIL));
+        $connection->insert('accounts', $this->account(self::ACCOUNT_SUBJECT));
+        $connection->insert(
+            'accounts',
+            $this->account(self::OTHER_ACCOUNT_SUBJECT),
+        );
 
-        $accountId = $this->accountId(self::ACCOUNT_EMAIL);
+        $accountId = $this->accountId(self::ACCOUNT_SUBJECT);
         $this->session(['CrashCollective.account_id' => $accountId]);
-        $otherAccountId = $this->accountId(self::OTHER_ACCOUNT_EMAIL);
+        $otherAccountId = $this->accountId(self::OTHER_ACCOUNT_SUBJECT);
         $bodyId = $this->createBody();
         for ($index = 1; $index <= 28; $index++) {
             $this->createDeposit($accountId, $bodyId, $index);
@@ -87,8 +90,8 @@ class BookmarksControllerTest extends TestCase
     {
         $connection = ConnectionManager::get('test');
         $accountIds = [
-            $this->accountId(self::ACCOUNT_EMAIL),
-            $this->accountId(self::OTHER_ACCOUNT_EMAIL),
+            $this->accountId(self::ACCOUNT_SUBJECT),
+            $this->accountId(self::OTHER_ACCOUNT_SUBJECT),
         ];
         $connection->delete('plugin_feed_events', ['account_id IN' => $accountIds]);
         $connection->delete('deposits', ['account_id IN' => $accountIds]);
@@ -96,9 +99,9 @@ class BookmarksControllerTest extends TestCase
             'identity_key LIKE' => 'browser-hierarchy-%',
         ]);
         $connection->delete('bodies', ['identity_key' => 'browser-body']);
-        $connection->delete('accounts', ['email IN' => [
-            self::ACCOUNT_EMAIL,
-            self::OTHER_ACCOUNT_EMAIL,
+        $connection->delete('accounts', ['frontier_subject IN' => [
+            self::ACCOUNT_SUBJECT,
+            self::OTHER_ACCOUNT_SUBJECT,
         ]]);
         parent::tearDown();
     }
@@ -197,8 +200,8 @@ class BookmarksControllerTest extends TestCase
 
     public function testHierarchyEndpointsReturnBoundedAccessiblePages(): void
     {
-        $accountId = $this->accountId(self::ACCOUNT_EMAIL);
-        $otherAccountId = $this->accountId(self::OTHER_ACCOUNT_EMAIL);
+        $accountId = $this->accountId(self::ACCOUNT_SUBJECT);
+        $otherAccountId = $this->accountId(self::OTHER_ACCOUNT_SUBJECT);
         $secondBodyId = $this->createHierarchyBody(
             'browser-hierarchy-body',
             123456,
@@ -336,7 +339,7 @@ class BookmarksControllerTest extends TestCase
         $body = $this->responseBody();
         $this->assertCount(1, $body['data']);
         $this->assertSame(
-            $this->accountId(self::ACCOUNT_EMAIL),
+            $this->accountId(self::ACCOUNT_SUBJECT),
             (int)ConnectionManager::get('test')->selectQuery()
                 ->select(['account_id'])
                 ->from('deposits')
@@ -417,7 +420,7 @@ class BookmarksControllerTest extends TestCase
 
     public function testViewReturnsOnlyAnOwnedBookmark(): void
     {
-        $accountId = $this->accountId(self::ACCOUNT_EMAIL);
+        $accountId = $this->accountId(self::ACCOUNT_SUBJECT);
         $owned = ConnectionManager::get('test')->selectQuery()
             ->select(['id'])
             ->from('deposits')
@@ -428,7 +431,7 @@ class BookmarksControllerTest extends TestCase
         $other = ConnectionManager::get('test')->selectQuery()
             ->select(['id'])
             ->from('deposits')
-            ->where(['account_id' => $this->accountId(self::OTHER_ACCOUNT_EMAIL)])
+            ->where(['account_id' => $this->accountId(self::OTHER_ACCOUNT_SUBJECT)])
             ->execute()
             ->fetch('assoc');
 
@@ -447,7 +450,7 @@ class BookmarksControllerTest extends TestCase
 
     public function testDeleteHardDeletesOnlyTheOwnedSource(): void
     {
-        $accountId = $this->accountId(self::ACCOUNT_EMAIL);
+        $accountId = $this->accountId(self::ACCOUNT_SUBJECT);
         $owned = ConnectionManager::get('test')->selectQuery()
             ->select('*')
             ->from('deposits')
@@ -494,7 +497,7 @@ class BookmarksControllerTest extends TestCase
         $other = ConnectionManager::get('test')->selectQuery()
             ->select(['id'])
             ->from('deposits')
-            ->where(['account_id' => $this->accountId(self::OTHER_ACCOUNT_EMAIL)])
+            ->where(['account_id' => $this->accountId(self::OTHER_ACCOUNT_SUBJECT)])
             ->execute()
             ->fetch('assoc');
         $this->assertIsArray($other);
@@ -544,11 +547,11 @@ class BookmarksControllerTest extends TestCase
         $accounts = $this->getTableLocator()->get('Accounts');
         $accounts->updateAll(
             ['plugin_key_digest' => null],
-            ['email' => self::OTHER_ACCOUNT_EMAIL],
+            ['frontier_subject' => self::OTHER_ACCOUNT_SUBJECT],
         );
         $accounts->updateAll(
             ['plugin_key_digest' => 'test-digest'],
-            ['email' => self::ACCOUNT_EMAIL],
+            ['frontier_subject' => self::ACCOUNT_SUBJECT],
         );
         $this->get('/api/v1/bookmarks');
 
@@ -561,11 +564,11 @@ class BookmarksControllerTest extends TestCase
         $accounts = $this->getTableLocator()->get('Accounts');
         $accounts->updateAll(
             ['plugin_key_digest' => 'test-digest-a'],
-            ['email' => self::ACCOUNT_EMAIL],
+            ['frontier_subject' => self::ACCOUNT_SUBJECT],
         );
         $accounts->updateAll(
             ['plugin_key_digest' => 'test-digest-b'],
-            ['email' => self::OTHER_ACCOUNT_EMAIL],
+            ['frontier_subject' => self::OTHER_ACCOUNT_SUBJECT],
         );
         $this->session(['CrashCollective.account_id' => 999999]);
 
@@ -575,13 +578,13 @@ class BookmarksControllerTest extends TestCase
     }
 
     /**
-     * @param string $email Account email.
+     * @param string $subject Frontier subject.
      * @return array<string, bool|int|string>
      */
-    private function account(string $email): array
+    private function account(string $subject): array
     {
         return [
-            'email' => $email,
+            'frontier_subject' => $subject,
             'attribution_enabled' => false,
             'commander_display_name' => 'Browser Commander',
             'plugin_feed_revision' => 0,
@@ -680,15 +683,15 @@ class BookmarksControllerTest extends TestCase
     }
 
     /**
-     * @param string $email Account email.
+     * @param string $subject Frontier subject.
      * @return int
      */
-    private function accountId(string $email): int
+    private function accountId(string $subject): int
     {
         $row = ConnectionManager::get('test')->selectQuery()
             ->select(['id'])
             ->from('accounts')
-            ->where(['email' => $email])
+            ->where(['frontier_subject' => $subject])
             ->execute()
             ->fetch('assoc');
 

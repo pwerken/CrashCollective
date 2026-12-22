@@ -22,9 +22,6 @@ class AccountsTable extends Table
         $this->setTable('accounts');
         $this->setDisplayField('commander_display_name');
         $this->setPrimaryKey('id');
-        $this->hasOne('FrontierIdentities', [
-            'foreignKey' => 'account_id',
-        ]);
         $this->addBehavior('Timestamp', [
             'events' => [
                 'Model.beforeSave' => [
@@ -42,9 +39,9 @@ class AccountsTable extends Table
     public function validationDefault(Validator $validator): Validator
     {
         return $validator
-            ->allowEmptyString('email')
-            ->email('email')
-            ->maxLength('email', 320)
+            ->notEmptyString('frontier_subject')
+            ->maxLength('frontier_subject', 255)
+            ->requirePresence('frontier_subject', 'create')
             ->allowEmptyString('commander_display_name')
             ->maxLength('commander_display_name', 255)
             ->boolean('attribution_enabled');
@@ -57,9 +54,11 @@ class AccountsTable extends Table
     public function buildRules(RulesChecker $rules): RulesChecker
     {
         $rules->add(
-            $rules->isUnique(['email'], 'This email address is already in use.'),
-            'unique_email',
-            ['allowNullableNulls' => true],
+            $rules->isUnique(
+                ['frontier_subject'],
+                'This Frontier identity is already linked.',
+            ),
+            'unique_frontier_subject',
         );
         $rules->add(
             $rules->isUnique(

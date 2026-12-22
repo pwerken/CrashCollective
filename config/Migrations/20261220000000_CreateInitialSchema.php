@@ -13,8 +13,7 @@ class CreateInitialSchema extends BaseMigration
     public function change(): void
     {
         $this->table('accounts')
-            ->addColumn('email', 'string', ['limit' => 320, 'null' => true])
-            ->addColumn('password_hash', 'string', ['limit' => 255, 'null' => true])
+            ->addColumn('frontier_subject', 'string', ['limit' => 255])
             ->addColumn('attribution_enabled', 'boolean', ['default' => false])
             ->addColumn('commander_display_name', 'string', ['limit' => 255, 'null' => true])
             ->addColumn('plugin_key_ciphertext', 'text', ['null' => true])
@@ -23,7 +22,10 @@ class CreateInitialSchema extends BaseMigration
             ->addColumn('plugin_feed_revision', 'integer', ['default' => 0])
             ->addColumn('created_at', 'datetime')
             ->addColumn('updated_at', 'datetime')
-            ->addIndex(['email'], ['unique' => true, 'name' => 'accounts_email_unique'])
+            ->addIndex(
+                ['frontier_subject'],
+                ['unique' => true, 'name' => 'accounts_frontier_subject_unique'],
+            )
             ->addIndex(
                 ['plugin_key_digest'],
                 ['unique' => true, 'name' => 'accounts_plugin_key_digest_unique'],

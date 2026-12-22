@@ -58,7 +58,6 @@ type ProblemResponse = {
 
 type Account = {
   id: number;
-  email?: string;
   commander_display_name: string | null;
   attribution_enabled: boolean;
 };
@@ -856,10 +855,6 @@ onUnmounted(() => clearTimeout(refreshTimer));
         </div>
 
         <form class="settings-card" @submit.prevent="savePreferences">
-          <label>
-            Email
-            <input type="email" :value="account?.email ?? ''" disabled>
-          </label>
           <label>
             Commander display name
             <input

@@ -973,11 +973,6 @@
             "type": "integer",
             "minimum": 1
           },
-          "email": {
-            "type": "string",
-            "format": "email",
-            "maxLength": 320
-          },
           "commander_display_name": {
             "type": [
               "string",
