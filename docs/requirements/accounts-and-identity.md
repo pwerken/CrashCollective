@@ -10,10 +10,10 @@
 
 - **AP-002** The system shall associate each account with exactly one stable Frontier subject. Different Frontier subjects shall identify different accounts.
 - **AP-003** On a player's first sign-in, the system shall create an account from the stable Frontier subject.
-- **AP-006** The system shall not request or retain personal information from Frontier other than the stable Frontier subject and information required to complete the current sign-in exchange.
-- **AP-008** The system shall let players sign in to a Frontier-linked account only through Frontier.
-- **AP-009** If Frontier does not provide the stable subject, the system shall not link or create an account.
 - **AP-010** After the first sign-in with Frontier, the system shall recognize future sign-ins as belonging to the account linked to that Frontier identity.
+- **AP-009** If Frontier does not provide the stable subject, the system shall not link or create an account.
+- **AP-008** The system shall let players sign in to a Frontier-linked account only through Frontier.
+- **AP-006** The system shall not request or retain personal information from Frontier other than the stable Frontier subject and information required to complete the current sign-in exchange.
 - **AP-011** During Frontier sign-in, the system shall not replace a linked Frontier identity automatically.
 
 ## 1.3 Account deletion and retained data
