@@ -62,6 +62,22 @@ type Account = {
   attribution_enabled: boolean;
 };
 
+type CrashRole = 'owner' | 'moderator' | 'member';
+
+type Crash = {
+  id: number;
+  name: string;
+  description: string | null;
+  is_public: boolean;
+  role: CrashRole;
+};
+
+type CrashMembership = {
+  account_id: number;
+  role: CrashRole;
+  created_at: string;
+};
+
 type SessionResponse = {
   data: {
     authenticated: boolean;
@@ -91,7 +107,7 @@ const pageSize = 25;
 const authenticated = ref<boolean | null>(null);
 const account = ref<Account | null>(null);
 const signingOut = ref(false);
-const activeView = ref<'overview' | 'search' | 'settings'>('overview');
+const activeView = ref<'overview' | 'search' | 'crashes' | 'settings'>('overview');
 const overview = ref<Overview | null>(null);
 const loadingOverview = ref(false);
 const savingPreferences = ref(false);
@@ -139,6 +155,17 @@ const loadingLocations = ref(false);
 const loadingBookmarks = ref(false);
 const loadingFacets = ref(false);
 const removingId = ref<number | null>(null);
+const crashes = ref<Crash[]>([]);
+const selectedCrash = ref<Crash | null>(null);
+const crashMembers = ref<CrashMembership[]>([]);
+const loadingCrashes = ref(false);
+const loadingCrashMembers = ref(false);
+const creatingCrash = ref(false);
+const changingMembershipId = ref<number | null>(null);
+const removingMembershipId = ref<number | null>(null);
+const leavingCrash = ref(false);
+const crashName = ref('');
+const crashDescription = ref('');
 const error = ref('');
 let refreshTimer: ReturnType<typeof setTimeout> | undefined;
 let systemRequestId = 0;
@@ -289,6 +316,14 @@ async function openSearch(): Promise<void> {
   await Promise.all([loadSystemPage(), loadFacets()]);
 }
 
+async function openCrashes(): Promise<void> {
+  activeView.value = 'crashes';
+  pluginKey.value = null;
+  showPluginKey.value = false;
+  error.value = '';
+  await loadCrashes();
+}
+
 async function closeSettings(): Promise<void> {
   await openOverview();
 }
@@ -303,6 +338,216 @@ async function loadOverview(): Promise<void> {
   } finally {
     loadingOverview.value = false;
   }
+}
+
+async function loadCrashes(): Promise<void> {
+  loadingCrashes.value = true;
+  error.value = '';
+  try {
+    crashes.value = (
+      await fetchJson<CursorCollection<Crash>>('/api/v1/crashes')
+    ).data;
+    const selected = crashes.value.find(
+      crash => crash.id === selectedCrash.value?.id,
+    );
+    selectedCrash.value = selected ?? crashes.value[0] ?? null;
+    if (selectedCrash.value === null) {
+      crashMembers.value = [];
+    } else {
+      await loadCrashMembers(selectedCrash.value);
+    }
+  } catch (cause) {
+    reportError(cause);
+  } finally {
+    loadingCrashes.value = false;
+  }
+}
+
+async function createCrash(): Promise<void> {
+  if (crashName.value.trim() === '') {
+    return;
+  }
+
+  creatingCrash.value = true;
+  error.value = '';
+  try {
+    const response = await fetch('/api/v1/crashes', {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': csrfToken(),
+      },
+      body: JSON.stringify({
+        name: crashName.value.trim(),
+        description: crashDescription.value.trim() || null,
+      }),
+    });
+    if (!response.ok) {
+      throw await responseProblem(response);
+    }
+
+    const created = (await response.json() as { data: Crash }).data;
+    crashName.value = '';
+    crashDescription.value = '';
+    crashes.value.push(created);
+    crashes.value.sort((left, right) => left.name.localeCompare(right.name));
+    selectedCrash.value = created;
+    await loadCrashMembers(created);
+  } catch (cause) {
+    reportError(cause);
+  } finally {
+    creatingCrash.value = false;
+  }
+}
+
+async function selectCrash(crash: Crash): Promise<void> {
+  selectedCrash.value = crash;
+  await loadCrashMembers(crash);
+}
+
+async function loadCrashMembers(crash: Crash): Promise<void> {
+  loadingCrashMembers.value = true;
+  error.value = '';
+  try {
+    const result = await fetchJson<CursorCollection<CrashMembership>>(
+      `/api/v1/crashes/${crash.id}/members`,
+    );
+    if (selectedCrash.value?.id === crash.id) {
+      crashMembers.value = result.data;
+    }
+  } catch (cause) {
+    reportError(cause);
+  } finally {
+    if (selectedCrash.value?.id === crash.id) {
+      loadingCrashMembers.value = false;
+    }
+  }
+}
+
+async function changeMembershipRole(
+  membership: CrashMembership,
+  event: Event,
+): Promise<void> {
+  const crash = selectedCrash.value;
+  const select = event.target as HTMLSelectElement;
+  const role = select.value;
+  if (
+    crash === null
+    || (role !== 'member' && role !== 'moderator')
+    || role === membership.role
+  ) {
+    return;
+  }
+
+  changingMembershipId.value = membership.account_id;
+  error.value = '';
+  try {
+    const response = await fetch(
+      `/api/v1/crashes/${crash.id}/members/${membership.account_id}`,
+      {
+        method: 'PATCH',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': csrfToken(),
+        },
+        body: JSON.stringify({ role }),
+      },
+    );
+    if (!response.ok) {
+      throw await responseProblem(response);
+    }
+
+    membership.role = (
+      await response.json() as { data: CrashMembership }
+    ).data.role;
+  } catch (cause) {
+    select.value = membership.role;
+    reportError(cause);
+  } finally {
+    changingMembershipId.value = null;
+  }
+}
+
+async function removeCrashMember(membership: CrashMembership): Promise<void> {
+  const crash = selectedCrash.value;
+  if (
+    crash === null
+    || !window.confirm(`Remove account ${membership.account_id} from ${crash.name}?`)
+  ) {
+    return;
+  }
+
+  removingMembershipId.value = membership.account_id;
+  error.value = '';
+  try {
+    const response = await fetch(
+      `/api/v1/crashes/${crash.id}/members/${membership.account_id}`,
+      {
+        method: 'DELETE',
+        headers: {
+          'X-CSRF-Token': csrfToken(),
+        },
+      },
+    );
+    if (!response.ok) {
+      throw await responseProblem(response);
+    }
+
+    crashMembers.value = crashMembers.value.filter(
+      member => member.account_id !== membership.account_id,
+    );
+  } catch (cause) {
+    reportError(cause);
+  } finally {
+    removingMembershipId.value = null;
+  }
+}
+
+async function leaveCrash(): Promise<void> {
+  const crash = selectedCrash.value;
+  if (
+    crash === null
+    || crash.role === 'owner'
+    || !window.confirm(`Leave ${crash.name}?`)
+  ) {
+    return;
+  }
+
+  leavingCrash.value = true;
+  error.value = '';
+  try {
+    const response = await fetch(`/api/v1/crashes/${crash.id}/members/current`, {
+      method: 'DELETE',
+      headers: {
+        'X-CSRF-Token': csrfToken(),
+      },
+    });
+    if (!response.ok) {
+      throw await responseProblem(response);
+    }
+
+    selectedCrash.value = null;
+    await loadCrashes();
+  } catch (cause) {
+    reportError(cause);
+  } finally {
+    leavingCrash.value = false;
+  }
+}
+
+async function responseProblem(response: Response): Promise<Error> {
+  const problem = (await response.json().catch(() => null)) as ProblemResponse | null;
+
+  return new Error(
+    problem?.detail ?? `The server returned status ${response.status}.`,
+  );
+}
+
+function canManageCrash(): boolean {
+  return selectedCrash.value?.role === 'owner'
+    || selectedCrash.value?.role === 'moderator';
 }
 
 async function savePreferences(): Promise<void> {
@@ -850,6 +1095,8 @@ onUnmounted(() => clearTimeout(refreshTimer));
             {{
               activeView === 'search'
                 ? 'Browse synchronized bookmarks by system, body, and location.'
+                : activeView === 'crashes'
+                  ? 'Create crashes and manage their members and roles.'
                 : activeView === 'settings'
                   ? 'Manage account preferences and RhinoSpotter access.'
                   : 'Your RhinoSpotter synchronization at a glance.'
@@ -875,6 +1122,14 @@ onUnmounted(() => clearTimeout(refreshTimer));
             @click="openSearch"
           >
             Search bookmarks
+          </button>
+          <button
+            type="button"
+            class="secondary"
+            :class="{ active: activeView === 'crashes' }"
+            @click="openCrashes"
+          >
+            Crashes
           </button>
           <button
             type="button"
@@ -906,7 +1161,178 @@ onUnmounted(() => clearTimeout(refreshTimer));
 
       <p v-if="error" class="error" role="alert">{{ error }}</p>
 
-      <div v-if="activeView === 'settings'" class="settings">
+      <div v-if="activeView === 'crashes'" class="crash-manager">
+        <section class="settings-card" aria-labelledby="create-crash-heading">
+          <div class="settings-heading">
+            <div>
+              <p class="section-kicker">New crash</p>
+              <h2 id="create-crash-heading">Create a crash</h2>
+            </div>
+          </div>
+          <p>
+            You become the owner. Crash join controls are not available yet.
+          </p>
+          <form class="crash-form" @submit.prevent="createCrash">
+            <label>
+              Name
+              <input
+                v-model="crashName"
+                type="text"
+                minlength="1"
+                maxlength="255"
+                required
+                autocomplete="off"
+              >
+            </label>
+            <label>
+              Description
+              <textarea
+                v-model="crashDescription"
+                maxlength="2000"
+                rows="3"
+              ></textarea>
+            </label>
+            <div class="settings-actions">
+              <button type="submit" :disabled="creatingCrash || crashName.trim() === ''">
+                {{ creatingCrash ? 'Creating...' : 'Create crash' }}
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <p v-if="loadingCrashes" class="muted">Loading crashes...</p>
+        <template v-else-if="crashes.length === 0">
+          <p class="muted">
+            You do not belong to a crash yet. Create one above.
+          </p>
+        </template>
+        <template v-else>
+          <div class="results-heading crash-list-heading">
+            <div>
+              <p class="section-kicker">Memberships</p>
+              <h2>Your crashes</h2>
+            </div>
+            <button
+              type="button"
+              class="secondary"
+              :disabled="loadingCrashes"
+              @click="loadCrashes"
+            >
+              Reload
+            </button>
+          </div>
+
+          <div class="crash-list">
+            <button
+              v-for="crash in crashes"
+              :key="crash.id"
+              type="button"
+              class="crash-choice"
+              :class="{ active: selectedCrash?.id === crash.id }"
+              @click="selectCrash(crash)"
+            >
+              <span class="crash-choice-name">{{ crash.name }}</span>
+              <span class="role-badge">{{ crash.role }}</span>
+              <span v-if="crash.description" class="crash-choice-description">
+                {{ crash.description }}
+              </span>
+            </button>
+          </div>
+
+          <section
+            v-if="selectedCrash"
+            class="settings-card crash-details"
+            aria-labelledby="crash-members-heading"
+          >
+            <div class="settings-heading">
+              <div>
+                <p class="section-kicker">{{ selectedCrash.role }}</p>
+                <h2 id="crash-members-heading">{{ selectedCrash.name }}</h2>
+              </div>
+              <button
+                v-if="selectedCrash.role !== 'owner'"
+                type="button"
+                class="remove"
+                :disabled="leavingCrash"
+                @click="leaveCrash"
+              >
+                {{ leavingCrash ? 'Leaving...' : 'Leave crash' }}
+              </button>
+              <span v-else class="key-status">Owner</span>
+            </div>
+            <p v-if="selectedCrash.description">
+              {{ selectedCrash.description }}
+            </p>
+
+            <p v-if="loadingCrashMembers" class="muted">Loading members...</p>
+            <div v-else class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Account</th>
+                    <th>Role</th>
+                    <th>Joined</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="membership in crashMembers" :key="membership.account_id">
+                    <td>
+                      {{
+                        membership.account_id === account?.id
+                          ? `You (account ${membership.account_id})`
+                          : `Account ${membership.account_id}`
+                      }}
+                    </td>
+                    <td>
+                      <select
+                        v-if="
+                          canManageCrash()
+                          && membership.role !== 'owner'
+                        "
+                        :value="membership.role"
+                        :disabled="changingMembershipId !== null"
+                        aria-label="Membership role"
+                        @change="changeMembershipRole(membership, $event)"
+                      >
+                        <option value="member">Member</option>
+                        <option value="moderator">Moderator</option>
+                      </select>
+                      <span v-else>{{ membership.role }}</span>
+                    </td>
+                    <td>{{ formatDate(membership.created_at) }}</td>
+                    <td>
+                      <button
+                        v-if="
+                          canManageCrash()
+                          && membership.role !== 'owner'
+                          && !(
+                            selectedCrash.role === 'moderator'
+                            && membership.role === 'moderator'
+                          )
+                          && membership.account_id !== account?.id
+                        "
+                        type="button"
+                        class="remove"
+                        :disabled="removingMembershipId !== null"
+                        @click="removeCrashMember(membership)"
+                      >
+                        {{
+                          removingMembershipId === membership.account_id
+                            ? 'Removing...'
+                            : 'Remove'
+                        }}
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </template>
+      </div>
+
+      <div v-else-if="activeView === 'settings'" class="settings">
         <div class="results-heading">
           <div>
             <p class="section-kicker">Account</p>

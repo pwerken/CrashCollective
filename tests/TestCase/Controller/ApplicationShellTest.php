@@ -72,6 +72,16 @@ class ApplicationShellTest extends TestCase
             'update account' => ['patch', '/api/v1/account'],
             'issue plugin key' => ['post', '/api/v1/account/plugin-access-key'],
             'revoke plugin key' => ['delete', '/api/v1/account/plugin-access-key'],
+            'create crash' => ['post', '/api/v1/crashes'],
+            'update membership' => [
+                'patch',
+                '/api/v1/crashes/1/members/1',
+            ],
+            'remove membership' => [
+                'delete',
+                '/api/v1/crashes/1/members/1',
+            ],
+            'leave crash' => ['delete', '/api/v1/crashes/1/members/current'],
         ];
     }
 
