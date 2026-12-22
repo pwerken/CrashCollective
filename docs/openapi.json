@@ -73,6 +73,9 @@
             "$ref": "#/components/parameters/BodyId"
           },
           {
+            "$ref": "#/components/parameters/BodyRecordId"
+          },
+          {
             "$ref": "#/components/parameters/LocationKey"
           },
           {
@@ -95,6 +98,252 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BookmarkCollection"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationProblem"
+          }
+        }
+      }
+    },
+    "/bookmark-facets": {
+      "get": {
+        "tags": [
+          "Bookmarks"
+        ],
+        "summary": "List contextual bookmark filter values",
+        "operationId": "listBookmarkFacets",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Scope"
+          },
+          {
+            "$ref": "#/components/parameters/CrashId"
+          },
+          {
+            "$ref": "#/components/parameters/SystemAddress"
+          },
+          {
+            "$ref": "#/components/parameters/SystemName"
+          },
+          {
+            "$ref": "#/components/parameters/BodyId"
+          },
+          {
+            "$ref": "#/components/parameters/BodyRecordId"
+          },
+          {
+            "$ref": "#/components/parameters/LocationKey"
+          },
+          {
+            "$ref": "#/components/parameters/Commodity"
+          },
+          {
+            "$ref": "#/components/parameters/Density"
+          },
+          {
+            "$ref": "#/components/parameters/Amount"
+          },
+          {
+            "$ref": "#/components/parameters/Rigs"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Distinct values compatible with the other filters.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookmarkFacetsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationProblem"
+          }
+        }
+      }
+    },
+    "/systems": {
+      "get": {
+        "tags": [
+          "Bookmarks"
+        ],
+        "summary": "Search accessible bookmark systems",
+        "operationId": "listBookmarkSystems",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/Scope"
+          },
+          {
+            "$ref": "#/components/parameters/CrashId"
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "description": "Case-insensitive system name contains match.",
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Commodity"
+          },
+          {
+            "$ref": "#/components/parameters/Density"
+          },
+          {
+            "$ref": "#/components/parameters/Amount"
+          },
+          {
+            "$ref": "#/components/parameters/Rigs"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A cursor page of system summaries.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemSummaryCollection"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationProblem"
+          }
+        }
+      }
+    },
+    "/bodies": {
+      "get": {
+        "tags": [
+          "Bookmarks"
+        ],
+        "summary": "List accessible bookmark bodies",
+        "operationId": "listBookmarkBodies",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/Scope"
+          },
+          {
+            "$ref": "#/components/parameters/CrashId"
+          },
+          {
+            "$ref": "#/components/parameters/SystemAddress"
+          },
+          {
+            "$ref": "#/components/parameters/SystemName"
+          },
+          {
+            "$ref": "#/components/parameters/Commodity"
+          },
+          {
+            "$ref": "#/components/parameters/Density"
+          },
+          {
+            "$ref": "#/components/parameters/Amount"
+          },
+          {
+            "$ref": "#/components/parameters/Rigs"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A cursor page of body summaries.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BodySummaryCollection"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationProblem"
+          }
+        }
+      }
+    },
+    "/bodies/{bodyId}/locations": {
+      "get": {
+        "tags": [
+          "Bookmarks"
+        ],
+        "summary": "List bookmark locations for one body",
+        "operationId": "listBodyBookmarkLocations",
+        "parameters": [
+          {
+            "name": "bodyId",
+            "in": "path",
+            "required": true,
+            "description": "Internal body record ID.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/Scope"
+          },
+          {
+            "$ref": "#/components/parameters/CrashId"
+          },
+          {
+            "$ref": "#/components/parameters/Commodity"
+          },
+          {
+            "$ref": "#/components/parameters/Density"
+          },
+          {
+            "$ref": "#/components/parameters/Amount"
+          },
+          {
+            "$ref": "#/components/parameters/Rigs"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A cursor page of location summaries.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationSummaryCollection"
                 }
               }
             }
@@ -253,6 +502,15 @@
       "BodyId": {
         "name": "body_id",
         "in": "query",
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "BodyRecordId": {
+        "name": "body_record_id",
+        "in": "query",
+        "description": "Internal body record ID returned by body summaries.",
         "schema": {
           "type": "integer",
           "minimum": 1
@@ -447,6 +705,175 @@
           }
         }
       },
+      "BookmarkFacetsResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "commodities",
+              "densities",
+              "amounts",
+              "rigs"
+            ],
+            "properties": {
+              "commodities": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "densities": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "amounts": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "rigs": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      },
+      "SystemSummaryCollection": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SystemSummary"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/CursorMeta"
+          }
+        }
+      },
+      "BodySummaryCollection": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BodySummary"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/CursorMeta"
+          }
+        }
+      },
+      "LocationSummaryCollection": {
+        "type": "object",
+        "required": ["data", "meta"],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LocationSummary"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/CursorMeta"
+          }
+        }
+      },
+      "CursorMeta": {
+        "type": "object",
+        "required": ["next_cursor"],
+        "properties": {
+          "next_cursor": {
+            "type": ["string", "null"]
+          }
+        }
+      },
+      "SystemSummary": {
+        "type": "object",
+        "required": [
+          "system_address",
+          "system_name",
+          "body_count",
+          "bookmark_count"
+        ],
+        "properties": {
+          "system_address": {
+            "type": ["integer", "null"]
+          },
+          "system_name": {
+            "type": "string"
+          },
+          "body_count": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "bookmark_count": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "BodySummary": {
+        "type": "object",
+        "required": [
+          "body_record_id",
+          "body_id",
+          "body_name",
+          "location_count",
+          "bookmark_count"
+        ],
+        "properties": {
+          "body_record_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "body_id": {
+            "type": ["integer", "null"]
+          },
+          "body_name": {
+            "type": "string"
+          },
+          "location_count": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "bookmark_count": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "LocationSummary": {
+        "type": "object",
+        "required": [
+          "location_key",
+          "bookmark_count"
+        ],
+        "properties": {
+          "location_key": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "bookmark_count": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
       "Bookmark": {
         "type": "object",
         "required": [
@@ -455,6 +882,7 @@
           "system_address",
           "system_name",
           "body_id",
+          "body_record_id",
           "body_name",
           "location_key",
           "commander",

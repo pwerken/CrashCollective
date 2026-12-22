@@ -116,13 +116,18 @@ Join requests accept `{"method": "public"}` or `{"method": "token", "token": "..
 | `GET /api/v1/bookmarks` | List accessible source and crash bookmarks as separate records. |
 | `GET /api/v1/bookmarks/{depositId}` | Read one accessible bookmark. |
 | `DELETE /api/v1/bookmarks/{depositId}` | Remove the current player's source bookmark. Do not allow this method on crash bookmarks. |
+| `GET /api/v1/bookmark-facets` | List contextual values for bookmark filter controls. |
 | `GET /api/v1/crashes/{crashId}/sharing` | Read the current player's sharing settings for that crash. |
 | `PUT /api/v1/crashes/{crashId}/sharing` | Replace the current player's `share_everything` and attribution override settings. |
 | `GET /api/v1/crashes/{crashId}/sharing/include-rules` | List the current player's include rules for that crash. |
 | `POST /api/v1/crashes/{crashId}/sharing/include-rules` | Add a system, body, location, or source-bookmark include rule. |
 | `DELETE /api/v1/crashes/{crashId}/sharing/include-rules/{ruleId}` | Remove an include rule. |
 
-`GET /api/v1/bookmarks` supports `scope=all|personal|crash`, `crash_id`, `system_address`, `system_name`, `body_id`, `location_key`, `commodity`, `density`, `amount`, and `rigs`. The `density` values are `High`, `Medium`, and `Low`. The `amount` values are `High`, `Medium`, `Low`, and `Depleted`. A `rigs` value from 1 through 6 matches that count and higher counts. Only expose bookmarks the player can access. Combine selected filters with AND. Browsing and maps use the same accessible data; the API does not provide a galaxy-wide map.
+`GET /api/v1/bookmarks` supports `scope=all|personal|crash`, `crash_id`, `system_address`, `system_name`, `body_id`, `body_record_id`, `location_key`, `commodity`, `density`, `amount`, and `rigs`. The `body_record_id` filter uses the stable body record ID returned by body summaries. The `density` values are `High`, `Medium`, and `Low`. The `amount` values are `High`, `Medium`, `Low`, and `Depleted`. A `rigs` value from 1 through 6 matches that count and higher counts. Only expose bookmarks the player can access. Combine selected filters with AND. Browsing and maps use the same accessible data; the API does not provide a galaxy-wide map.
+
+Bookmark browsing uses one bounded page at a time. `GET /api/v1/systems`, `GET /api/v1/bodies`, and `GET /api/v1/bodies/{bodyId}/locations` return cursor-paged summaries with bookmark counts. The client shall load a level only when the player opens it. It shall close the previous open sibling when the player opens another system or body.
+
+`GET /api/v1/bookmark-facets` returns distinct commodity, density, amount, and rig values that match the current scope and other selected filters. Each facet omits its own current filter so the control can offer another compatible value. Facet responses contain values, not bookmark rows.
 
 An include-rule request has `target_type` and the matching target field: system identity, `body_id`, `body_id` plus `location_key`, or `source_deposit_id`. Sharing settings accept `share_everything` and `attribution_override`.
 
@@ -148,7 +153,7 @@ Manual body updates may change only the fields the player entered. Clients canno
 
 Manual planet type and count values are shared body data. The latest manual write wins for each field until Spansh provides that field. A successful count lookup provides both a count and a planet type. Record both as Spansh values, replacing manual values if present. Treat a response with a count but no valid planet type as incomplete; do not save either value from that response. If Spansh provides a valid planet type but no count, retain the type and allow manual count entry. A `PATCH` that attempts to clear or change a Spansh value returns `409 Conflict` without changing either field. A player can still update a field that Spansh has not provided.
 
-`GET /api/v1/systems` accepts a text `query`. `GET /api/v1/bodies` accepts `system_address` or `system_name`. Both return only entries associated with bookmarks or location records the current player can access. System results are grouped from body records; they do not grant access to deposits. A location list includes known numbered locations, available bookmark counts, and commodity-record presence. It may include `location_key=0` for unassigned bookmarks, but no commodity report is available for that key.
+`GET /api/v1/systems` accepts a text `query`. `GET /api/v1/bodies` accepts `system_address` or exact `system_name`. Both return only entries associated with bookmarks or location records the current player can access. System results are grouped from body records; they do not grant access to deposits. A location list includes known numbered locations, available bookmark counts, and commodity-record presence. It may include `location_key=0` for unassigned bookmarks, but no commodity report is available for that key.
 
 ## 8 Location commodity resources
 

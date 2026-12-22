@@ -17,6 +17,22 @@ return function (RouteBuilder $routes): void {
                 'controller' => 'Bookmarks',
                 'action' => 'index',
             ]);
+            $v1->get('/bookmark-facets', [
+                'controller' => 'Bookmarks',
+                'action' => 'facets',
+            ]);
+            $v1->get('/systems', [
+                'controller' => 'Bookmarks',
+                'action' => 'systems',
+            ]);
+            $v1->get('/bodies', [
+                'controller' => 'Bookmarks',
+                'action' => 'bodies',
+            ]);
+            $v1->get('/bodies/{id}/locations', [
+                'controller' => 'Bookmarks',
+                'action' => 'locations',
+            ])->setPass(['id']);
             $v1->get('/bookmarks/{id}', [
                 'controller' => 'Bookmarks',
                 'action' => 'view',

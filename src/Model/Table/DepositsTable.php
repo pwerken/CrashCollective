@@ -164,6 +164,7 @@ class DepositsTable extends Table
      * @param int|null $system_address System address filter.
      * @param string|null $system_name System name filter.
      * @param int|null $body_id Body ID filter.
+     * @param int|null $body_record_id Internal body record filter.
      * @param int|null $location_key Location key filter.
      * @param string|null $commodity Commodity filter.
      * @param string|null $density Density filter.
@@ -179,6 +180,7 @@ class DepositsTable extends Table
         ?int $system_address = null,
         ?string $system_name = null,
         ?int $body_id = null,
+        ?int $body_record_id = null,
         ?int $location_key = null,
         ?string $commodity = null,
         ?string $density = null,
@@ -186,7 +188,7 @@ class DepositsTable extends Table
         ?int $rigs = null,
     ): SelectQuery {
         $query
-            ->contain(['Bodies'])
+            ->innerJoinWith('Bodies')
             ->where([
                 'Deposits.account_id' => $account_id,
                 'Deposits.deposit_type' => 'source',
@@ -199,6 +201,7 @@ class DepositsTable extends Table
         $filters = [
             'Bodies.system_address' => $system_address,
             'Bodies.body_id' => $body_id,
+            'Deposits.body_record_id' => $body_record_id,
             'Deposits.location' => $location_key,
             'Deposits.material' => $commodity,
             'Deposits.density' => $density,

@@ -5,6 +5,8 @@
 - Search the account's own bookmarks and crash bookmarks from current memberships only. Public discovery never grants non-members access to crash bookmarks.
 - Keep server-side authorization in the query path; filtering the UI is not an access-control boundary.
 - Support filtering by uploaded deposit attributes, including system, body, commodity, rig size, and other exposed fields. Multiple selected filters combine with AND.
+- Browse through cursor-paged system, body, and location summaries. Load each level only when the player opens it. Keep one open system, body, and location; opening a sibling closes the previous open item.
+- Load filter-control values from distinct authorized aggregates. Do not derive controls by downloading bookmark pages.
 - Browse by system, body, and the `location` stored on deposits. Present list and map views for a numbered deposit location; `location = 0` is an unassigned list-only bucket. Deposit browsing does not use or create rows in the `locations` table.
 - Use typed fields for filtering and preserve the original uploaded payload for display of other supported fields.
 - Keep personal bookmarks and each crash's independent bookmark collection distinguishable in the website, even if RhinoSpotter merges matching downloads locally.

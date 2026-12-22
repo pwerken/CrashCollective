@@ -99,6 +99,9 @@ class BookmarksControllerTest extends TestCase
         ];
         $connection->delete('plugin_feed_events', ['account_id IN' => $accountIds]);
         $connection->delete('deposits', ['account_id IN' => $accountIds]);
+        $connection->delete('bodies', [
+            'identity_key LIKE' => 'browser-hierarchy-%',
+        ]);
         $connection->delete('bodies', ['identity_key' => 'browser-body']);
         $connection->delete('accounts', ['email IN' => [
             self::ACCOUNT_EMAIL,
@@ -201,6 +204,120 @@ class BookmarksControllerTest extends TestCase
         $this->assertSame('High', $body['data'][0]['density']);
         $this->assertSame('Medium', $body['data'][0]['amount']);
         $this->assertSame(5, $body['data'][0]['rigs']);
+    }
+
+    public function testHierarchyEndpointsReturnBoundedAccessiblePages(): void
+    {
+        $accountId = $this->accountId(self::ACCOUNT_EMAIL);
+        $otherAccountId = $this->accountId(self::OTHER_ACCOUNT_EMAIL);
+        $secondBodyId = $this->createHierarchyBody(
+            'browser-hierarchy-body',
+            123456,
+            'Browser System',
+            8,
+            'Browser Body 4',
+        );
+        $privateBodyId = $this->createHierarchyBody(
+            'browser-hierarchy-private',
+            987654,
+            'Private Other System',
+            1,
+            'Private Body',
+        );
+        $this->createDeposit($accountId, $secondBodyId, 100);
+        $this->createDeposit($accountId, $secondBodyId, 101);
+        $this->createDeposit($otherAccountId, $privateBodyId, 102);
+
+        $this->get('/api/v1/systems?' . http_build_query([
+            'query' => 'Browser',
+            'limit' => '1',
+        ]));
+
+        $this->assertResponseOk();
+        $systems = $this->responseBody();
+        $this->assertCount(1, $systems['data']);
+        $this->assertNull($systems['meta']['next_cursor']);
+        $this->assertSame('Browser System', $systems['data'][0]['system_name']);
+        $this->assertSame(2, $systems['data'][0]['body_count']);
+        $this->assertSame(30, $systems['data'][0]['bookmark_count']);
+
+        $this->get('/api/v1/systems?query=Private');
+        $this->assertResponseOk();
+        $this->assertSame([], $this->responseBody()['data']);
+
+        $this->get('/api/v1/bodies?' . http_build_query([
+            'system_address' => '123456',
+            'limit' => '1',
+        ]));
+
+        $this->assertResponseOk();
+        $firstBodyPage = $this->responseBody();
+        $this->assertCount(1, $firstBodyPage['data']);
+        $this->assertSame('Browser Body 3', $firstBodyPage['data'][0]['body_name']);
+        $this->assertSame(28, $firstBodyPage['data'][0]['bookmark_count']);
+        $this->assertIsString($firstBodyPage['meta']['next_cursor']);
+
+        $this->get('/api/v1/bodies?' . http_build_query([
+            'system_address' => '123456',
+            'limit' => '1',
+            'cursor' => $firstBodyPage['meta']['next_cursor'],
+        ]));
+
+        $this->assertResponseOk();
+        $secondBodyPage = $this->responseBody();
+        $this->assertSame(
+            $secondBodyId,
+            $secondBodyPage['data'][0]['body_record_id'],
+        );
+        $this->assertSame(2, $secondBodyPage['data'][0]['bookmark_count']);
+        $this->assertNull($secondBodyPage['meta']['next_cursor']);
+
+        $this->get("/api/v1/bodies/{$secondBodyId}/locations?limit=1");
+
+        $this->assertResponseOk();
+        $firstLocationPage = $this->responseBody();
+        $this->assertSame(100, $firstLocationPage['data'][0]['location_key']);
+        $this->assertSame(1, $firstLocationPage['data'][0]['bookmark_count']);
+        $this->assertIsString($firstLocationPage['meta']['next_cursor']);
+
+        $this->get("/api/v1/bodies/{$secondBodyId}/locations?" . http_build_query([
+            'limit' => '1',
+            'cursor' => $firstLocationPage['meta']['next_cursor'],
+        ]));
+
+        $this->assertResponseOk();
+        $this->assertSame(
+            101,
+            $this->responseBody()['data'][0]['location_key'],
+        );
+
+        $this->get('/api/v1/bookmarks?' . http_build_query([
+            'body_record_id' => $secondBodyId,
+            'location_key' => 100,
+        ]));
+
+        $this->assertResponseOk();
+        $this->assertCount(1, $this->responseBody()['data']);
+        $this->assertSame(
+            $secondBodyId,
+            $this->responseBody()['data'][0]['body_record_id'],
+        );
+    }
+
+    public function testHierarchyFiltersKeepFacetValuesContextual(): void
+    {
+        $this->get('/api/v1/bookmark-facets?' . http_build_query([
+            'commodity' => 'Monazite',
+            'density' => 'High',
+            'amount' => 'Medium',
+        ]));
+
+        $this->assertResponseOk();
+        $facets = $this->responseBody()['data'];
+        $this->assertSame(['Monazite'], $facets['commodities']);
+        $this->assertSame(['High'], $facets['densities']);
+        $this->assertSame(['Medium'], $facets['amounts']);
+        $this->assertSame([5, 6], $facets['rigs']);
     }
 
     public function testSystemFilterMatchesTextAsItIsTyped(): void
@@ -492,6 +609,40 @@ class BookmarksControllerTest extends TestCase
             ->select(['id'])
             ->from('bodies')
             ->where(['identity_key' => 'browser-body'])
+            ->execute()
+            ->fetch('assoc');
+
+        return (int)$row['id'];
+    }
+
+    /**
+     * @param string $identityKey Body identity key.
+     * @param int $systemAddress System address.
+     * @param string $systemName System name.
+     * @param int $bodyId RhinoSpotter body ID.
+     * @param string $bodyName Body name.
+     * @return int
+     */
+    private function createHierarchyBody(
+        string $identityKey,
+        int $systemAddress,
+        string $systemName,
+        int $bodyId,
+        string $bodyName,
+    ): int {
+        $connection = ConnectionManager::get('test');
+        $connection->insert('bodies', [
+            'identity_key' => $identityKey,
+            'system_address' => $systemAddress,
+            'system' => $systemName,
+            'body_id' => $bodyId,
+            'body' => $bodyName,
+        ]);
+
+        $row = $connection->selectQuery()
+            ->select(['id'])
+            ->from('bodies')
+            ->where(['identity_key' => $identityKey])
             ->execute()
             ->fetch('assoc');
 

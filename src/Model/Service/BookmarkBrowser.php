@@ -7,6 +7,7 @@ use App\Model\Entity\Account;
 use App\Model\Entity\Deposit;
 use App\Model\Exception\InvalidBookmarkCursorException;
 use Cake\Chronos\Chronos;
+use Cake\ORM\Query\SelectQuery;
 use Cake\ORM\TableRegistry;
 use DateTimeInterface;
 use JsonException;
@@ -32,6 +33,7 @@ final class BookmarkBrowser
      *     system_address?: int,
      *     system_name?: string,
      *     body_id?: int,
+     *     body_record_id?: int,
      *     location_key?: int,
      *     commodity?: string,
      *     density?: string,
@@ -56,6 +58,7 @@ final class BookmarkBrowser
         $deposits = TableRegistry::getTableLocator()->get('Deposits');
         $finderOptions = $filters + ['account_id' => (int)$account->id];
         $page = $deposits->find('browser', ...$finderOptions)
+            ->contain(['Bodies'])
             ->where([
                 'Deposits.id >' => $afterId,
             ])
@@ -91,12 +94,282 @@ final class BookmarkBrowser
         /** @var \App\Model\Table\DepositsTable $deposits */
         $deposits = TableRegistry::getTableLocator()->get('Deposits');
         $deposit = $deposits->find('browser', account_id: (int)$account->id)
+            ->contain(['Bodies'])
             ->where([
                 'Deposits.id' => $depositId,
             ])
             ->first();
 
         return $deposit === null ? null : $this->bookmarkData($deposit);
+    }
+
+    /**
+     * Read a cursor page of accessible systems.
+     *
+     * @param \App\Model\Entity\Account $account Authorized account.
+     * @param string|null $cursor Opaque cursor from the previous page.
+     * @param int $limit Maximum number of records.
+     * @param array<string, int|string> $filters Browser filters.
+     * @return array{
+     *     data: list<array<string, int|string|null>>,
+     *     next_cursor: string|null
+     * }
+     */
+    public function systems(
+        Account $account,
+        ?string $cursor,
+        int $limit,
+        array $filters = [],
+    ): array {
+        $after = $cursor === null ? null : $this->decodeSystemCursor($cursor);
+        $query = $this->browserQuery($account, $filters);
+        if ($after !== null) {
+            if ($after['address'] === null) {
+                $query->where([
+                    'OR' => [
+                        ['Bodies.system >' => $after['name']],
+                        [
+                            'Bodies.system' => $after['name'],
+                            'Bodies.system_address IS NOT' => null,
+                        ],
+                    ],
+                ]);
+            } else {
+                $query->where([
+                    'OR' => [
+                        ['Bodies.system >' => $after['name']],
+                        [
+                            'Bodies.system' => $after['name'],
+                            'Bodies.system_address >' => $after['address'],
+                        ],
+                    ],
+                ]);
+            }
+        }
+
+        $rows = $query
+            ->select([
+                'system_address' => 'Bodies.system_address',
+                'system_name' => 'Bodies.system',
+                'body_count' => $query->expr('COUNT(DISTINCT Bodies.id)'),
+                'bookmark_count' => $query->func()->count('Deposits.id'),
+            ])
+            ->groupBy(['Bodies.system_address', 'Bodies.system'])
+            ->orderBy([
+                'Bodies.system' => 'ASC',
+                'Bodies.system_address' => 'ASC',
+            ])
+            ->limit($limit + 1)
+            ->disableHydration()
+            ->all()
+            ->toArray();
+        $page = $this->pageRows($rows, $limit);
+        $last = end($page);
+
+        return [
+            'data' => array_map(static fn(array $row): array => [
+                'system_address' => $row['system_address'] === null
+                    ? null
+                    : (int)$row['system_address'],
+                'system_name' => (string)$row['system_name'],
+                'body_count' => (int)$row['body_count'],
+                'bookmark_count' => (int)$row['bookmark_count'],
+            ], $page),
+            'next_cursor' => count($rows) > $limit && is_array($last)
+                ? $this->encodeSummaryCursor([
+                    'kind' => 'system',
+                    'name' => (string)$last['system_name'],
+                    'address' => $last['system_address'] === null
+                        ? null
+                        : (int)$last['system_address'],
+                ])
+                : null,
+        ];
+    }
+
+    /**
+     * Read a cursor page of accessible bodies.
+     *
+     * @param \App\Model\Entity\Account $account Authorized account.
+     * @param string|null $cursor Opaque cursor from the previous page.
+     * @param int $limit Maximum number of records.
+     * @param array<string, int|string> $filters Browser filters.
+     * @return array{
+     *     data: list<array<string, int|string|null>>,
+     *     next_cursor: string|null
+     * }
+     */
+    public function bodies(
+        Account $account,
+        ?string $cursor,
+        int $limit,
+        array $filters = [],
+    ): array {
+        $after = $cursor === null ? null : $this->decodeBodyCursor($cursor);
+        $queryFilters = $filters;
+        $exactSystemName = null;
+        if (
+            !isset($queryFilters['system_address'])
+            && isset($queryFilters['system_name'])
+        ) {
+            $exactSystemName = (string)$queryFilters['system_name'];
+            unset($queryFilters['system_name']);
+        }
+        $query = $this->browserQuery($account, $queryFilters);
+        if ($exactSystemName !== null) {
+            $query->where(['Bodies.system' => $exactSystemName]);
+        }
+        if ($after !== null) {
+            $query->where([
+                'OR' => [
+                    ['Bodies.body >' => $after['name']],
+                    [
+                        'Bodies.body' => $after['name'],
+                        'Bodies.id >' => $after['id'],
+                    ],
+                ],
+            ]);
+        }
+
+        $rows = $query
+            ->select([
+                'body_record_id' => 'Bodies.id',
+                'body_id' => 'Bodies.body_id',
+                'body_name' => 'Bodies.body',
+                'location_count' => $query->expr(
+                    'COUNT(DISTINCT Deposits.location)',
+                ),
+                'bookmark_count' => $query->func()->count('Deposits.id'),
+            ])
+            ->groupBy([
+                'Bodies.id',
+                'Bodies.body_id',
+                'Bodies.body',
+            ])
+            ->orderBy([
+                'Bodies.body' => 'ASC',
+                'Bodies.id' => 'ASC',
+            ])
+            ->limit($limit + 1)
+            ->disableHydration()
+            ->all()
+            ->toArray();
+        $page = $this->pageRows($rows, $limit);
+        $last = end($page);
+
+        return [
+            'data' => array_map(static fn(array $row): array => [
+                'body_record_id' => (int)$row['body_record_id'],
+                'body_id' => $row['body_id'] === null ? null : (int)$row['body_id'],
+                'body_name' => (string)$row['body_name'],
+                'location_count' => (int)$row['location_count'],
+                'bookmark_count' => (int)$row['bookmark_count'],
+            ], $page),
+            'next_cursor' => count($rows) > $limit && is_array($last)
+                ? $this->encodeSummaryCursor([
+                    'kind' => 'body',
+                    'name' => (string)$last['body_name'],
+                    'id' => (int)$last['body_record_id'],
+                ])
+                : null,
+        ];
+    }
+
+    /**
+     * Read a cursor page of accessible locations for one body.
+     *
+     * @param \App\Model\Entity\Account $account Authorized account.
+     * @param int $bodyRecordId Internal body record ID.
+     * @param string|null $cursor Opaque cursor from the previous page.
+     * @param int $limit Maximum number of records.
+     * @param array<string, int|string> $filters Browser filters.
+     * @return array{
+     *     data: list<array{location_key: int, bookmark_count: int}>,
+     *     next_cursor: string|null
+     * }
+     */
+    public function locations(
+        Account $account,
+        int $bodyRecordId,
+        ?string $cursor,
+        int $limit,
+        array $filters = [],
+    ): array {
+        $after = $cursor === null ? null : $this->decodeLocationCursor($cursor);
+        $query = $this->browserQuery(
+            $account,
+            $filters + ['body_record_id' => $bodyRecordId],
+        );
+        if ($after !== null) {
+            $query->where(['Deposits.location >' => $after]);
+        }
+
+        $rows = $query
+            ->select([
+                'location_key' => 'Deposits.location',
+                'bookmark_count' => $query->func()->count('Deposits.id'),
+            ])
+            ->groupBy(['Deposits.location'])
+            ->orderBy(['Deposits.location' => 'ASC'])
+            ->limit($limit + 1)
+            ->disableHydration()
+            ->all()
+            ->toArray();
+        $page = $this->pageRows($rows, $limit);
+        $last = end($page);
+
+        return [
+            'data' => array_map(static fn(array $row): array => [
+                'location_key' => (int)$row['location_key'],
+                'bookmark_count' => (int)$row['bookmark_count'],
+            ], $page),
+            'next_cursor' => count($rows) > $limit && is_array($last)
+                ? $this->encodeSummaryCursor([
+                    'kind' => 'location',
+                    'location' => (int)$last['location_key'],
+                ])
+                : null,
+        ];
+    }
+
+    /**
+     * Read available values for browser filter controls.
+     *
+     * @param \App\Model\Entity\Account $account Authorized account.
+     * @param array<string, int|string> $filters Browser filters.
+     * @return array<string, list<int|string>>
+     */
+    public function facets(Account $account, array $filters = []): array
+    {
+        return [
+            'commodities' => $this->facetValues(
+                $account,
+                $filters,
+                'commodity',
+                'Deposits.material',
+            ),
+            'densities' => $this->facetValues(
+                $account,
+                $filters,
+                'density',
+                'Deposits.density',
+            ),
+            'amounts' => $this->facetValues(
+                $account,
+                $filters,
+                'amount',
+                'Deposits.amount',
+            ),
+            'rigs' => array_map(
+                intval(...),
+                $this->facetValues(
+                    $account,
+                    $filters,
+                    'rigs',
+                    'Deposits.rigs',
+                ),
+            ),
+        ];
     }
 
     /**
@@ -118,6 +391,7 @@ final class BookmarkBrowser
                 : (int)$body->system_address,
             'system_name' => $body->system,
             'body_id' => $body->body_id === null ? null : (int)$body->body_id,
+            'body_record_id' => (int)$body->id,
             'body_name' => $body->body,
             'location_key' => (int)$deposit->location,
             'commander' => $deposit->commander,
@@ -165,6 +439,15 @@ final class BookmarkBrowser
     }
 
     /**
+     * @param array<string, int|string|null> $value Cursor payload.
+     * @return string
+     */
+    private function encodeSummaryCursor(array $value): string
+    {
+        return $this->encodeCursorPayload(['version' => 2] + $value);
+    }
+
+    /**
      * @param string $cursor Encoded cursor.
      * @return int
      * @throws \App\Model\Exception\InvalidBookmarkCursorException
@@ -201,5 +484,166 @@ final class BookmarkBrowser
         }
 
         return $value['id'];
+    }
+
+    /**
+     * @param array<string, int|string|null> $value Cursor payload.
+     * @return string
+     */
+    private function encodeCursorPayload(array $value): string
+    {
+        $json = json_encode(
+            $value,
+            JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES,
+        );
+
+        return rtrim(strtr(base64_encode($json), '+/', '-_'), '=');
+    }
+
+    /**
+     * @param string $cursor Encoded cursor.
+     * @return array<string, int|string|null>
+     */
+    private function decodeSummaryCursor(string $cursor): array
+    {
+        if ($cursor === '' || preg_match('/\A[A-Za-z0-9_-]+\z/', $cursor) !== 1) {
+            throw new InvalidBookmarkCursorException('The cursor is malformed.');
+        }
+
+        $padding = (4 - strlen($cursor) % 4) % 4;
+        $json = base64_decode(
+            strtr($cursor, '-_', '+/') . str_repeat('=', $padding),
+            true,
+        );
+        if ($json === false) {
+            throw new InvalidBookmarkCursorException('The cursor is malformed.');
+        }
+
+        try {
+            $value = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            throw new InvalidBookmarkCursorException('The cursor is malformed.');
+        }
+
+        if (!is_array($value) || ($value['version'] ?? null) !== 2) {
+            throw new InvalidBookmarkCursorException('The cursor is malformed.');
+        }
+
+        return $value;
+    }
+
+    /**
+     * @param string $cursor Encoded cursor.
+     * @return array{name: string, address: int|null}
+     */
+    private function decodeSystemCursor(string $cursor): array
+    {
+        $value = $this->decodeSummaryCursor($cursor);
+        if (
+            array_keys($value) !== ['version', 'kind', 'name', 'address']
+            || $value['kind'] !== 'system'
+            || !is_string($value['name'])
+            || (
+                $value['address'] !== null
+                && (!is_int($value['address']) || $value['address'] < 1)
+            )
+        ) {
+            throw new InvalidBookmarkCursorException('The cursor is malformed.');
+        }
+
+        return ['name' => $value['name'], 'address' => $value['address']];
+    }
+
+    /**
+     * @param string $cursor Encoded cursor.
+     * @return array{name: string, id: int}
+     */
+    private function decodeBodyCursor(string $cursor): array
+    {
+        $value = $this->decodeSummaryCursor($cursor);
+        if (
+            array_keys($value) !== ['version', 'kind', 'name', 'id']
+            || $value['kind'] !== 'body'
+            || !is_string($value['name'])
+            || !is_int($value['id'])
+            || $value['id'] < 1
+        ) {
+            throw new InvalidBookmarkCursorException('The cursor is malformed.');
+        }
+
+        return ['name' => $value['name'], 'id' => $value['id']];
+    }
+
+    /**
+     * @param string $cursor Encoded cursor.
+     * @return int
+     */
+    private function decodeLocationCursor(string $cursor): int
+    {
+        $value = $this->decodeSummaryCursor($cursor);
+        if (
+            array_keys($value) !== ['version', 'kind', 'location']
+            || $value['kind'] !== 'location'
+            || !is_int($value['location'])
+            || $value['location'] < 0
+        ) {
+            throw new InvalidBookmarkCursorException('The cursor is malformed.');
+        }
+
+        return $value['location'];
+    }
+
+    /**
+     * @param \App\Model\Entity\Account $account Authorized account.
+     * @param array<string, int|string> $filters Browser filters.
+     * @return \Cake\ORM\Query\SelectQuery
+     */
+    private function browserQuery(Account $account, array $filters): SelectQuery
+    {
+        /** @var \App\Model\Table\DepositsTable $deposits */
+        $deposits = TableRegistry::getTableLocator()->get('Deposits');
+        $options = $filters + ['account_id' => (int)$account->id];
+
+        return $deposits->find('browser', ...$options);
+    }
+
+    /**
+     * @param list<array<string, mixed>> $rows Query rows.
+     * @param int $limit Page size.
+     * @return list<array<string, mixed>>
+     */
+    private function pageRows(array $rows, int $limit): array
+    {
+        return array_slice($rows, 0, $limit);
+    }
+
+    /**
+     * @param \App\Model\Entity\Account $account Authorized account.
+     * @param array<string, int|string> $filters Browser filters.
+     * @param string $filterName Filter dimension to omit.
+     * @param string $column Selected column.
+     * @return list<int|string>
+     */
+    private function facetValues(
+        Account $account,
+        array $filters,
+        string $filterName,
+        string $column,
+    ): array {
+        unset($filters[$filterName]);
+        $query = $this->browserQuery($account, $filters);
+        $rows = $query
+            ->select(['value' => $column])
+            ->distinct()
+            ->where([$column . ' IS NOT' => null])
+            ->orderBy([$column => 'ASC'])
+            ->disableHydration()
+            ->all()
+            ->toArray();
+
+        return array_map(
+            static fn(array $row): int|string => $row['value'],
+            $rows,
+        );
     }
 }

@@ -64,6 +64,202 @@ class BookmarksController extends AppController
     }
 
     /**
+     * Return systems that have accessible bookmarks matching the filters.
+     *
+     * @return \Cake\Http\Response
+     */
+    public function systems(): Response
+    {
+        $account = (new AccountSessionManager())->currentAccount();
+        if ($account === null) {
+            return $this->problemResponse(
+                401,
+                'https://crashcollective.invalid/problems/authentication-required',
+                'Authentication required',
+                'The browser API requires an authenticated account.',
+            );
+        }
+
+        $errors = $this->paginationErrors([
+            'limit',
+            'cursor',
+            'scope',
+            'crash_id',
+            'query',
+            'commodity',
+            'density',
+            'amount',
+            'rigs',
+        ]);
+        if ($errors !== []) {
+            return $this->validationProblem($errors);
+        }
+
+        $filters = $this->filters();
+        $query = $this->request->getQuery('query');
+        if (is_string($query) && $query !== '') {
+            $filters['system_name'] = $query;
+        }
+
+        try {
+            $page = (new BookmarkBrowser())->systems(
+                $account,
+                $this->cursor(),
+                $this->limit(),
+                $filters,
+            );
+        } catch (InvalidBookmarkCursorException $exception) {
+            return $this->cursorValidationProblem($exception);
+        }
+
+        return $this->collectionResponse($page);
+    }
+
+    /**
+     * Return bodies that have accessible bookmarks matching the filters.
+     *
+     * @return \Cake\Http\Response
+     */
+    public function bodies(): Response
+    {
+        $account = (new AccountSessionManager())->currentAccount();
+        if ($account === null) {
+            return $this->problemResponse(
+                401,
+                'https://crashcollective.invalid/problems/authentication-required',
+                'Authentication required',
+                'The browser API requires an authenticated account.',
+            );
+        }
+
+        $errors = $this->paginationErrors([
+            'limit',
+            'cursor',
+            'scope',
+            'crash_id',
+            'system_address',
+            'system_name',
+            'commodity',
+            'density',
+            'amount',
+            'rigs',
+        ]);
+        if ($errors !== []) {
+            return $this->validationProblem($errors);
+        }
+
+        try {
+            $page = (new BookmarkBrowser())->bodies(
+                $account,
+                $this->cursor(),
+                $this->limit(),
+                $this->filters(),
+            );
+        } catch (InvalidBookmarkCursorException $exception) {
+            return $this->cursorValidationProblem($exception);
+        }
+
+        return $this->collectionResponse($page);
+    }
+
+    /**
+     * Return bookmark locations for one accessible body.
+     *
+     * @param string $id Internal body record ID.
+     * @return \Cake\Http\Response
+     */
+    public function locations(string $id): Response
+    {
+        $account = (new AccountSessionManager())->currentAccount();
+        if ($account === null) {
+            return $this->problemResponse(
+                401,
+                'https://crashcollective.invalid/problems/authentication-required',
+                'Authentication required',
+                'The browser API requires an authenticated account.',
+            );
+        }
+
+        if (preg_match('/\A[1-9][0-9]*\z/', $id) !== 1) {
+            return $this->validationProblem([[
+                'field' => 'body_id',
+                'code' => 'invalid',
+                'message' => 'The body ID shall be a positive integer.',
+            ]]);
+        }
+
+        $errors = $this->paginationErrors([
+            'limit',
+            'cursor',
+            'scope',
+            'crash_id',
+            'commodity',
+            'density',
+            'amount',
+            'rigs',
+        ]);
+        if ($errors !== []) {
+            return $this->validationProblem($errors);
+        }
+
+        try {
+            $page = (new BookmarkBrowser())->locations(
+                $account,
+                (int)$id,
+                $this->cursor(),
+                $this->limit(),
+                $this->filters(),
+            );
+        } catch (InvalidBookmarkCursorException $exception) {
+            return $this->cursorValidationProblem($exception);
+        }
+
+        return $this->collectionResponse($page);
+    }
+
+    /**
+     * Return compatible values for browser filter controls.
+     *
+     * @return \Cake\Http\Response
+     */
+    public function facets(): Response
+    {
+        $account = (new AccountSessionManager())->currentAccount();
+        if ($account === null) {
+            return $this->problemResponse(
+                401,
+                'https://crashcollective.invalid/problems/authentication-required',
+                'Authentication required',
+                'The browser API requires an authenticated account.',
+            );
+        }
+
+        $errors = $this->paginationErrors([
+            'scope',
+            'crash_id',
+            'system_address',
+            'system_name',
+            'body_id',
+            'body_record_id',
+            'location_key',
+            'commodity',
+            'density',
+            'amount',
+            'rigs',
+        ]);
+        if ($errors !== []) {
+            return $this->validationProblem($errors);
+        }
+
+        return $this->jsonResponse(200, [
+            'data' => (new BookmarkBrowser())->facets(
+                $account,
+                $this->filters(),
+            ),
+        ]);
+    }
+
+    /**
      * Return one bookmark visible to the current account.
      *
      * @param string $id Stable deposit ID.
@@ -146,10 +342,10 @@ class BookmarksController extends AppController
     /**
      * @return list<array{field: string, code: string, message: string}>
      */
-    private function paginationErrors(): array
+    private function paginationErrors(?array $supported = null): array
     {
         $errors = [];
-        $supported = [
+        $supported ??= [
             'limit',
             'cursor',
             'scope',
@@ -157,6 +353,7 @@ class BookmarksController extends AppController
             'system_address',
             'system_name',
             'body_id',
+            'body_record_id',
             'location_key',
             'commodity',
             'density',
@@ -210,14 +407,14 @@ class BookmarksController extends AppController
             ];
         }
 
-        foreach (['crash_id', 'body_id'] as $field) {
+        foreach (['crash_id', 'body_id', 'body_record_id'] as $field) {
             $this->validateIntegerQuery($errors, $field, 1);
         }
         $this->validateIntegerQuery($errors, 'system_address', 1);
         $this->validateIntegerQuery($errors, 'location_key', 0);
         $this->validateIntegerQuery($errors, 'rigs', 1, 6);
 
-        foreach (['system_name', 'commodity', 'density', 'amount'] as $field) {
+        foreach (['query', 'system_name', 'commodity', 'density', 'amount'] as $field) {
             $value = $this->request->getQuery($field);
             if (
                 $value !== null
@@ -307,6 +504,7 @@ class BookmarksController extends AppController
             'crash_id',
             'system_address',
             'body_id',
+            'body_record_id',
             'location_key',
             'rigs',
             ] as $field
@@ -327,6 +525,16 @@ class BookmarksController extends AppController
     }
 
     /**
+     * @return string|null
+     */
+    private function cursor(): ?string
+    {
+        $cursor = $this->request->getQuery('cursor');
+
+        return $cursor === null ? null : (string)$cursor;
+    }
+
+    /**
      * @return int
      */
     private function limit(): int
@@ -334,6 +542,35 @@ class BookmarksController extends AppController
         $limit = $this->request->getQuery('limit');
 
         return $limit === null ? 25 : (int)$limit;
+    }
+
+    /**
+     * @param array{
+     *     data: list<array<string, bool|float|int|string|null>>,
+     *     next_cursor: string|null
+     * } $page Cursor page.
+     * @return \Cake\Http\Response
+     */
+    private function collectionResponse(array $page): Response
+    {
+        return $this->jsonResponse(200, [
+            'data' => $page['data'],
+            'meta' => ['next_cursor' => $page['next_cursor']],
+        ]);
+    }
+
+    /**
+     * @param \App\Model\Exception\InvalidBookmarkCursorException $exception Invalid cursor.
+     * @return \Cake\Http\Response
+     */
+    private function cursorValidationProblem(
+        InvalidBookmarkCursorException $exception,
+    ): Response {
+        return $this->validationProblem([[
+            'field' => 'cursor',
+            'code' => 'invalid',
+            'message' => $exception->getMessage(),
+        ]]);
     }
 
     /**
