@@ -13,4 +13,16 @@ use Cake\ORM\Entity;
  */
 class CrashJoinToken extends Entity
 {
+    /**
+     * @var array<string, bool>
+     */
+    protected array $_accessible = [
+        '*' => false,
+        'crash_id' => true,
+        'token_type' => true,
+        'token_digest' => true,
+        'created_by' => true,
+        'use_policy' => true,
+        'expires_at' => true,
+    ];
 }

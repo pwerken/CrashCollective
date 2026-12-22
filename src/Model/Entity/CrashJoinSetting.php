@@ -12,4 +12,14 @@ use Cake\ORM\Entity;
  */
 class CrashJoinSetting extends Entity
 {
+    /**
+     * @var array<string, bool>
+     */
+    protected array $_accessible = [
+        '*' => false,
+        'crash_id' => true,
+        'link_enabled' => true,
+        'link_requires_approval' => true,
+        'public_join_requires_approval' => true,
+    ];
 }

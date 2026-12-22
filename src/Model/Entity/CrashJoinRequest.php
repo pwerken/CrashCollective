@@ -13,4 +13,18 @@ use Cake\ORM\Entity;
  */
 class CrashJoinRequest extends Entity
 {
+    /**
+     * @var array<string, bool>
+     */
+    protected array $_accessible = [
+        '*' => false,
+        'crash_id' => true,
+        'account_id' => true,
+        'join_method' => true,
+        'join_token_id' => true,
+        'status' => true,
+        'requested_at' => true,
+        'decided_at' => true,
+        'decided_by' => true,
+    ];
 }

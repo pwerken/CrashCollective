@@ -35,6 +35,18 @@ class CrashesTable extends Table
             'foreignKey' => 'crash_id',
             'dependent' => true,
         ]);
+        $this->hasOne('CrashJoinSettings', [
+            'foreignKey' => 'crash_id',
+            'dependent' => true,
+        ]);
+        $this->hasMany('CrashJoinTokens', [
+            'foreignKey' => 'crash_id',
+            'dependent' => true,
+        ]);
+        $this->hasMany('CrashJoinRequests', [
+            'foreignKey' => 'crash_id',
+            'dependent' => true,
+        ]);
     }
 
     /**
