@@ -1026,9 +1026,6 @@ onUnmounted(() => clearTimeout(refreshTimer));
                 your first bookmark.
               </p>
             </div>
-            <button type="button" @click="openSearch">
-              Search bookmarks
-            </button>
           </section>
 
           <section v-else class="attention-card">
