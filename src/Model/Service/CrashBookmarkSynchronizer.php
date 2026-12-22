@@ -59,6 +59,7 @@ final class CrashBookmarkSynchronizer
     public function synchronizeAccountCrash(
         Account $account,
         int $crashId,
+        bool $applyAttribution = false,
     ): array {
         /** @var \App\Model\Table\DepositsTable $deposits */
         $deposits = TableRegistry::getTableLocator()->get('Deposits');
@@ -69,6 +70,7 @@ final class CrashBookmarkSynchronizer
                     $account,
                     $source,
                     $crashId,
+                    $applyAttribution,
                 );
             }
         }
@@ -129,6 +131,7 @@ final class CrashBookmarkSynchronizer
         Account $account,
         Deposit $source,
         int $crashId,
+        bool $applyAttribution = true,
     ): Deposit {
         /** @var \App\Model\Table\DepositsTable $deposits */
         $deposits = TableRegistry::getTableLocator()->get('Deposits');
@@ -172,11 +175,6 @@ final class CrashBookmarkSynchronizer
             'plugin_deposit_id' => null,
             'body_record_id' => $source->body_record_id,
             'location' => $source->location,
-            'commander' => (new CrashAttributionPolicy())->attribution(
-                $account,
-                $setting,
-                $source->commander,
-            ),
             'latitude' => $source->latitude,
             'longitude' => $source->longitude,
             'heading' => $source->heading,
@@ -194,6 +192,14 @@ final class CrashBookmarkSynchronizer
             'received_at' => $source->received_at,
             'payload_snapshot' => null,
         ];
+        $isNewCopy = $copy->isNew();
+        if ($isNewCopy || $applyAttribution) {
+            $values['commander'] = (new CrashAttributionPolicy())->attribution(
+                $account,
+                $setting,
+                $source->commander,
+            );
+        }
         $deposits->patchEntity($copy, $values);
         $saved = $deposits->saveOrFail($copy);
         (new CrashBookmarkAccessService())->publishCrashCopy($saved);

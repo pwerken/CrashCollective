@@ -2684,6 +2684,7 @@ onUnmounted(() => clearTimeout(refreshTimer));
             <p>
               Bookmarks stay private until you share everything or add an
               include rule. Turning sharing off retains copies already shared.
+              Attribution changes apply only to future shares.
             </p>
             <p v-if="loadingCrashSharing" class="muted">
               Loading sharing settings...
@@ -2858,7 +2859,7 @@ onUnmounted(() => clearTimeout(refreshTimer));
           </label>
           <label class="checkbox-label">
             <input v-model="attributionEnabled" type="checkbox">
-            Include my commander name when bookmarks are shared.
+            Include my commander name on future crash shares.
           </label>
           <div class="settings-actions">
             <button type="submit" :disabled="savingPreferences">

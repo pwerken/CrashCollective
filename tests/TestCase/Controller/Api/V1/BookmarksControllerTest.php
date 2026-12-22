@@ -725,6 +725,11 @@ class BookmarksControllerTest extends TestCase
             (int)$source['body_record_id'],
             'Monazite',
         );
+        ConnectionManager::get('test')->update(
+            'deposits',
+            ['commander' => 'Preserved Attribution'],
+            ['id' => $crashDepositId],
+        );
         (new CrashBookmarkAccessService())
             ->publishCrashCopiesForMember($accountId, $crashId);
 
@@ -746,6 +751,15 @@ class BookmarksControllerTest extends TestCase
         $this->assertSame($crashDepositId, (int)$events[0]['deposit_id']);
         $this->assertSame('deleted', $events[1]['change_type']);
         $this->assertSame((int)$source['id'], (int)$events[1]['deposit_id']);
+        $this->assertSame(
+            'Preserved Attribution',
+            ConnectionManager::get('test')->selectQuery()
+                ->select(['commander'])
+                ->from('deposits')
+                ->where(['id' => $crashDepositId])
+                ->execute()
+                ->fetch('assoc')['commander'],
+        );
     }
 
     public function testDeleteValidatesTheDepositId(): void

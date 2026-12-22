@@ -208,6 +208,70 @@ class CrashSharingControllerTest extends TestCase
         $this->assertResponseCode(404);
     }
 
+    public function testAttributionPreferenceChangesDoNotRewriteExistingCopies(): void
+    {
+        $source = $this->uploadDeposit(501, 'Monazite');
+        $sourceId = $source['deposits'][0]['id'];
+        $this->putJson("/api/v1/crashes/{$this->crashId}/sharing", [
+            'share_everything' => true,
+            'attribution_override' => true,
+        ]);
+        $this->assertSame(
+            'Sharing Test Commander',
+            $this->copyForSource($sourceId, $this->crashId)['commander'],
+        );
+
+        $this->putJson("/api/v1/crashes/{$this->crashId}/sharing", [
+            'share_everything' => true,
+            'attribution_override' => false,
+        ]);
+        $this->assertResponseOk();
+        $this->assertSame(
+            'Sharing Test Commander',
+            $this->copyForSource($sourceId, $this->crashId)['commander'],
+        );
+
+        $this->uploadDeposit(
+            501,
+            'Monazite',
+            '2026-12-23 12:00:00',
+        );
+        $this->assertSame(
+            'anonymous',
+            $this->copyForSource($sourceId, $this->crashId)['commander'],
+        );
+
+        $this->uploadDeposit(502, 'Bromellite');
+        $this->assertSame(
+            'anonymous',
+            $this->copyForSource(
+                $this->sourceId(self::ACCOUNT_SUBJECT, 502),
+                $this->crashId,
+            )['commander'],
+        );
+    }
+
+    public function testAccountAttributionPreferenceSuppliesFutureCrashOverrides(): void
+    {
+        $accounts = $this->getTableLocator()->get('Accounts');
+        $account = $accounts->get($this->accountId);
+        $accounts->patchEntity($account, ['attribution_enabled' => true]);
+        $accounts->saveOrFail($account);
+        $this->putJson("/api/v1/crashes/{$this->crashId}/sharing", [
+            'share_everything' => true,
+            'attribution_override' => null,
+        ]);
+        $source = $this->uploadDeposit(601, 'Monazite');
+
+        $this->assertSame(
+            'Sharing Test Commander',
+            $this->copyForSource(
+                $source['deposits'][0]['id'],
+                $this->crashId,
+            )['commander'],
+        );
+    }
+
     public function testRhinoSpotterMatchingMergesThresholdRadiusAndCoordinateCases(): void
     {
         $this->enableSharingForBothMembers();
