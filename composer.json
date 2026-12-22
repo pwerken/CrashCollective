@@ -49,9 +49,12 @@
         "post-install-cmd": "App\\Console\\Installer::postInstall",
         "post-create-project-cmd": "App\\Console\\Installer::postInstall",
         "frontend:build": "npm run build",
+        "frontend:check": "npm run check",
         "check": [
             "@test",
-            "@cs-check"
+            "@cs-check",
+            "@frontend:check",
+            "@frontend:build"
         ],
         "cs-check": "phpcs --colors -p",
         "cs-fix": "phpcbf --colors -p",

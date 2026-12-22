@@ -62,9 +62,7 @@ bookmarks. Sign in with your regular Frontier account to use that data.
 ## Test
 
 ```bash
-composer test
-npm run check
-npm run build
+composer check
 ```
 
 ## Project documents
