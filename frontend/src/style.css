@@ -999,11 +999,11 @@ button:disabled {
   background: rgb(255 122 0 / 8%);
 }
 
-.system-node > .tree-node-row > .tree-trigger {
+.system-node > .tree-node-row > .tree-trigger[aria-expanded='true'] {
   background: rgb(255 122 0 / 7%);
 }
 
-.system-node > .tree-node-row > .tree-trigger:hover {
+.system-node > .tree-node-row > .tree-trigger[aria-expanded='true']:hover {
   background: rgb(255 122 0 / 12%);
 }
 
@@ -1053,14 +1053,6 @@ button:disabled {
 .tree-children > .tree-node:first-child,
 .tree-children > .muted:first-child {
   margin-top: 0;
-}
-
-.body-node {
-  border-left: 3px solid rgb(87 216 232 / 34%);
-}
-
-.location-node {
-  border-left: 3px solid rgb(255 122 0 / 38%);
 }
 
 .deposits {
