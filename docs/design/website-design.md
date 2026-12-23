@@ -17,6 +17,8 @@ The website shall help a player complete these tasks without exposing data befor
 
 The interface shall use short task-focused workflows. It shall keep personal and crash-owned data distinct. It shall not hide authorization rules or domain state behind presentation.
 
+Each page shall serve one clear purpose. Actions on that page shall support the same purpose and belong to the same workflow. Move unrelated administration, setup, or management actions to a focused page and link to that page.
+
 ## 2 Architecture boundary
 
 - CakePHP serves the SPA shell, static assets, browser API, and plugin API from one deployment.
@@ -78,11 +80,12 @@ The overview shall answer four questions:
 Use this order:
 
 1. Page heading and commander context.
-2. One actionable status panel when pending deposits or another issue needs attention.
-3. One setup panel when the plugin access key does not exist.
-4. Summary cards for personal bookmarks, crash bookmarks, crashes, and recent synchronization.
-5. Recent bookmarks with links to the full browser.
-6. Quick actions for searching bookmarks, opening crashes, and managing the plugin key.
+2. One actionable status panel for work that needs attention. Include pending deposits, lookup failures, and a missing plugin access key in this panel.
+3. Summary cards for personal bookmarks, crash bookmarks, crashes, and recent synchronization.
+4. Recent bookmarks with links to the full browser.
+5. Quick actions for the overview's main tasks: searching bookmarks and opening crashes.
+
+The actionable status panel shall show the most important issue first and shall link to a focused page for the required action. It shall not become a separate form for unrelated tasks.
 
 Do not show a red error panel for a completed empty state. A player with no bookmarks or crashes should see a clear first-use action.
 
@@ -106,6 +109,8 @@ Apply every selected filter with AND semantics. Load filter values from the face
 ### 5.2 Hierarchy
 
 The system, body, and location levels shall load when opened. Opening a sibling shall close the previous sibling at that level. Each level shall show a meaningful count and an explicit loading, empty, or failed state.
+
+The children of an opened item shall appear in a full-width region below that item. They shall not be nested through repeated horizontal indentation. The hierarchy shall show depth through labels, separators, and selected state rather than by reducing the available content width.
 
 Numbered locations shall provide:
 
