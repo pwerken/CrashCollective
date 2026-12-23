@@ -245,7 +245,7 @@ The allowed commodity catalogue is application data keyed by planet type; it doe
 - `dereuromark/cakephp-queue` owns the `queued_jobs` and `queue_processes` operational tables.
 - One Spansh system task exists. Its payload stores the requested system name and, when known, its system address. The task fetches one complete system dump, stores the system and every landable body with resolvable identity and radius, writes complete scouting metadata when available, and then resolves every pending upload that needs that system.
 - Queue creation requires a referenced pending row to be `pending`; a `failed` row requires an explicit retry request. Active jobs are unique by system name.
-- The task uses zero automatic retries. Plugin reservation, completion, stale recovery, terminal failure status, and worker process state belong to the plugin.
+- The task uses zero automatic retries. A complete run finishes normally. A run that cannot resolve all matching pending uploads, or receives incomplete scouting metadata, completes with `incomplete` status. A request or malformed system failure is terminal and retains the job failure. Plugin reservation, completion, stale recovery, terminal failure status, and worker process state belong to the plugin.
 
 ## Cross-cutting constraints
 

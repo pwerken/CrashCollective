@@ -11,7 +11,7 @@ The container deployment in milestone 11 is the first public release. Milestone 
 ## Implementation progress
 
 - Current milestone: 7. Body metadata and scouting data.
-- Next target: 7.3 Lookup rules. Apply the documented source, incomplete-response, and failure rules for job results.
+- Next target: 7.4 Job status. Show Spansh system-job status in the SPA and let players manage failed pending uploads.
 - [x] Publish the browser API contract as an OpenAPI document before implementing real account behavior in milestone 5. Define request and response schemas, validation errors, authentication, and status codes from the [REST API design](design/rest-api-design.md).
 
 Mark a target complete only after its check passes. Mark a milestone complete only after its exit check passes. Update the current milestone and next target as work progresses.
@@ -114,7 +114,7 @@ This milestone delivers a demoable upload and download loop for one test account
    **Check:** Contract tests extract complete metadata, reject incomplete data, and accept an explicit zero count.
 2. [x] **Spansh jobs:** Add a database-backed queue worker and one Spansh system task with `dereuromark/cakephp-queue`. Queue the task for pending uploads, store the full system and landable-body data, and process all pending uploads that use that system. Keep the job disabled until the integration is configured.
    **Check:** A queued substitute-provider job completes and records its status. Failed pending deposits are not retried automatically.
-3. [ ] **Lookup rules:** Apply the documented source, incomplete-response, and failure rules for job results.
+3. [x] **Lookup rules:** Apply the documented source, incomplete-response, and failure rules for job results.
    **Check:** Tests cover successful, incomplete, and failed cases without changing a previous complete result.
 4. [ ] **Job status:** Show Spansh system-job status in the SPA. Show pending-deposit counts, list failed uploads, and let the owner retry or remove a failed row.
    **Check:** The user can start a lookup, observe its final state, and manage failed pending deposits.

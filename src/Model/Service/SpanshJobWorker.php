@@ -59,9 +59,9 @@ final class SpanshJobWorker
      * Resolve one system and all pending uploads that need it.
      *
      * @param array<string, mixed> $payload System job payload.
-     * @return void
+     * @return bool True when every matching pending upload has complete metadata.
      */
-    public function resolveSystem(array $payload): void
+    public function resolveSystem(array $payload): bool
     {
         $this->requireEnabled();
         $systemAddress = $this->optionalInteger(
@@ -85,7 +85,8 @@ final class SpanshJobWorker
                 );
             }
             $this->storeSystem($metadata);
-            $this->processPendingUploads($metadata);
+
+            return $this->processPendingUploads($metadata);
         } catch (Throwable $exception) {
             $this->failMatchingPending(
                 $systemAddress,
@@ -129,11 +130,12 @@ final class SpanshJobWorker
      * Process every pending upload resolved by the stored system.
      *
      * @param \App\Model\Integration\SpanshSystemMetadata $metadata System metadata.
-     * @return void
+     * @return bool True when every pending upload resolved completely.
      */
     private function processPendingUploads(
         SpanshSystemMetadata $metadata,
-    ): void {
+    ): bool {
+        $complete = true;
         $pendingUploads = $this->pending->find()
             ->where([
                 'status' => 'pending',
@@ -147,19 +149,23 @@ final class SpanshJobWorker
             ])
             ->all();
         foreach ($pendingUploads as $pending) {
-            $this->processPendingUpload($pending, $metadata);
+            if (!$this->processPendingUpload($pending, $metadata)) {
+                $complete = false;
+            }
         }
+
+        return $complete;
     }
 
     /**
      * @param \App\Model\Entity\PendingSourceDeposit $pending Pending upload.
      * @param \App\Model\Integration\SpanshSystemMetadata $metadata System metadata.
-     * @return void
+     * @return bool True when the body identity and scouting metadata are complete.
      */
     private function processPendingUpload(
         PendingSourceDeposit $pending,
         SpanshSystemMetadata $metadata,
-    ): void {
+    ): bool {
         try {
             $body = null;
             foreach ($metadata->bodies as $candidate) {
@@ -196,6 +202,8 @@ final class SpanshJobWorker
             /** @var \App\Model\Entity\Account $account */
             $account = $this->accounts->get((int)$pending->account_id);
             (new RhinoSpotterUploadService())->upload($account, [$deposit]);
+
+            return $body->hasCompleteMetadata();
         } catch (Throwable $exception) {
             $this->pending->patchEntity($pending, [
                 'status' => 'failed',
@@ -204,6 +212,8 @@ final class SpanshJobWorker
                     (int)$pending->resolution_attempts + 1,
             ]);
             $this->pending->saveOrFail($pending);
+
+            return false;
         }
     }
 

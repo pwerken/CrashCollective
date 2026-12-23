@@ -18,6 +18,7 @@ use Queue\Console\Io;
 use Queue\Model\Table\QueuedJobsTable;
 use Queue\Queue\Processor;
 use ReflectionMethod;
+use RuntimeException;
 
 class SpanshJobWorkerTest extends TestCase
 {
@@ -159,6 +160,10 @@ class SpanshJobWorkerTest extends TestCase
         $this->assertNotNull(
             $this->queuedJobs()->find()->firstOrFail()->completed,
         );
+        $this->assertSame(
+            'incomplete',
+            $this->queuedJobs()->find()->firstOrFail()->status,
+        );
     }
 
     public function testIncompleteScoutingDataStillResolvesBodyIdentity(): void
@@ -187,6 +192,88 @@ class SpanshJobWorkerTest extends TestCase
             'deposits',
             (int)$account->id,
         ));
+        $this->assertSame(
+            'incomplete',
+            $this->queuedJobs()->find()->firstOrFail()->status,
+        );
+    }
+
+    public function testIncompleteResultPreservesCompleteBodyMetadata(): void
+    {
+        $worker = new SpanshJobWorker($this->provider($this->completeDump()));
+        $payload = [
+            'system_address' => self::SYSTEM_ADDRESS,
+            'system_name' => 'Spansh Job System',
+        ];
+        $this->assertTrue($worker->resolveSystem($payload));
+        $before = $this->getTableLocator()->get('Bodies')->find()
+            ->where([
+                'system_address' => self::SYSTEM_ADDRESS,
+                'body_id' => self::BODY_ID,
+            ])
+            ->firstOrFail();
+        $checkedAt = $before->spansh_checked_at;
+        $dump = $this->completeDump();
+        unset($dump['system']['bodies'][0]['subType']);
+        unset($dump['system']['bodies'][0]['signals']);
+        $this->pendingDeposit($this->account());
+
+        $worker = new SpanshJobWorker($this->provider($dump));
+        $this->assertFalse($worker->resolveSystem($payload));
+        $after = $this->getTableLocator()->get('Bodies')->get($before->id);
+
+        $this->assertSame('High metal content body', $after->planet_type);
+        $this->assertSame(0, $after->location_count);
+        $this->assertSame(0.6, $after->gravity);
+        $this->assertSame(310.0, $after->surface_temperature);
+        $this->assertSame(1250000.0, $after->radius);
+        $this->assertEquals($checkedAt, $after->spansh_checked_at);
+    }
+
+    public function testFailedRequestPreservesCompleteBodyMetadata(): void
+    {
+        $worker = new SpanshJobWorker($this->provider($this->completeDump()));
+        $payload = [
+            'system_address' => self::SYSTEM_ADDRESS,
+            'system_name' => 'Spansh Job System',
+        ];
+        $worker->resolveSystem($payload);
+        $before = $this->getTableLocator()->get('Bodies')->find()
+            ->where([
+                'system_address' => self::SYSTEM_ADDRESS,
+                'body_id' => self::BODY_ID,
+            ])
+            ->firstOrFail();
+        $failure = new class implements SpanshProvider {
+            public function isEnabled(): bool
+            {
+                return true;
+            }
+
+            public function systemByAddress(int $systemAddress): array
+            {
+                throw new RuntimeException('Spansh unavailable.');
+            }
+
+            public function systemByName(string $systemName): array
+            {
+                throw new RuntimeException('Spansh unavailable.');
+            }
+        };
+
+        $this->expectException(RuntimeException::class);
+        try {
+            (new SpanshJobWorker($failure))->resolveSystem($payload);
+        } finally {
+            $after = $this->getTableLocator()->get('Bodies')->get($before->id);
+            $this->assertSame('High metal content body', $after->planet_type);
+            $this->assertSame(0, $after->location_count);
+            $this->assertSame(1250000.0, $after->radius);
+            $this->assertEquals(
+                $before->spansh_checked_at,
+                $after->spansh_checked_at,
+            );
+        }
     }
 
     public function testFailedSystemDumpFailsAllMatchingPendingUploadsOnce(): void
@@ -277,6 +364,31 @@ class SpanshJobWorkerTest extends TestCase
             'material' => 'Monazite',
             'updated_at' => '2026-12-23 20:00:00',
         ];
+    }
+
+    private function pendingDeposit(Account $account): void
+    {
+        $deposit = $this->incompleteDeposit();
+        $pending = $this->getTableLocator()->get('PendingSourceDeposits')
+            ->newEntity([
+                'account_id' => $account->id,
+                'plugin_deposit_id' => $deposit['id'],
+                'system_address' => $deposit['system_address'],
+                'system_name' => $deposit['system'],
+                'body_id' => $deposit['body_id'],
+                'body_name' => $deposit['body'],
+                'radius' => null,
+                'payload_snapshot' => json_encode(
+                    $deposit,
+                    JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION,
+                ),
+                'status' => 'pending',
+                'resolution_attempts' => 0,
+                'updated_at' => $deposit['updated_at'],
+                'received_at' => date('Y-m-d H:i:s'),
+            ]);
+        $this->getTableLocator()->get('PendingSourceDeposits')
+            ->saveOrFail($pending);
     }
 
     /**
