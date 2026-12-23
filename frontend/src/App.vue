@@ -1279,13 +1279,15 @@ async function savePreferences(): Promise<void> {
     error.value = 'The commander display name cannot be blank.';
     return;
   }
-  if (nextName === '') {
-    return;
-  }
-  const update = {
-    commander_display_name: nextName,
+  const update: {
+    commander_display_name?: string;
+    plugin_downloads_enabled: boolean;
+  } = {
     plugin_downloads_enabled: pluginDownloadsEnabled.value,
   };
+  if (nextName !== '') {
+    update.commander_display_name = nextName;
+  }
 
   savingPreferences.value = true;
   error.value = '';
@@ -2991,7 +2993,7 @@ onUnmounted(() => {
           </label>
           <div class="settings-actions">
             <button type="submit" :disabled="savingPreferences">
-              {{ savingPreferences ? 'Saving...' : 'Save profile' }}
+              {{ savingPreferences ? 'Saving...' : 'Save preferences' }}
             </button>
           </div>
         </form>
