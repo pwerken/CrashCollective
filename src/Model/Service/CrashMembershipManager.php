@@ -113,10 +113,16 @@ final class CrashMembershipManager
             ->where(['crash_id' => $crashId])
             ->orderBy(['account_id' => 'ASC'])
             ->all();
+        /** @var \App\Model\Table\CrashDepositSharesTable $shares */
+        $shares = TableRegistry::getTableLocator()->get('CrashDepositShares');
+        $summaries = $shares->summariesForCrash($crashId);
 
         $result = [];
         foreach ($rows as $membership) {
-            $result[] = $this->membershipData($membership);
+            $result[] = $this->membershipData(
+                $membership,
+                $summaries[(int)$membership->account_id] ?? null,
+            );
         }
 
         return $result;
@@ -177,7 +183,14 @@ final class CrashMembershipManager
                         'commander_display_name',
                     ]);
 
-                return $this->membershipData($saved);
+                /** @var \App\Model\Table\CrashDepositSharesTable $shares */
+                $shares = TableRegistry::getTableLocator()
+                    ->get('CrashDepositShares');
+
+                return $this->membershipData(
+                    $saved,
+                    $shares->summaryForMember($crashId, $accountId),
+                );
             },
         );
     }
@@ -223,6 +236,7 @@ final class CrashMembershipManager
                 }
 
                 $memberships->deleteOrFail($target);
+                $this->deleteSharingRules($crashId, $accountId);
                 (new CrashBookmarkAccessService())->reconcileAccount($accountId);
             },
         );
@@ -253,6 +267,7 @@ final class CrashMembershipManager
                 }
 
                 $memberships->deleteOrFail($membership);
+                $this->deleteSharingRules($crashId, (int)$account->id);
                 (new CrashBookmarkAccessService())->reconcileAccount(
                     (int)$account->id,
                 );
@@ -275,10 +290,16 @@ final class CrashMembershipManager
     }
 
     /**
+     * @param array{
+     *   shared_bookmark_count: int,
+     *   last_shared_bookmark_updated_at: string|null
+     * }|null $sharingSummary Sharing contribution summary.
      * @return array<string, int|string|null>
      */
-    private function membershipData(CrashMembership $membership): array
-    {
+    private function membershipData(
+        CrashMembership $membership,
+        ?array $sharingSummary = null,
+    ): array {
         $memberAccount = $membership->get('account');
 
         return [
@@ -287,6 +308,8 @@ final class CrashMembershipManager
             'role' => $membership->role,
             'created_at' => $membership->created_at
                 ->toRfc3339String(),
+            'shared_bookmark_count' => $sharingSummary['shared_bookmark_count'] ?? 0,
+            'last_shared_bookmark_updated_at' => $sharingSummary['last_shared_bookmark_updated_at'] ?? null,
         ];
     }
 
@@ -308,6 +331,23 @@ final class CrashMembershipManager
                 'account_id' => $accountId,
             ])
             ->first() !== null;
+    }
+
+    /**
+     * Remove a departing member's sharing rules and contribution links.
+     *
+     * @param int $crashId Crash ID.
+     * @param int $accountId Departing account ID.
+     * @return void
+     */
+    private function deleteSharingRules(int $crashId, int $accountId): void
+    {
+        TableRegistry::getTableLocator()
+            ->get('ShareIncludeRules')
+            ->deleteAll([
+                'crash_id' => $crashId,
+                'account_id' => $accountId,
+            ]);
     }
 
     /**

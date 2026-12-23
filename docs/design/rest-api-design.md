@@ -121,7 +121,7 @@ Join requests accept `{"method": "public"}` or `{"method": "token", "token": "..
 | `DELETE /api/v1/bookmarks/{depositId}` | Remove the current player's source bookmark. Do not allow this method on crash bookmarks. |
 | `GET /api/v1/bookmark-facets` | List contextual values for bookmark filter controls. |
 | `GET /api/v1/crashes/{crashId}/sharing` | Read the current player's sharing settings for that crash. |
-| `PUT /api/v1/crashes/{crashId}/sharing` | Replace the current player's `share_everything` setting. |
+| `PUT /api/v1/crashes/{crashId}/sharing` | Create or remove the current player's everything sharing rule. |
 | `GET /api/v1/crashes/{crashId}/sharing/include-rules` | List the current player's include rules for that crash. |
 | `POST /api/v1/crashes/{crashId}/sharing/include-rules` | Add a system, body, location, or source-bookmark include rule. |
 | `DELETE /api/v1/crashes/{crashId}/sharing/include-rules/{ruleId}` | Remove an include rule. |
@@ -132,7 +132,7 @@ Bookmark browsing paginates systems with cursor pages. `GET /api/v1/bodies` and 
 
 `GET /api/v1/bookmark-facets` returns distinct commodity, density, amount, and rig values that match the current scope and other selected filters. Each facet omits its own current filter so the control can offer another compatible value. Facet responses contain values, not bookmark rows.
 
-An include-rule request has `target_type` and the matching target field: system identity, `body_id`, `body_id` plus `location_key`, or `source_deposit_id`. Sharing settings accept `share_everything`.
+An include-rule request has `target_type` and the matching target field: system identity, `body_id`, `body_id` plus `location_key`, or `source_deposit_id`. The browser sharing setting maps to an everything rule. Crash member responses include the current number of shared source bookmarks and their latest uploaded update time.
 
 When an include rule is added or removed, apply the resulting sharing decision to existing source bookmarks as well as future uploads. If sharing stops, retain any crash deposit already created.
 

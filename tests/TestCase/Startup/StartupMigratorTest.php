@@ -53,13 +53,16 @@ class StartupMigratorTest extends TestCase
             $this->assertNotContains('email', $accountColumns);
             $this->assertNotContains('password_hash', $accountColumns);
             $this->assertNotContains('attribution_enabled', $accountColumns);
-            $sharingColumns = array_column(
-                $connection
-                    ->execute('PRAGMA table_info(crash_share_settings)')
-                    ->fetchAll('assoc'),
+            $sharingTables = array_column(
+                $connection->execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table' "
+                    . "AND name IN ('crash_share_settings', "
+                    . "'crash_deposit_shares')",
+                )->fetchAll('assoc'),
                 'name',
             );
-            $this->assertNotContains('attribution_override', $sharingColumns);
+            $this->assertNotContains('crash_share_settings', $sharingTables);
+            $this->assertContains('crash_deposit_shares', $sharingTables);
             $depositColumns = array_column(
                 $connection->execute('PRAGMA table_info(deposits)')->fetchAll('assoc'),
                 'type',

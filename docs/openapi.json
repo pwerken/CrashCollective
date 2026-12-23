@@ -2156,7 +2156,9 @@
           "account_id",
           "commander_display_name",
           "role",
-          "created_at"
+          "created_at",
+          "shared_bookmark_count",
+          "last_shared_bookmark_updated_at"
         ],
         "additionalProperties": false,
         "properties": {
@@ -2176,6 +2178,17 @@
           },
           "created_at": {
             "type": "string",
+            "format": "date-time"
+          },
+          "shared_bookmark_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "last_shared_bookmark_updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           }
         }

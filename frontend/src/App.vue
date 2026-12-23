@@ -84,6 +84,8 @@ type CrashMembership = {
   commander_display_name: string | null;
   role: CrashRole;
   created_at: string;
+  shared_bookmark_count: number;
+  last_shared_bookmark_updated_at: string | null;
 };
 
 type PublicCrash = {
@@ -2919,6 +2921,8 @@ onUnmounted(() => clearTimeout(refreshTimer));
                     <th>Account</th>
                     <th>Role</th>
                     <th>Joined</th>
+                    <th>Shared</th>
+                    <th>Last update</th>
                     <th></th>
                   </tr>
                 </thead>
@@ -2953,6 +2957,16 @@ onUnmounted(() => clearTimeout(refreshTimer));
                       <span v-else>{{ membership.role }}</span>
                     </td>
                     <td>{{ formatDate(membership.created_at) }}</td>
+                    <td>{{ membership.shared_bookmark_count }}</td>
+                    <td>
+                      {{
+                        membership.last_shared_bookmark_updated_at
+                          ? formatDate(
+                              membership.last_shared_bookmark_updated_at
+                            )
+                          : 'No update time'
+                      }}
+                    </td>
                     <td>
                       <button
                         v-if="

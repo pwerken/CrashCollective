@@ -8,7 +8,7 @@ use Cake\ORM\Table;
 use Cake\Validation\Validator;
 
 /**
- * Provides ORM access to explicit crash sharing include rules.
+ * Provides ORM access to crash sharing include rules.
  *
  * Matching targets and applying rule changes belong to sharing workflows.
  */
@@ -39,6 +39,10 @@ class ShareIncludeRulesTable extends Table
             'className' => 'Deposits',
             'foreignKey' => 'source_deposit_id',
         ]);
+        $this->hasMany('CrashDepositShares', [
+            'foreignKey' => 'share_include_rule_id',
+            'dependent' => true,
+        ]);
     }
 
     /**
@@ -52,7 +56,10 @@ class ShareIncludeRulesTable extends Table
             ->requirePresence('crash_id', 'create')
             ->integer('account_id')
             ->requirePresence('account_id', 'create')
-            ->inList('target_type', ['system', 'body', 'location', 'source'])
+            ->inList(
+                'target_type',
+                ['everything', 'system', 'body', 'location', 'source'],
+            )
             ->requirePresence('target_type', 'create')
             ->allowEmptyString('system_address')
             ->integer('system_address')
@@ -88,6 +95,43 @@ class ShareIncludeRulesTable extends Table
         $rules->add(
             $rules->existsInNullable('source_deposit_id', 'SourceDeposits'),
             'source_exists',
+        );
+        $rules->add(
+            static function ($rule): bool {
+                return $rule->target_type !== 'everything'
+                    || $rule->system_address === null
+                    && $rule->system_name === null
+                    && $rule->body_record_id === null
+                    && $rule->location_key === null
+                    && $rule->source_deposit_id === null;
+            },
+            'everything_has_no_target',
+            [
+                'errorField' => 'target_type',
+                'message' => 'The everything rule shall not have a target.',
+            ],
+        );
+        $rules->add(
+            function ($rule): bool {
+                if ($rule->target_type !== 'everything') {
+                    return true;
+                }
+                $conditions = [
+                    'crash_id' => $rule->crash_id,
+                    'account_id' => $rule->account_id,
+                    'target_type' => 'everything',
+                ];
+                if (!$rule->isNew()) {
+                    $conditions['id !='] = $rule->id;
+                }
+
+                return !$this->exists($conditions);
+            },
+            'unique_everything_rule',
+            [
+                'errorField' => 'target_type',
+                'message' => 'Only one everything rule is allowed per member and crash.',
+            ],
         );
 
         return $rules;

@@ -6,7 +6,7 @@ namespace App\Model\Entity;
 use Cake\ORM\Entity;
 
 /**
- * Represents one explicit source bookmark include target.
+ * Represents one source bookmark sharing rule.
  *
  * Rule interpretation and synchronization effects belong to the sharing
  * workflow.

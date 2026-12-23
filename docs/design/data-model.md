@@ -72,13 +72,15 @@ erDiagram
         int crash_id FK
         string attribution
     }
+    CRASH_DEPOSIT_SHARES {
+        int source_deposit_id PK,FK
+        int crash_id PK,FK
+        int crash_deposit_id FK
+        int share_include_rule_id FK
+    }
     PLUGIN_FEED_EVENTS {
         int id PK
         int account_id FK
-    }
-    CRASH_SHARE_SETTINGS {
-        int crash_id PK,FK
-        int account_id PK,FK
     }
     SHARE_INCLUDE_RULES {
         int id PK
@@ -93,10 +95,13 @@ erDiagram
     ACCOUNTS o|--o{ DEPOSITS : source_owner
     CRASHES o|--o{ DEPOSITS : crash_owner
     ACCOUNTS ||--o{ PLUGIN_FEED_EVENTS : has_feed_events
-    ACCOUNTS ||--o{ CRASH_SHARE_SETTINGS : configures
-    CRASHES ||--o{ CRASH_SHARE_SETTINGS : has
-    CRASH_SHARE_SETTINGS ||--o{ SHARE_INCLUDE_RULES : contains
+    ACCOUNTS ||--o{ SHARE_INCLUDE_RULES : configures
+    CRASHES ||--o{ SHARE_INCLUDE_RULES : has
     DEPOSITS o|--o{ SHARE_INCLUDE_RULES : selects
+    DEPOSITS ||--o{ CRASH_DEPOSIT_SHARES : source
+    DEPOSITS ||--o{ CRASH_DEPOSIT_SHARES : copy
+    CRASHES ||--o{ CRASH_DEPOSIT_SHARES : contains
+    SHARE_INCLUDE_RULES ||--o{ CRASH_DEPOSIT_SHARES : enables
 ```
 
 ### Location commodities
@@ -211,15 +216,16 @@ Return each accessible source or crash row as its own downloaded deposit; do not
 
 ## Sharing configuration
 
-### `crash_share_settings`
-
-- Fields: `crash_id`, `account_id`, `share_everything`
-- Constraints: `(crash_id, account_id)` is the primary key.
-
 ### `share_include_rules`
 
 - Fields: `id`, `crash_id`, `account_id`, `target_type`, `system_address?`, `system_name?`, `body_record_id?`, `location_key?`, `source_deposit_id?`
-- Constraints: `(crash_id, account_id)` references the matching crash share setting. `target_type` is system, body, location, or source deposit. A system target stores its address when available and uses its name only when no address is present; a body target uses `body_record_id`; a location target uses `(body_record_id, location_key)` without referencing `locations`; a source target uses `source_deposit_id`. A source is eligible when `share_everything` is enabled or an include rule matches. Keep an existing crash deposit when a rule stops allowing future updates.
+- Constraints: `target_type` is everything, system, body, location, or source deposit. There shall be at most one everything rule for an account and crash. A system target stores its address when available and uses its name only when no address is present; a body target uses `body_record_id`; a location target uses `(body_record_id, location_key)` without referencing `locations`; a source target uses `source_deposit_id`. A source is eligible when a matching rule exists. Keep an existing crash deposit when a rule stops allowing future updates.
+
+### `crash_deposit_shares`
+
+- Fields: `source_deposit_id`, `crash_id`, `crash_deposit_id`, `share_include_rule_id`
+- Constraints: `(source_deposit_id, crash_id)` is the primary key. The source shall belong to the rule account. The crash deposit and rule shall belong to the same crash. Delete the share link when its source, crash deposit, or selected rule is deleted. Remove and re-evaluate the link when no rule matches. A crash deposit remains when it has no share links.
+- Use the source deposit's `updated_at` for the latest shared update time. Do not store duplicate attribution or synchronization timestamps.
 
 ## Location commodities
 
@@ -260,7 +266,7 @@ The allowed commodity catalogue is application data keyed by planet type; it doe
 ## Cross-cutting constraints
 
 - `deposits.id` is the exception to internal-only primary keys: expose it as RhinoSpotter's server `id`, keep it globally unique, and never reuse it. Store event and lifecycle timestamps in UTC.
-- `crash_memberships` uses `(crash_id, account_id)` as its primary key. `crash_share_settings` uses `(crash_id, account_id)` as its primary key. `crash_join_settings` uses `crash_id` as its primary key. These tables have no independent identity: no separate domain record or relationship needs a surrogate ID.
+- `crash_memberships` uses `(crash_id, account_id)` as its primary key. `crash_deposit_shares` uses `(source_deposit_id, crash_id)` as its primary key. `crash_join_settings` uses `crash_id` as its primary key. These tables have no independent identity: no separate domain record or relationship needs a surrogate ID.
 - Surrogate IDs remain on entities that need stable references or lifecycle history, including deposits, locations, commodity records, and include or contribution records. Natural composite keys remain where the complete pair or triple is the entity identity.
 - The account row is the internal commander identity, so account and commander data cannot drift through separate rows. Enforce one Frontier identity per account and unique account/plugin-deposit identity.
 - Enforce foreign keys and delete behavior so removing private account/source data cannot remove crash-owned deposits, commodity aggregates, or their location-commodity contribution records. Deposit attribution is a string without an account link, so account deletion preserves the stored attribution.

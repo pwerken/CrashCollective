@@ -13,6 +13,7 @@
 - **SR-002** The system shall use the attribution value uploaded by RhinoSpotter for each shared bookmark.
 - **SR-003** The system shall keep bookmarks private unless the player adds an include rule or enables share-everything for that crash.
 - **SR-004** The system shall apply include rules to bookmarks already present and to future uploads within the selected scope.
+- **SR-005** The system shall show each crash member the number of their source bookmarks currently shared with that crash and the latest uploaded update time among those bookmarks.
 
 ## 1.3 Crash collections
 

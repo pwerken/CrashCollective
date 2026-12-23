@@ -126,6 +126,16 @@ class CrashSharingControllerTest extends TestCase
         $this->assertContractResponse('/crashes/{crashId}/sharing', 'put', 200);
         $this->assertSame(1, $this->crashCopyCount($this->crashId));
         $this->assertSame(0, $this->crashCopyCount($this->otherCrashId));
+        $everythingRule = $this->everythingRule();
+        $this->assertNotFalse($everythingRule);
+        $this->assertSame(1, $this->shareLinkCount(
+            $sourceOneId,
+            $this->crashId,
+        ));
+        $this->assertSame(
+            (int)$everythingRule['id'],
+            $this->shareRuleId($sourceOneId, $this->crashId),
+        );
         $copy = $this->copyForSource($sourceOneId, $this->crashId);
         $this->assertSame('Sharing Test Commander', $copy['commander']);
         $this->assertSame('Monazite', $copy['material']);
@@ -167,13 +177,27 @@ class CrashSharingControllerTest extends TestCase
             '2026-12-23 12:00:00',
             $this->copyForSource($sourceOneId, $this->crashId)['updated_at'],
         );
+        $this->get("/api/v1/crashes/{$this->crashId}/members");
+        $this->assertResponseOk();
+        $owner = array_values(array_filter(
+            $this->responseBody()['data'],
+            fn(array $member): bool => $member['account_id'] === $this->accountId,
+        ))[0];
+        $this->assertSame(2, $owner['shared_bookmark_count']);
+        $this->assertSame(
+            '2026-12-23T12:00:00+00:00',
+            $owner['last_shared_bookmark_updated_at'],
+        );
 
         $this->putJson("/api/v1/crashes/{$this->crashId}/sharing", [
             'share_everything' => false,
         ]);
         $this->assertResponseOk();
+        $this->assertSame(0, $this->shareLinkCount(null, $this->crashId));
+        $this->assertFalse($this->everythingRule());
         $this->uploadDeposit(103, 'Painite');
         $this->assertSame(2, $this->crashCopyCount($this->crashId));
+        $this->assertSame(0, $this->shareLinkCount(null, $this->crashId));
     }
 
     public function testIncludeRulesApplyToExistingSourcesAndStopOnlyFutureUpdates(): void
@@ -201,6 +225,10 @@ class CrashSharingControllerTest extends TestCase
         $rule = $this->responseBody()['data'];
         $this->assertSame(1, $this->crashCopyCount($this->crashId));
         $this->assertSame(
+            (int)$rule['id'],
+            $this->shareRuleId($sourceId, $this->crashId),
+        );
+        $this->assertSame(
             'Sharing Test Commander',
             $this->copyForSource($sourceId, $this->crashId)['commander'],
         );
@@ -216,6 +244,10 @@ class CrashSharingControllerTest extends TestCase
             204,
         );
         $this->assertSame(1, $this->crashCopyCount($this->crashId));
+        $this->assertSame(0, $this->shareLinkCount(
+            $sourceId,
+            $this->crashId,
+        ));
 
         $this->uploadDeposit(201, 'Benitoite', '2026-12-24 12:00:00');
         $this->assertSame(
@@ -274,6 +306,76 @@ class CrashSharingControllerTest extends TestCase
                 $this->sourceId(self::ACCOUNT_SUBJECT, 502),
                 $this->crashId,
             )['commander'],
+        );
+    }
+
+    public function testChangedSourceRemovesNonmatchingShareLink(): void
+    {
+        $source = $this->uploadDeposit(701, 'Alexandrite');
+        $sourceId = $source['deposits'][0]['id'];
+        $bodyRecordId = (int)$this->sourceRow($sourceId)['body_record_id'];
+        $this->postJson(
+            "/api/v1/crashes/{$this->crashId}/sharing/include-rules",
+            [
+                'target_type' => 'location',
+                'body_record_id' => $bodyRecordId,
+                'location_key' => 3,
+            ],
+        );
+        $this->assertResponseCode(201);
+        $this->assertSame(1, $this->shareLinkCount(
+            $sourceId,
+            $this->crashId,
+        ));
+
+        $this->uploadDeposit(
+            701,
+            'Alexandrite',
+            '2026-12-23 12:00:00',
+            location: 4,
+        );
+
+        $this->assertSame(0, $this->shareLinkCount(
+            $sourceId,
+            $this->crashId,
+        ));
+        $this->assertSame(1, $this->crashCopyCount($this->crashId));
+    }
+
+    public function testRemovingMemberRemovesRulesAndShareLinks(): void
+    {
+        $this->session(['CrashCollective.account_id' => $this->otherAccountId]);
+        $this->putJson("/api/v1/crashes/{$this->crashId}/sharing", [
+            'share_everything' => true,
+        ]);
+        $this->assertResponseOk();
+        $sourceId = $this->uploadDepositForOther(702);
+        $this->assertSame(1, $this->shareLinkCount(
+            $sourceId,
+            $this->crashId,
+        ));
+
+        $this->session(['CrashCollective.account_id' => $this->accountId]);
+        $this->deleteJson(
+            "/api/v1/crashes/{$this->crashId}/members/{$this->otherAccountId}",
+        );
+        $this->assertResponseCode(204);
+        $this->assertSame(0, $this->shareLinkCount(
+            $sourceId,
+            $this->crashId,
+        ));
+        $this->assertSame(1, $this->crashCopyCount($this->crashId));
+        $this->assertSame(
+            0,
+            (int)ConnectionManager::get('test')->selectQuery()
+                ->select(['count' => 'COUNT(*)'])
+                ->from('share_include_rules')
+                ->where([
+                    'crash_id' => $this->crashId,
+                    'account_id' => $this->otherAccountId,
+                ])
+                ->execute()
+                ->fetch('assoc')['count'],
         );
     }
 
@@ -363,6 +465,7 @@ class CrashSharingControllerTest extends TestCase
         ?float $radius = 500000,
         int $bodyId = 12,
         string $pluginBodyName = 'Sharing Test Body',
+        int $location = 3,
         string $commander = 'Sharing Test Commander',
     ): array {
         return (new RhinoSpotterUploadService())->upload(
@@ -376,6 +479,7 @@ class CrashSharingControllerTest extends TestCase
                 $radius,
                 $bodyId,
                 $pluginBodyName,
+                $location,
                 $commander,
             )],
         );
@@ -418,6 +522,7 @@ class CrashSharingControllerTest extends TestCase
         ?float $radius = 500000,
         int $bodyId = 12,
         string $pluginBodyName = 'Sharing Test Body',
+        int $location = 3,
         string $commander = 'Sharing Test Commander',
     ): array {
         return [
@@ -426,7 +531,7 @@ class CrashSharingControllerTest extends TestCase
             'system' => 'Sharing Test System',
             'body_id' => $bodyId,
             'body' => $pluginBodyName,
-            'location' => 3,
+            'location' => $location,
             'commander' => $commander,
             'latitude' => $latitude,
             'longitude' => $longitude,
@@ -562,6 +667,62 @@ class CrashSharingControllerTest extends TestCase
         ]);
         $this->assertResponseOk();
         $this->session(['CrashCollective.account_id' => $this->accountId]);
+    }
+
+    /**
+     * @return array<string, mixed>|false
+     */
+    private function everythingRule(): array|false
+    {
+        return ConnectionManager::get('test')->selectQuery()
+            ->select(['id'])
+            ->from('share_include_rules')
+            ->where([
+                'crash_id' => $this->crashId,
+                'account_id' => $this->accountId,
+                'target_type' => 'everything',
+            ])
+            ->execute()
+            ->fetch('assoc');
+    }
+
+    private function shareLinkCount(?int $sourceId, int $crashId): int
+    {
+        $query = ConnectionManager::get('test')->selectQuery()
+            ->select(['count' => 'COUNT(*)'])
+            ->from('crash_deposit_shares')
+            ->where(['crash_id' => $crashId]);
+        if ($sourceId !== null) {
+            $query->where(['source_deposit_id' => $sourceId]);
+        }
+
+        return (int)$query->execute()->fetch('assoc')['count'];
+    }
+
+    private function shareRuleId(int $sourceId, int $crashId): int
+    {
+        return (int)ConnectionManager::get('test')->selectQuery()
+            ->select(['share_include_rule_id'])
+            ->from('crash_deposit_shares')
+            ->where([
+                'source_deposit_id' => $sourceId,
+                'crash_id' => $crashId,
+            ])
+            ->execute()
+            ->fetch('assoc')['share_include_rule_id'];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function sourceRow(int $sourceId): array
+    {
+        return ConnectionManager::get('test')->selectQuery()
+            ->select(['body_record_id'])
+            ->from('deposits')
+            ->where(['id' => $sourceId, 'deposit_type' => 'source'])
+            ->execute()
+            ->fetch('assoc');
     }
 
     /**

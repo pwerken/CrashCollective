@@ -26,18 +26,15 @@ final class CrashSharingService
     public function settings(Account $account, int $crashId): array
     {
         $this->requireMember($account, $crashId);
-        /** @var \App\Model\Table\CrashShareSettingsTable $settings */
-        $settings = TableRegistry::getTableLocator()->get('CrashShareSettings');
-        /** @var \App\Model\Entity\CrashShareSetting|null $setting */
-        $setting = $settings->find()
-            ->where([
-                'crash_id' => $crashId,
-                'account_id' => $account->id,
-            ])
-            ->first();
+        /** @var \App\Model\Table\ShareIncludeRulesTable $rules */
+        $rules = TableRegistry::getTableLocator()->get('ShareIncludeRules');
 
         return [
-            'share_everything' => (bool)$setting?->share_everything,
+            'share_everything' => $rules->exists([
+                'crash_id' => $crashId,
+                'account_id' => $account->id,
+                'target_type' => 'everything',
+            ]),
         ];
     }
 
@@ -52,34 +49,34 @@ final class CrashSharingService
         int $crashId,
         bool $shareEverything,
     ): array {
-        /** @var \App\Model\Table\CrashShareSettingsTable $settings */
-        $settings = TableRegistry::getTableLocator()->get('CrashShareSettings');
-        $result = $settings->getConnection()->transactional(
+        /** @var \App\Model\Table\ShareIncludeRulesTable $rules */
+        $rules = TableRegistry::getTableLocator()->get('ShareIncludeRules');
+        $result = $rules->getConnection()->transactional(
             function () use (
                 $account,
                 $crashId,
                 $shareEverything,
-                $settings,
+                $rules,
             ): array {
                 $this->requireMember($account, $crashId);
-                $setting = $settings->find()
+                /** @var \App\Model\Entity\ShareIncludeRule|null $rule */
+                $rule = $rules->find()
                     ->where([
                         'crash_id' => $crashId,
                         'account_id' => $account->id,
+                        'target_type' => 'everything',
                     ])
                     ->first();
-                if ($setting === null) {
-                    $setting = $settings->newEntity([
+                if ($shareEverything && $rule === null) {
+                    $rule = $rules->newEntity([
                         'crash_id' => $crashId,
                         'account_id' => $account->id,
-                        'share_everything' => $shareEverything,
+                        'target_type' => 'everything',
                     ]);
-                } else {
-                    $settings->patchEntity($setting, [
-                        'share_everything' => $shareEverything,
-                    ]);
+                    $rules->saveOrFail($rule);
+                } elseif (!$shareEverything && $rule !== null) {
+                    $rules->deleteOrFail($rule);
                 }
-                $settings->saveOrFail($setting);
                 (new CrashBookmarkSynchronizer())
                     ->synchronizeAccountCrash($account, $crashId);
                 (new CrashBookmarkAccessService())->reconcileAccount(
@@ -109,6 +106,7 @@ final class CrashSharingService
             ->where([
                 'crash_id' => $crashId,
                 'account_id' => $account->id,
+                'target_type !=' => 'everything',
             ])
             ->orderBy(['id' => 'ASC'])
             ->all();
@@ -129,8 +127,6 @@ final class CrashSharingService
     ): array {
         /** @var \App\Model\Table\ShareIncludeRulesTable $rules */
         $rules = TableRegistry::getTableLocator()->get('ShareIncludeRules');
-        /** @var \App\Model\Table\CrashShareSettingsTable $settings */
-        $settings = TableRegistry::getTableLocator()->get('CrashShareSettings');
 
         return $rules->getConnection()->transactional(
             function () use (
@@ -138,23 +134,9 @@ final class CrashSharingService
                 $crashId,
                 $values,
                 $rules,
-                $settings,
             ): array {
                 $this->requireMember($account, $crashId);
                 $this->validateRuleTarget($account, $values);
-                if (
-                    !$settings->exists([
-                    'crash_id' => $crashId,
-                    'account_id' => $account->id,
-                    ])
-                ) {
-                    $setting = $settings->newEntity([
-                        'crash_id' => $crashId,
-                        'account_id' => $account->id,
-                        'share_everything' => false,
-                    ]);
-                    $settings->saveOrFail($setting);
-                }
                 $entity = $rules->newEntity([
                     'crash_id' => $crashId,
                     'account_id' => $account->id,
@@ -201,6 +183,8 @@ final class CrashSharingService
                     );
                 }
                 $rules->deleteOrFail($rule);
+                (new CrashBookmarkSynchronizer())
+                    ->synchronizeAccountCrash($account, $crashId);
                 (new CrashBookmarkAccessService())->reconcileAccount(
                     (int)$account->id,
                 );

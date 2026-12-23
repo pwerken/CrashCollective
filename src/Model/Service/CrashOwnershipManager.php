@@ -69,7 +69,14 @@ final class CrashOwnershipManager
                         'commander_display_name',
                     ]);
 
-                return $this->membershipData($saved);
+                /** @var \App\Model\Table\CrashDepositSharesTable $shares */
+                $shares = TableRegistry::getTableLocator()
+                    ->get('CrashDepositShares');
+
+                return $this->membershipData(
+                    $saved,
+                    $shares->summaryForMember($crashId, $accountId),
+                );
             },
         );
     }
@@ -151,8 +158,16 @@ final class CrashOwnershipManager
      * @param \App\Model\Entity\CrashMembership $membership Membership.
      * @return array<string, int|string|null>
      */
-    private function membershipData(CrashMembership $membership): array
-    {
+    /**
+     * @param array{
+     *   shared_bookmark_count: int,
+     *   last_shared_bookmark_updated_at: string|null
+     * } $sharingSummary Sharing contribution summary.
+     */
+    private function membershipData(
+        CrashMembership $membership,
+        array $sharingSummary,
+    ): array {
         $memberAccount = $membership->get('account');
 
         return [
@@ -161,6 +176,8 @@ final class CrashOwnershipManager
             'role' => $membership->role,
             'created_at' => $membership->created_at
                 ->toRfc3339String(),
+            'shared_bookmark_count' => $sharingSummary['shared_bookmark_count'],
+            'last_shared_bookmark_updated_at' => $sharingSummary['last_shared_bookmark_updated_at'],
         ];
     }
 }
