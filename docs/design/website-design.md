@@ -112,6 +112,8 @@ The system, body, and location levels shall load when opened. Opening a sibling 
 
 The children of an opened item shall appear in a full-width region below that item. They shall not be nested through repeated horizontal indentation. The hierarchy shall show depth through labels, separators, and selected state rather than by reducing the available content width.
 
+When a body name starts with the parent system name, show only the remaining body name. Remove the matching system prefix and the separating space. For example, show body `4` for body `HIP 10941 4` in system `HIP 10941`. Keep the complete body name when it does not have the system prefix.
+
 Numbered locations shall provide:
 
 - Bookmark count.
