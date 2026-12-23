@@ -177,29 +177,23 @@ class DevelopmentDataSeed extends BaseSeed
             [
                 'identity_key' => 'seed-hip-104941-4',
                 'system_address' => 7500720955275,
-                'system' => 'HIP 104941',
                 'body_id' => 17,
                 'body' => 'HIP 104941 4',
                 'radius' => 1870000.0,
-                'system_address' => 7500720955275,
             ],
             [
                 'identity_key' => 'seed-col-173-a1',
                 'system_address' => 10477373803,
-                'system' => 'Col 173 Sector LY-Q d5-13',
                 'body_id' => 8,
                 'body' => 'Col 173 Sector LY-Q d5-13 A 1',
                 'radius' => 1870000.0,
-                'system_address' => 10477373803,
             ],
             [
                 'identity_key' => 'seed-eol-prou-ix-t-d3-1',
                 'system_address' => 11236781129979,
-                'system' => 'Eol Prou RS-T d3-94',
                 'body_id' => 5,
                 'body' => 'Eol Prou RS-T d3-94 5',
                 'radius' => 1870000.0,
-                'system_address' => 11236781129979,
             ],
         ];
         $this->table('bodies')->insertOrSkip($bodies)->save();
