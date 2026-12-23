@@ -217,21 +217,9 @@ const bodies = ref<BodySummary[]>([]);
 const locations = ref<LocationSummary[]>([]);
 const bookmarks = ref<Bookmark[]>([]);
 const systemCursorHistory = ref<Array<string | null>>([null]);
-const bodyCursorHistory = ref<Array<string | null>>([null]);
-const locationCursorHistory = ref<Array<string | null>>([null]);
-const bookmarkCursorHistory = ref<Array<string | null>>([null]);
 const systemPage = ref(0);
-const bodyPage = ref(0);
-const locationPage = ref(0);
-const bookmarkPage = ref(0);
 const systemNextCursor = ref<string | null>(null);
-const bodyNextCursor = ref<string | null>(null);
-const locationNextCursor = ref<string | null>(null);
-const bookmarkNextCursor = ref<string | null>(null);
 const systemTotalCount = ref(0);
-const bodyTotalCount = ref(0);
-const locationTotalCount = ref(0);
-const bookmarkTotalCount = ref(0);
 const openSystem = ref<SystemSummary | null>(null);
 const openBody = ref<BodySummary | null>(null);
 const openLocation = ref<LocationSummary | null>(null);
@@ -1662,11 +1650,6 @@ async function loadBodyPage(): Promise<void> {
   loadingBodies.value = true;
   error.value = '';
   const query = systemParams(openSystem.value);
-  query.set('limit', String(pageSize));
-  const cursor = bodyCursorHistory.value[bodyPage.value];
-  if (cursor !== null) {
-    query.set('cursor', cursor);
-  }
 
   try {
     const result = await fetchJson<CursorCollection<BodySummary>>(
@@ -1674,8 +1657,6 @@ async function loadBodyPage(): Promise<void> {
     );
     if (currentRequest === bodyRequestId) {
       bodies.value = result.data;
-      bodyNextCursor.value = result.meta.next_cursor;
-      bodyTotalCount.value = result.meta.total_count;
     }
   } catch (cause) {
     if (currentRequest === bodyRequestId) {
@@ -1696,11 +1677,6 @@ async function loadLocationPage(): Promise<void> {
   loadingLocations.value = true;
   error.value = '';
   const query = activeFilterQuery();
-  query.set('limit', String(pageSize));
-  const cursor = locationCursorHistory.value[locationPage.value];
-  if (cursor !== null) {
-    query.set('cursor', cursor);
-  }
 
   try {
     const result = await fetchJson<CursorCollection<LocationSummary>>(
@@ -1708,8 +1684,6 @@ async function loadLocationPage(): Promise<void> {
     );
     if (currentRequest === locationRequestId) {
       locations.value = result.data;
-      locationNextCursor.value = result.meta.next_cursor;
-      locationTotalCount.value = result.meta.total_count;
     }
   } catch (cause) {
     if (currentRequest === locationRequestId) {
@@ -1732,22 +1706,29 @@ async function loadBookmarkPage(): Promise<void> {
   const query = activeFilterQuery();
   query.set('body_record_id', String(openBody.value.body_record_id));
   query.set('location_key', String(openLocation.value.location_key));
-  query.set('limit', String(pageSize));
-  const cursor = bookmarkCursorHistory.value[bookmarkPage.value];
-  if (cursor !== null) {
-    query.set('cursor', cursor);
-  }
+  query.set('limit', '100');
 
   try {
-    const result = await fetchJson<CursorCollection<Bookmark>>(
-      `/api/v1/bookmarks?${query.toString()}`,
-    );
-    if (currentRequest !== bookmarkRequestId) {
-      return;
+    const rows: Bookmark[] = [];
+    let cursor: string | null = null;
+    do {
+      if (cursor === null) {
+        query.delete('cursor');
+      } else {
+        query.set('cursor', cursor);
+      }
+      const result = await fetchJson<CursorCollection<Bookmark>>(
+        `/api/v1/bookmarks?${query.toString()}`,
+      );
+      if (currentRequest !== bookmarkRequestId) {
+        return;
+      }
+      rows.push(...result.data);
+      cursor = result.meta.next_cursor;
+    } while (cursor !== null);
+    if (currentRequest === bookmarkRequestId) {
+      bookmarks.value = rows;
     }
-    bookmarks.value = result.data;
-    bookmarkNextCursor.value = result.meta.next_cursor;
-    bookmarkTotalCount.value = result.meta.total_count;
   } catch (cause) {
     if (currentRequest === bookmarkRequestId) {
       reportError(cause);
@@ -1765,21 +1746,12 @@ function closeLocations(): void {
   openLocation.value = null;
   locations.value = [];
   bookmarks.value = [];
-  locationCursorHistory.value = [null];
-  bookmarkCursorHistory.value = [null];
-  locationPage.value = 0;
-  bookmarkPage.value = 0;
-  locationNextCursor.value = null;
-  bookmarkNextCursor.value = null;
 }
 
 function closeBodies(): void {
   ++bodyRequestId;
   openBody.value = null;
   bodies.value = [];
-  bodyCursorHistory.value = [null];
-  bodyPage.value = 0;
-  bodyNextCursor.value = null;
   closeLocations();
 }
 
@@ -1851,16 +1823,10 @@ async function toggleLocation(location: LocationSummary): Promise<void> {
     ++bookmarkRequestId;
     openLocation.value = null;
     bookmarks.value = [];
-    bookmarkCursorHistory.value = [null];
-    bookmarkPage.value = 0;
-    bookmarkNextCursor.value = null;
     return;
   }
   openLocation.value = location;
   bookmarks.value = [];
-  bookmarkCursorHistory.value = [null];
-  bookmarkPage.value = 0;
-  bookmarkNextCursor.value = null;
   await loadBookmarkPage();
 }
 
@@ -1901,50 +1867,6 @@ function previousSystemPage(): void {
   previousPage(systemPage, loadSystemPage);
 }
 
-function nextBodyPage(): void {
-  openBody.value = null;
-  closeLocations();
-  nextPage(bodyPage, bodyCursorHistory, bodyNextCursor, loadBodyPage);
-}
-
-function previousBodyPage(): void {
-  openBody.value = null;
-  closeLocations();
-  previousPage(bodyPage, loadBodyPage);
-}
-
-function nextLocationPage(): void {
-  openLocation.value = null;
-  ++bookmarkRequestId;
-  bookmarks.value = [];
-  nextPage(
-    locationPage,
-    locationCursorHistory,
-    locationNextCursor,
-    loadLocationPage,
-  );
-}
-
-function previousLocationPage(): void {
-  openLocation.value = null;
-  ++bookmarkRequestId;
-  bookmarks.value = [];
-  previousPage(locationPage, loadLocationPage);
-}
-
-function nextBookmarkPage(): void {
-  nextPage(
-    bookmarkPage,
-    bookmarkCursorHistory,
-    bookmarkNextCursor,
-    loadBookmarkPage,
-  );
-}
-
-function previousBookmarkPage(): void {
-  previousPage(bookmarkPage, loadBookmarkPage);
-}
-
 async function removeBookmark(bookmark: Bookmark): Promise<void> {
   if (
     !window.confirm(
@@ -1972,9 +1894,6 @@ async function removeBookmark(bookmark: Bookmark): Promise<void> {
     }
 
     await loadBookmarkPage();
-    if (bookmarks.value.length === 0 && bookmarkPage.value > 0) {
-      previousPage(bookmarkPage, loadBookmarkPage);
-    }
     await Promise.all([
       loadLocationPage(),
       loadBodyPage(),
@@ -2040,12 +1959,7 @@ function formatDate(value: string): string {
 }
 
 function formatLocation(location: number): string {
-  return location === 0 ? '?' : String(location);
-}
-
-function formatBodyName(systemName: string, bodyName: string): string {
-  const prefix = `${systemName} `;
-  return bodyName.startsWith(prefix) ? bodyName.slice(prefix.length) : bodyName;
+  return location === 0 ? 'Unassigned' : `Location ${location}`;
 }
 
 function systemKey(system: SystemSummary): string {
@@ -3441,9 +3355,7 @@ onUnmounted(() => clearTimeout(refreshTimer));
                 <tbody>
                   <tr v-for="bookmark in overview.recent_bookmarks" :key="bookmark.id">
                     <td>{{ bookmark.system_name }}</td>
-                    <td>
-                      {{ formatBodyName(bookmark.system_name, bookmark.body_name) }}
-                    </td>
+                    <td>{{ bookmark.body_name }}</td>
                     <td>
                       {{ formatLocation(bookmark.location_key) }}
                     </td>
@@ -3465,7 +3377,7 @@ onUnmounted(() => clearTimeout(refreshTimer));
           Collection
           <select v-model="filters.collection">
             <option value="all">All</option>
-            <option value="personal">Mine</option>
+            <option value="personal">Personal</option>
             <option
               v-for="crash in crashes"
               :key="crash.id"
@@ -3627,9 +3539,7 @@ onUnmounted(() => clearTimeout(refreshTimer));
                     <span class="chevron" aria-hidden="true">
                       {{ openBody === body ? '−' : '+' }}
                     </span>
-                    <span class="node-name">
-                      {{ formatBodyName(system.system_name, body.body_name) }}
-                    </span>
+                    <span class="node-name">{{ body.body_name }}</span>
                     <span class="node-count">
                       {{ body.location_count }}
                       {{ body.location_count === 1 ? 'location' : 'locations' }}
@@ -3721,81 +3631,14 @@ onUnmounted(() => clearTimeout(refreshTimer));
                                 </tbody>
                               </table>
                             </div>
-                            <nav class="pagination" aria-label="Deposit pages">
-                              <button
-                                type="button"
-                                class="secondary"
-                                :disabled="bookmarkPage === 0 || loadingBookmarks"
-                                aria-label="Previous page"
-                                @click="previousBookmarkPage"
-                              >
-                                ‹
-                              </button>
-                              <span>
-                                {{ pageLabel(bookmarkPage, bookmarkTotalCount) }}
-                              </span>
-                              <button
-                                type="button"
-                                class="secondary"
-                                :disabled="bookmarkNextCursor === null || loadingBookmarks"
-                                aria-label="Next page"
-                                @click="nextBookmarkPage"
-                              >
-                                ›
-                              </button>
-                            </nav>
                           </template>
                         </div>
                       </article>
 
-                      <nav class="pagination nested" aria-label="Location pages">
-                        <button
-                          type="button"
-                          class="secondary"
-                          :disabled="locationPage === 0 || loadingLocations"
-                          aria-label="Previous page"
-                          @click="previousLocationPage"
-                        >
-                          ‹
-                        </button>
-                        <span>
-                          {{ pageLabel(locationPage, locationTotalCount) }}
-                        </span>
-                        <button
-                          type="button"
-                          class="secondary"
-                          :disabled="locationNextCursor === null || loadingLocations"
-                          aria-label="Next page"
-                          @click="nextLocationPage"
-                        >
-                          ›
-                        </button>
-                      </nav>
                     </template>
                   </div>
                 </article>
 
-                <nav class="pagination nested" aria-label="Body pages">
-                  <button
-                    type="button"
-                    class="secondary"
-                    :disabled="bodyPage === 0 || loadingBodies"
-                    aria-label="Previous page"
-                    @click="previousBodyPage"
-                  >
-                    ‹
-                  </button>
-                  <span>{{ pageLabel(bodyPage, bodyTotalCount) }}</span>
-                  <button
-                    type="button"
-                    class="secondary"
-                    :disabled="bodyNextCursor === null || loadingBodies"
-                    aria-label="Next page"
-                    @click="nextBodyPage"
-                  >
-                    ›
-                  </button>
-                </nav>
               </template>
             </div>
           </article>

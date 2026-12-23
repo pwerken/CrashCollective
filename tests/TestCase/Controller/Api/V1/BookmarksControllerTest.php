@@ -269,7 +269,7 @@ class BookmarksControllerTest extends TestCase
         $this->assertSame(5, $body['data'][0]['rigs']);
     }
 
-    public function testHierarchyEndpointsReturnBoundedAccessiblePages(): void
+    public function testHierarchyEndpointsPaginateOnlySystems(): void
     {
         $accountId = $this->accountId(self::ACCOUNT_SUBJECT);
         $otherAccountId = $this->accountId(self::OTHER_ACCOUNT_SUBJECT);
@@ -278,7 +278,7 @@ class BookmarksControllerTest extends TestCase
             123456,
             'Browser System',
             8,
-            'Browser Body 4',
+            'Browser Body 10',
         );
         $privateBodyId = $this->createHierarchyBody(
             'browser-hierarchy-private',
@@ -289,6 +289,7 @@ class BookmarksControllerTest extends TestCase
         );
         $this->createDeposit($accountId, $secondBodyId, 100);
         $this->createDeposit($accountId, $secondBodyId, 101);
+        $this->createDeposit($accountId, $secondBodyId, 0);
         $this->createDeposit($otherAccountId, $privateBodyId, 102);
 
         $this->get('/api/v1/systems?' . http_build_query([
@@ -303,7 +304,7 @@ class BookmarksControllerTest extends TestCase
         $this->assertSame(1, $systems['meta']['total_count']);
         $this->assertSame('Browser System', $systems['data'][0]['system_name']);
         $this->assertSame(2, $systems['data'][0]['body_count']);
-        $this->assertSame(30, $systems['data'][0]['bookmark_count']);
+        $this->assertSame(31, $systems['data'][0]['bookmark_count']);
         $this->assertContractResponse('/systems', 'get', 200);
 
         $this->get('/api/v1/systems?query=Private');
@@ -312,54 +313,34 @@ class BookmarksControllerTest extends TestCase
 
         $this->get('/api/v1/bodies?' . http_build_query([
             'system_address' => '123456',
-            'limit' => '1',
         ]));
 
         $this->assertResponseOk();
-        $firstBodyPage = $this->responseBody();
-        $this->assertCount(1, $firstBodyPage['data']);
-        $this->assertSame('Browser Body 3', $firstBodyPage['data'][0]['body_name']);
-        $this->assertSame(28, $firstBodyPage['data'][0]['bookmark_count']);
-        $this->assertIsString($firstBodyPage['meta']['next_cursor']);
-        $this->assertSame(2, $firstBodyPage['meta']['total_count']);
+        $bodyPage = $this->responseBody();
+        $this->assertCount(2, $bodyPage['data']);
+        $this->assertSame('Browser Body 3', $bodyPage['data'][0]['body_name']);
+        $this->assertSame('Browser Body 10', $bodyPage['data'][1]['body_name']);
+        $this->assertSame(28, $bodyPage['data'][0]['bookmark_count']);
+        $this->assertNull($bodyPage['meta']['next_cursor']);
+        $this->assertSame(2, $bodyPage['meta']['total_count']);
         $this->assertContractResponse('/bodies', 'get', 200);
-
-        $this->get('/api/v1/bodies?' . http_build_query([
-            'system_address' => '123456',
-            'limit' => '1',
-            'cursor' => $firstBodyPage['meta']['next_cursor'],
-        ]));
-
-        $this->assertResponseOk();
-        $secondBodyPage = $this->responseBody();
         $this->assertSame(
             $secondBodyId,
-            $secondBodyPage['data'][0]['body_record_id'],
+            $bodyPage['data'][1]['body_record_id'],
         );
-        $this->assertSame(2, $secondBodyPage['data'][0]['bookmark_count']);
-        $this->assertNull($secondBodyPage['meta']['next_cursor']);
-        $this->assertSame(2, $secondBodyPage['meta']['total_count']);
+        $this->assertSame(3, $bodyPage['data'][1]['bookmark_count']);
 
-        $this->get("/api/v1/bodies/{$secondBodyId}/locations?limit=1");
+        $this->get("/api/v1/bodies/{$secondBodyId}/locations");
 
         $this->assertResponseOk();
-        $firstLocationPage = $this->responseBody();
-        $this->assertSame(100, $firstLocationPage['data'][0]['location_key']);
-        $this->assertSame(1, $firstLocationPage['data'][0]['bookmark_count']);
-        $this->assertIsString($firstLocationPage['meta']['next_cursor']);
-        $this->assertSame(2, $firstLocationPage['meta']['total_count']);
-        $this->assertContractResponse('/bodies/{bodyId}/locations', 'get', 200);
-
-        $this->get("/api/v1/bodies/{$secondBodyId}/locations?" . http_build_query([
-            'limit' => '1',
-            'cursor' => $firstLocationPage['meta']['next_cursor'],
-        ]));
-
-        $this->assertResponseOk();
+        $locationPage = $this->responseBody();
         $this->assertSame(
-            101,
-            $this->responseBody()['data'][0]['location_key'],
+            [0, 100, 101],
+            array_column($locationPage['data'], 'location_key'),
         );
+        $this->assertNull($locationPage['meta']['next_cursor']);
+        $this->assertSame(3, $locationPage['meta']['total_count']);
+        $this->assertContractResponse('/bodies/{bodyId}/locations', 'get', 200);
 
         $this->get('/api/v1/bookmarks?' . http_build_query([
             'body_record_id' => $secondBodyId,

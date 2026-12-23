@@ -128,7 +128,7 @@ Join requests accept `{"method": "public"}` or `{"method": "token", "token": "..
 
 `GET /api/v1/bookmarks` supports `scope=all|personal|crash`, `crash_id`, `system_address`, `system_name`, `body_id`, `body_record_id`, `location_key`, `commodity`, `density`, `amount`, and `rigs`. The `body_record_id` filter uses the stable body record ID returned by body summaries. The `density` values are `High`, `Medium`, and `Low`. The `amount` values are `High`, `Medium`, `Low`, and `Depleted`. A `rigs` value from 1 through 6 matches that count and higher counts. Only expose bookmarks the player can access. Combine selected filters with AND. Browsing and maps use the same accessible data; the API does not provide a galaxy-wide map.
 
-Bookmark browsing uses one bounded page at a time. `GET /api/v1/systems`, `GET /api/v1/bodies`, and `GET /api/v1/bodies/{bodyId}/locations` return cursor-paged summaries with bookmark counts. The client shall load a level only when the player opens it. It shall close the previous open sibling when the player opens another system or body.
+Bookmark browsing paginates systems with cursor pages. `GET /api/v1/bodies` and `GET /api/v1/bodies/{bodyId}/locations` return complete summaries with bookmark counts when the player opens the parent. Bodies use natural name order. Locations use numeric order with location key `0` first. The client shall close the previous open sibling when the player opens another system or body.
 
 `GET /api/v1/bookmark-facets` returns distinct commodity, density, amount, and rig values that match the current scope and other selected filters. Each facet omits its own current filter so the control can offer another compatible value. Facet responses contain values, not bookmark rows.
 

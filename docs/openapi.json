@@ -763,12 +763,6 @@
         "operationId": "listBookmarkBodies",
         "parameters": [
           {
-            "$ref": "#/components/parameters/Limit"
-          },
-          {
-            "$ref": "#/components/parameters/Cursor"
-          },
-          {
             "$ref": "#/components/parameters/Scope"
           },
           {
@@ -795,7 +789,7 @@
         ],
         "responses": {
           "200": {
-            "description": "A cursor page of body summaries.",
+            "description": "All body summaries for the selected system.",
             "content": {
               "application/json": {
                 "schema": {
@@ -830,12 +824,6 @@
               "type": "integer",
               "minimum": 1
             }
-          },
-          {
-            "$ref": "#/components/parameters/Limit"
-          },
-          {
-            "$ref": "#/components/parameters/Cursor"
           },
           {
             "$ref": "#/components/parameters/Scope"

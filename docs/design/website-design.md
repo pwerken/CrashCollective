@@ -99,7 +99,7 @@ The page shall provide:
 
 - Scope selection for all accessible data, personal data, or one crash.
 - Search and typed filters for system, body, commodity, density, amount, and rigs.
-- A cursor-paged hierarchy of system, body, and numbered location.
+- A cursor-paged system list. Load all bodies and locations below an opened system or body.
 - A flat bookmark list when hierarchy navigation does not fit the task.
 - A reset action that clears all active filters.
 - A result count and the current scope label.
@@ -112,7 +112,9 @@ The system, body, and location levels shall load when opened. Opening a sibling 
 
 The children of an opened item shall appear in a full-width region below that item. They shall not be nested through repeated horizontal indentation. The hierarchy shall show depth through labels, separators, and selected state rather than by reducing the available content width.
 
-When a body name starts with the parent system name, show only the remaining body name. Remove the matching system prefix and the separating space. For example, show body `4` for body `HIP 10941 4` in system `HIP 10941`. Keep the complete body name when it does not have the system prefix.
+Show the complete body name. Sort body names naturally so embedded numbers compare by value, such as `System 2` before `System 10`.
+
+Show numbered entries as `Location N`. Show location key `0` as `Unassigned`. Sort locations by number with the unassigned entry first.
 
 Numbered locations shall provide:
 

@@ -135,8 +135,6 @@ class BookmarksController extends AppController
         }
 
         $errors = $this->paginationErrors([
-            'limit',
-            'cursor',
             'scope',
             'crash_id',
             'system_address',
@@ -153,8 +151,6 @@ class BookmarksController extends AppController
         try {
             $page = (new BookmarkBrowser())->bodies(
                 $account,
-                $this->cursor(),
-                $this->limit(),
                 $this->filters(),
             );
         } catch (InvalidBookmarkCursorException $exception) {
@@ -191,8 +187,6 @@ class BookmarksController extends AppController
         }
 
         $errors = $this->paginationErrors([
-            'limit',
-            'cursor',
             'scope',
             'crash_id',
             'commodity',
@@ -208,8 +202,6 @@ class BookmarksController extends AppController
             $page = (new BookmarkBrowser())->locations(
                 $account,
                 (int)$id,
-                $this->cursor(),
-                $this->limit(),
                 $this->filters(),
             );
         } catch (InvalidBookmarkCursorException $exception) {

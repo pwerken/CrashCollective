@@ -257,11 +257,9 @@ final class BookmarkBrowser
     }
 
     /**
-     * Read a cursor page of accessible bodies.
+     * Read all accessible bodies.
      *
      * @param \App\Model\Entity\Account $account Authorized account.
-     * @param string|null $cursor Opaque cursor from the previous page.
-     * @param int $limit Maximum number of records.
      * @param array<string, int|string> $filters Browser filters.
      * @return array{
      *     data: list<array<string, int|string|null>>,
@@ -271,11 +269,8 @@ final class BookmarkBrowser
      */
     public function bodies(
         Account $account,
-        ?string $cursor,
-        int $limit,
         array $filters = [],
     ): array {
-        $after = $cursor === null ? null : $this->decodeBodyCursor($cursor);
         $queryFilters = $filters;
         $exactSystemName = null;
         if (
@@ -289,19 +284,6 @@ final class BookmarkBrowser
         if ($exactSystemName !== null) {
             $query->where(['Systems.name' => $exactSystemName]);
         }
-        $totalQuery = clone $query;
-        if ($after !== null) {
-            $query->where([
-                'OR' => [
-                    ['Bodies.body >' => $after['name']],
-                    [
-                        'Bodies.body' => $after['name'],
-                        'Bodies.id >' => $after['id'],
-                    ],
-                ],
-            ]);
-        }
-
         $rows = $query
             ->select([
                 'body_record_id' => 'Bodies.id',
@@ -317,22 +299,23 @@ final class BookmarkBrowser
                 'Bodies.body_id',
                 'Bodies.body',
             ])
-            ->orderBy([
-                'Bodies.body' => 'ASC',
-                'Bodies.id' => 'ASC',
-            ])
-            ->limit($limit + 1)
             ->disableHydration()
             ->all()
             ->toArray();
-        $page = $this->pageRows($rows, $limit);
-        $last = end($page);
-        $totalCount = $totalQuery
-            ->select(['Bodies.id'])
-            ->groupBy(['Bodies.id'])
-            ->disableHydration()
-            ->all()
-            ->count();
+        usort(
+            $rows,
+            static function (array $left, array $right): int {
+                $nameOrder = strnatcasecmp(
+                    (string)$left['body_name'],
+                    (string)$right['body_name'],
+                );
+
+                return $nameOrder !== 0
+                    ? $nameOrder
+                    : (int)$left['body_record_id']
+                        <=> (int)$right['body_record_id'];
+            },
+        );
 
         return [
             'data' => array_map(static fn(array $row): array => [
@@ -341,25 +324,17 @@ final class BookmarkBrowser
                 'body_name' => (string)$row['body_name'],
                 'location_count' => (int)$row['location_count'],
                 'bookmark_count' => (int)$row['bookmark_count'],
-            ], $page),
-            'next_cursor' => count($rows) > $limit && is_array($last)
-                ? $this->encodeSummaryCursor([
-                    'kind' => 'body',
-                    'name' => (string)$last['body_name'],
-                    'id' => (int)$last['body_record_id'],
-                ])
-                : null,
-            'total_count' => $totalCount,
+            ], $rows),
+            'next_cursor' => null,
+            'total_count' => count($rows),
         ];
     }
 
     /**
-     * Read a cursor page of accessible locations for one body.
+     * Read all accessible locations for one body.
      *
      * @param \App\Model\Entity\Account $account Authorized account.
      * @param int $bodyRecordId Internal body record ID.
-     * @param string|null $cursor Opaque cursor from the previous page.
-     * @param int $limit Maximum number of records.
      * @param array<string, int|string> $filters Browser filters.
      * @return array{
      *     data: list<array{location_key: int, bookmark_count: int}>,
@@ -370,20 +345,12 @@ final class BookmarkBrowser
     public function locations(
         Account $account,
         int $bodyRecordId,
-        ?string $cursor,
-        int $limit,
         array $filters = [],
     ): array {
-        $after = $cursor === null ? null : $this->decodeLocationCursor($cursor);
         $query = $this->browserQuery(
             $account,
             $filters + ['body_record_id' => $bodyRecordId],
         );
-        $totalQuery = clone $query;
-        if ($after !== null) {
-            $query->where(['Deposits.location >' => $after]);
-        }
-
         $rows = $query
             ->select([
                 'location_key' => 'Deposits.location',
@@ -391,31 +358,17 @@ final class BookmarkBrowser
             ])
             ->groupBy(['Deposits.location'])
             ->orderBy(['Deposits.location' => 'ASC'])
-            ->limit($limit + 1)
             ->disableHydration()
             ->all()
             ->toArray();
-        $page = $this->pageRows($rows, $limit);
-        $last = end($page);
-        $totalCount = $totalQuery
-            ->select(['Deposits.location'])
-            ->groupBy(['Deposits.location'])
-            ->disableHydration()
-            ->all()
-            ->count();
 
         return [
             'data' => array_map(static fn(array $row): array => [
                 'location_key' => (int)$row['location_key'],
                 'bookmark_count' => (int)$row['bookmark_count'],
-            ], $page),
-            'next_cursor' => count($rows) > $limit && is_array($last)
-                ? $this->encodeSummaryCursor([
-                    'kind' => 'location',
-                    'location' => (int)$last['location_key'],
-                ])
-                : null,
-            'total_count' => $totalCount,
+            ], $rows),
+            'next_cursor' => null,
+            'total_count' => count($rows),
         ];
     }
 
