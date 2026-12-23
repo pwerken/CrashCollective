@@ -2247,25 +2247,28 @@ onUnmounted(() => {
             You do not belong to a crash yet.
           </p>
           <div v-else class="table-wrap">
-            <table class="bookmark-table crash-table">
+            <table class="bookmark-table crash-table crash-table--members">
               <thead>
                 <tr>
                   <th>Crash</th>
                   <th>Description</th>
                   <th>Role</th>
-                  <th></th>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="crash in crashes" :key="crash.id">
+                <tr
+                  v-for="crash in crashes"
+                  :key="crash.id"
+                  class="clickable-row"
+                  role="link"
+                  tabindex="0"
+                  @click="selectCrash(crash)"
+                  @keydown.enter.prevent="selectCrash(crash)"
+                  @keydown.space.prevent="selectCrash(crash)"
+                >
                   <td>{{ crash.name }}</td>
                   <td>{{ crash.description || 'No description.' }}</td>
                   <td><span class="role-badge">{{ crash.role }}</span></td>
-                  <td>
-                    <button type="button" @click="selectCrash(crash)">
-                      Open
-                    </button>
-                  </td>
                 </tr>
               </tbody>
             </table>
@@ -2301,7 +2304,7 @@ onUnmounted(() => {
             No public crashes match this search.
           </p>
           <div v-else class="table-wrap">
-            <table class="bookmark-table crash-table">
+            <table class="bookmark-table crash-table crash-table--discovery">
               <thead>
                 <tr>
                   <th>Crash</th>

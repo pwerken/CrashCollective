@@ -637,14 +637,23 @@ button:disabled {
   font: inherit;
 }
 
-.crash-table td:last-child {
+.crash-table--discovery td:last-child {
   width: 1%;
   text-align: right;
   white-space: nowrap;
 }
 
-.crash-table td:last-child button {
+.crash-table--discovery td:last-child button {
   margin-left: 0;
+}
+
+.crash-table .clickable-row {
+  cursor: pointer;
+}
+
+.crash-table .clickable-row:focus-visible {
+  outline: 2px solid var(--ed-orange);
+  outline-offset: -2px;
 }
 
 .role-badge {
