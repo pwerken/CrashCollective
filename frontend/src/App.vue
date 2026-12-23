@@ -2089,8 +2089,8 @@ onUnmounted(() => clearTimeout(refreshTimer));
         <template v-else-if="activeCrashPage === 'list'">
           <div class="results-heading crash-list-heading">
             <div>
-              <p class="section-kicker">Memberships</p>
-              <h2>Your crashes</h2>
+              <p class="section-kicker">Your crashes</p>
+              <h2>Memberships</h2>
             </div>
             <div class="settings-actions">
               <button
@@ -2602,12 +2602,10 @@ onUnmounted(() => clearTimeout(refreshTimer));
         >
           <div class="settings-heading">
             <div>
-              <p class="section-kicker">{{ selectedCrash.role }}</p>
-              <h2 id="crash-overview-heading">{{ selectedCrash.name }}</h2>
+              <p class="section-kicker">{{ selectedCrash.name }}</p>
+              <h2 id="crash-overview-heading">Overview</h2>
             </div>
-            <button type="button" class="secondary" @click="openCrashList">
-              Back to crashes
-            </button>
+            <span class="role-badge">{{ selectedCrash.role }}</span>
           </div>
           <p v-if="selectedCrash.description">
             {{ selectedCrash.description }}
