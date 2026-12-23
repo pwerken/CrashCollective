@@ -98,7 +98,7 @@ Accounts are not searchable. Owners and moderators cannot add members directly. 
 | `GET /api/v1/crashes/{crashId}/join-settings` | Read enabled join methods and their approval settings. |
 | `PUT /api/v1/crashes/{crashId}/join-settings` | Replace join settings, including public discovery visibility. |
 | `GET /api/v1/crashes/{crashId}/join-tokens` | List token metadata. Never return token digests. |
-| `POST /api/v1/crashes/{crashId}/join-tokens` | Create a link or code with its use and expiry policy. Return its secret once. |
+| `POST /api/v1/crashes/{crashId}/join-tokens` | Create a join code with its use and expiry policy. Return the shareable code once. |
 | `DELETE /api/v1/crashes/{crashId}/join-tokens/{tokenId}` | Revoke a token. |
 | `POST /api/v1/crashes/{crashId}/join-requests` | Submit a request using an enabled public method or a valid token. |
 | `GET /api/v1/account/join-requests` | List the current player's requests and their status. |

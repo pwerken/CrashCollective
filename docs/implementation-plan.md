@@ -93,7 +93,7 @@ This milestone delivers a demoable upload and download loop for one test account
    **Check:** Membership and role permissions prevent unauthorized access and changes.
 2. [x] **Ownership rules:** Add moderator role changes, owner transfer, unique ownership, and deletion rules in transactions.
    **Check:** Ownership remains unique, and deletion fails while other members remain.
-3. [x] **Join flows:** Add authenticated public discovery, direct links or codes, token expiry, use limits, revocation, immediate joining, and moderator approval. Do not add invitations or account search.
+3. [x] **Join flows:** Add authenticated public discovery, join codes, code expiry, use limits, revocation, immediate joining, and moderator approval. Do not add invitations or account search.
    **Check:** Tests cover discovery and each token or approval lifecycle.
 4. [x] **Crash bookmark copies:** Create per-crash copies for all existing and future personal bookmarks while membership is active.
    **Check:** Joining shares existing bookmarks, future uploads reach every joined crash, and no other crash changes.

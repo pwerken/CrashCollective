@@ -166,7 +166,7 @@ Each deposit belongs to either an account as a source deposit or a crash as a cr
 ### `crash_join_tokens`
 
 - Fields: `id`, `crash_id`, `token_type`, `token_digest`, `created_by`, `use_policy`, `expires_at?`, `created_at`
-- Constraints: `created_by` references the account that created the token. `token_type` is link or code; `use_policy` is one-use, time-limited, or permanent. A time-limited token has an expiry. Store a digest rather than a reusable plaintext token. Revoking a token deletes its row; consuming a one-use token deletes its row when its join request is submitted, including when approval is required.
+- Constraints: `created_by` references the account that created the token. The product creates `code` values. The stored `token_type` field remains compatible with older `link` values; `use_policy` is one-use, time-limited, or permanent. A time-limited token has an expiry. Store a digest rather than a reusable plaintext token. Revoking a token deletes its row; consuming a one-use token deletes its row when its join request is submitted, including when approval is required.
 
 ### `crash_join_requests`
 

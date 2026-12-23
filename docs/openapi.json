@@ -1230,7 +1230,7 @@
         },
         "responses": {
           "201": {
-            "description": "The created token. Its secret is shown only in this response.",
+            "description": "The created join code. It is shown only in this response and may be shared.",
             "headers": {
               "Location": {
                 "schema": {

@@ -14,7 +14,8 @@
 - **Deposit** - A record of a mining deposit, including its body, mining location, and available commodity, coordinate, and state data. The system presents a deposit as a bookmark.
 - **Frontier identity** - A Frontier account identity that represents one commander.
 - **Include rule** - A sharing rule that selects bookmarks by system, body, location, or individual bookmark.
-- **Join method** - A way to request crash membership: a join link or code, or public discovery.
+- **Join method** - A way to request crash membership: a join code or public discovery.
+- **Join code** - A shareable value that starts a crash join request. A URL may carry the code for convenient entry.
 - **Join request** - A player's attempt to join a crash. Depending on the join method's settings, membership starts immediately or requires a moderator's decision.
 - **Location count** - The number of numbered mining locations known for a body.
 - **Location commodity record** - A record of the commodities present at a mining location. A player can keep it private or share it with a crash.

@@ -249,7 +249,6 @@ const loadingJoinTokens = ref(false);
 const creatingJoinToken = ref(false);
 const revokingJoinTokenId = ref<number | null>(null);
 const createdJoinToken = ref<CreatedCrashJoinToken | null>(null);
-const joinTokenType = ref<'link' | 'code'>('link');
 const joinTokenPolicy = ref<'one-use' | 'time-limited' | 'permanent'>(
   'one-use',
 );
@@ -699,7 +698,7 @@ async function submitTokenJoin(): Promise<void> {
     || crashId < 1
     || joinToken.value.trim() === ''
   ) {
-    error.value = 'Enter a positive crash ID and a join link or code.';
+    error.value = 'Enter a positive crash ID and a join code.';
     return;
   }
   const crash = Number(joinCrashId.value);
@@ -887,11 +886,11 @@ async function createCrashJoinToken(): Promise<void> {
   error.value = '';
   try {
     const body: {
-      token_type: 'link' | 'code';
+      token_type: 'code';
       use_policy: 'one-use' | 'time-limited' | 'permanent';
       expires_at?: string;
     } = {
-      token_type: joinTokenType.value,
+      token_type: 'code',
       use_policy: joinTokenPolicy.value,
     };
     if (
@@ -958,7 +957,7 @@ async function revokeCrashJoinToken(token: CrashJoinToken): Promise<void> {
   const crash = selectedCrash.value;
   if (
     crash === null
-    || !window.confirm(`Revoke this ${token.token_type} token?`)
+    || !window.confirm('Revoke this join code?')
   ) {
     return;
   }
@@ -2227,10 +2226,10 @@ onUnmounted(() => clearTimeout(refreshTimer));
           </div>
 
           <div class="join-divider"></div>
-          <h3>Join with a link or code</h3>
+          <h3>Join with a code</h3>
           <p>
-            Enter the crash ID and secret from a shared CrashCollective join
-            link or code. A direct link fills these fields for you.
+            Enter the crash ID and join code. A shared URL fills these fields
+            automatically.
           </p>
           <form class="crash-form join-token-form" @submit.prevent="submitTokenJoin">
             <label>
@@ -2244,7 +2243,7 @@ onUnmounted(() => clearTimeout(refreshTimer));
               >
             </label>
             <label>
-              Join link or code
+              Join code
               <input
                 v-model="joinToken"
                 type="text"
@@ -2344,7 +2343,7 @@ onUnmounted(() => clearTimeout(refreshTimer));
                 :class="{ active: activeCrashPage === 'access-tokens' }"
                 @click="openCrashAction('access-tokens')"
               >
-                Links and codes
+                Join codes
               </button>
               <button
                 type="button"
@@ -2390,7 +2389,7 @@ onUnmounted(() => clearTimeout(refreshTimer));
                     v-model="selectedJoinSettings.link_enabled"
                     type="checkbox"
                   >
-                  Enable join links and codes
+                  Enable join codes
                 </label>
                 <label class="checkbox-label">
                   <input
@@ -2398,7 +2397,7 @@ onUnmounted(() => clearTimeout(refreshTimer));
                     type="checkbox"
                     :disabled="!selectedJoinSettings.link_enabled"
                   >
-                  Links and codes require moderator approval
+                  Join codes require moderator approval
                 </label>
                 <label class="checkbox-label">
                   <input
@@ -2434,25 +2433,18 @@ onUnmounted(() => clearTimeout(refreshTimer));
               <div class="settings-heading">
                 <div>
                   <p class="section-kicker">Direct access</p>
-                  <h3 id="join-tokens-heading">Join links and codes</h3>
+                  <h3 id="join-tokens-heading">Join codes</h3>
                 </div>
               </div>
               <p>
-                A token is shown only after creation. Disable links and codes
-                to stop future use, or revoke an individual token below.
+                A code is shown only after creation. Disable join codes to stop
+                future use, or revoke an individual code below.
               </p>
 
               <form
                 class="join-token-creator"
                 @submit.prevent="createCrashJoinToken"
               >
-                <label>
-                  Token format
-                  <select v-model="joinTokenType">
-                    <option value="link">Link</option>
-                    <option value="code">Code</option>
-                  </select>
-                </label>
                 <label>
                   Use policy
                   <select v-model="joinTokenPolicy">
@@ -2489,7 +2481,7 @@ onUnmounted(() => clearTimeout(refreshTimer));
                       || !selectedJoinSettings?.link_enabled
                     "
                   >
-                    {{ creatingJoinToken ? 'Creating...' : 'Create token' }}
+                    {{ creatingJoinToken ? 'Creating...' : 'Create code' }}
                   </button>
                 </div>
               </form>
@@ -2497,13 +2489,13 @@ onUnmounted(() => clearTimeout(refreshTimer));
                 v-if="!selectedJoinSettings?.link_enabled"
                 class="muted"
               >
-                Enable join links and codes before creating a token.
+                Enable join codes before creating a code.
               </p>
 
               <div v-if="createdJoinToken" class="created-token">
                 <p>
-                  Save this secret now. It will not be shown when the page is
-                  reloaded.
+                  Save or share this code now. It will not be shown when the
+                  page is reloaded.
                 </p>
                 <div class="key-value">
                   <code>{{ createdJoinToken.token }}</code>
@@ -2514,28 +2506,26 @@ onUnmounted(() => clearTimeout(refreshTimer));
                     class="secondary"
                     @click="copyCreatedJoinToken"
                   >
-                    Copy secret
+                    Copy code
                   </button>
                   <button
-                    v-if="createdJoinToken.token_type === 'link'"
                     type="button"
                     class="secondary"
                     @click="copyDirectJoinUrl"
                   >
-                    Copy direct link
+                    Copy join URL
                   </button>
                 </div>
               </div>
 
               <p v-if="loadingJoinTokens" class="muted">Loading tokens...</p>
               <p v-else-if="crashJoinTokens.length === 0" class="muted">
-                No active join tokens.
+                No active join codes.
               </p>
               <div v-else class="table-wrap">
                 <table>
                   <thead>
                     <tr>
-                      <th>Type</th>
                       <th>Policy</th>
                       <th>Expires</th>
                       <th>Created</th>
@@ -2544,7 +2534,6 @@ onUnmounted(() => clearTimeout(refreshTimer));
                   </thead>
                   <tbody>
                     <tr v-for="token in crashJoinTokens" :key="token.id">
-                      <td>{{ token.token_type }}</td>
                       <td>{{ token.use_policy }}</td>
                       <td>
                         {{

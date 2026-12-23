@@ -29,7 +29,7 @@ Each page shall serve one clear purpose. Actions on that page shall support the 
 - The SPA shall treat browser responses as untrusted and use server authorization as the access boundary.
 - The SPA shall read the CSRF token from the application shell and send it with state-changing requests.
 
-Use Vue Router for URL-backed page and detail navigation. A history route gives a stable entry point for crash details, join links, browser filters, account settings, and pending work. Avoid a second state store until page-level composition requires it. Vue `ref` values and focused composables can own initial local state.
+Use Vue Router for URL-backed page and detail navigation. A history route gives a stable entry point for crash details, join codes, browser filters, account settings, and pending work. Avoid a second state store until page-level composition requires it. Vue `ref` values and focused composables can own initial local state.
 
 Rejected alternative: keep the current single component and view enum. That approach is useful for the first milestone, but it creates one ownership point for unrelated workflows and prevents reliable deep links.
 
@@ -160,7 +160,7 @@ The website shall not provide a galaxy-wide map.
 
 - Crashes the player belongs to.
 - Public discovery.
-- Join with a link or code.
+- Join with a code or a URL that carries the code.
 - The player's pending join requests.
 
 Each member crash shall show its name, role, summary counts, and a clear open action. Public discovery shall show summaries only. It shall not imply that discovery grants bookmark access.
