@@ -2157,13 +2157,6 @@ onUnmounted(() => {
                 autocomplete="off"
               >
             </label>
-            <label class="checkbox-label">
-              <input
-                v-model="pluginDownloadsEnabled"
-                type="checkbox"
-              >
-              Download synchronized data to RhinoSpotter
-            </label>
             <label>
               Description
               <textarea
@@ -2325,6 +2318,13 @@ onUnmounted(() => {
                 required
                 autocomplete="off"
               >
+            </label>
+            <label class="checkbox-label">
+              <input
+                v-model="pluginDownloadsEnabled"
+                type="checkbox"
+              >
+              Download synchronized data to RhinoSpotter
             </label>
             <div class="settings-actions">
               <button type="submit" :disabled="joiningCrashId !== null">
