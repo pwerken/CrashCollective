@@ -930,9 +930,26 @@ button:disabled {
 
 .tree-share-button {
   flex: 0 0 auto;
-  min-height: 2.25rem;
   margin: 0 0.75rem 0 0;
-  padding: 0.45rem 0.75rem;
+}
+
+.icon-button {
+  display: inline-grid;
+  width: 2.5rem;
+  min-height: 2.5rem;
+  margin-left: 0;
+  padding: 0.55rem;
+  place-items: center;
+}
+
+.icon-button svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
 }
 
 .tree-trigger:hover {
@@ -978,6 +995,12 @@ button:disabled {
 .deposits {
   padding: 0 1rem 1rem;
   border-top: 1px solid rgb(148 163 184 / 14%);
+}
+
+.deposits td:last-child {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
 }
 
 .bookmark-share-picker {
@@ -1157,6 +1180,7 @@ th {
   }
 
   .tree-share-button {
+    align-self: flex-end;
     margin: 0 0.75rem 0.75rem;
   }
 

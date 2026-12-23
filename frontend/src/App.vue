@@ -3706,10 +3706,17 @@ onUnmounted(() => clearTimeout(refreshTimer));
               <button
                 v-if="filters.collection === 'personal'"
                 type="button"
-                class="secondary tree-share-button"
+                class="secondary icon-button tree-share-button"
+                :aria-label="`Share all personal bookmarks in ${system.system_name}`"
+                title="Share system"
                 @click="shareSystem(system)"
               >
-                Share
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="18" cy="5" r="3"></circle>
+                  <circle cx="6" cy="12" r="3"></circle>
+                  <circle cx="18" cy="19" r="3"></circle>
+                  <path d="m8.7 10.7 6.6-4M8.7 13.3l6.6 4"></path>
+                </svg>
               </button>
             </div>
 
@@ -3745,10 +3752,17 @@ onUnmounted(() => clearTimeout(refreshTimer));
                     <button
                       v-if="filters.collection === 'personal'"
                       type="button"
-                      class="secondary tree-share-button"
+                      class="secondary icon-button tree-share-button"
+                      :aria-label="`Share all personal bookmarks on ${body.body_name}`"
+                      title="Share body"
                       @click="shareBody(body)"
                     >
-                      Share
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="18" cy="5" r="3"></circle>
+                        <circle cx="6" cy="12" r="3"></circle>
+                        <circle cx="18" cy="19" r="3"></circle>
+                        <path d="m8.7 10.7 6.6-4M8.7 13.3l6.6 4"></path>
+                      </svg>
                     </button>
                   </div>
 
@@ -3784,10 +3798,21 @@ onUnmounted(() => clearTimeout(refreshTimer));
                           <button
                             v-if="filters.collection === 'personal'"
                             type="button"
-                            class="secondary tree-share-button"
+                            class="secondary icon-button tree-share-button"
+                            :aria-label="
+                              `Share personal bookmarks at ${
+                                formatLocation(location.location_key)
+                              }`
+                            "
+                            title="Share location"
                             @click="shareLocation(location)"
                           >
-                            Share
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                              <circle cx="18" cy="5" r="3"></circle>
+                              <circle cx="6" cy="12" r="3"></circle>
+                              <circle cx="18" cy="19" r="3"></circle>
+                              <path d="m8.7 10.7 6.6-4M8.7 13.3l6.6 4"></path>
+                            </svg>
                           </button>
                         </div>
 
@@ -3833,23 +3858,40 @@ onUnmounted(() => clearTimeout(refreshTimer));
                                           && bookmark.deposit_type === 'source'
                                         "
                                         type="button"
-                                        class="secondary"
+                                        class="secondary icon-button"
+                                        :aria-label="
+                                          `Share ${bookmark.material || 'bookmark'}`
+                                        "
+                                        title="Share bookmark"
                                         @click="shareBookmark(bookmark)"
                                       >
-                                        Share
+                                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                                          <circle cx="18" cy="5" r="3"></circle>
+                                          <circle cx="6" cy="12" r="3"></circle>
+                                          <circle cx="18" cy="19" r="3"></circle>
+                                          <path d="m8.7 10.7 6.6-4M8.7 13.3l6.6 4"></path>
+                                        </svg>
                                       </button>
                                       <button
                                         v-if="bookmark.deposit_type === 'source'"
                                         type="button"
-                                        class="remove"
+                                        class="remove icon-button"
+                                        :aria-label="
+                                          removingId === bookmark.id
+                                            ? `Removing ${
+                                                bookmark.material || 'bookmark'
+                                              }`
+                                            : `Remove ${
+                                                bookmark.material || 'bookmark'
+                                              }`
+                                        "
+                                        title="Remove bookmark"
                                         :disabled="removingId !== null"
                                         @click="removeBookmark(bookmark)"
                                       >
-                                        {{
-                                          removingId === bookmark.id
-                                            ? 'Removing...'
-                                            : 'Remove'
-                                        }}
+                                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                                          <path d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13M10 11v5m4-5v5"></path>
+                                        </svg>
                                       </button>
                                     </td>
                                   </tr>
