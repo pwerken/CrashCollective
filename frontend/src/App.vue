@@ -1789,6 +1789,15 @@ function formatLocation(location: number): string {
   return location === 0 ? 'Unassigned' : `Location ${location}`;
 }
 
+function formatTableBody(systemName: string, bodyName: string): string {
+  const prefix = `${systemName} `;
+  return bodyName.startsWith(prefix) ? bodyName.slice(prefix.length) : bodyName;
+}
+
+function formatTableLocation(location: number): string {
+  return location === 0 ? '?' : String(location);
+}
+
 function systemKey(system: SystemSummary): string {
   return system.system_address === null
     ? `name:${system.system_name}`
@@ -2804,8 +2813,10 @@ onUnmounted(() => {
                     :key="bookmark.id"
                   >
                     <td>{{ bookmark.system_name }}</td>
-                    <td>{{ bookmark.body_name }}</td>
-                    <td>{{ formatLocation(bookmark.location_key) }}</td>
+                    <td>
+                      {{ formatTableBody(bookmark.system_name, bookmark.body_name) }}
+                    </td>
+                    <td>{{ formatTableLocation(bookmark.location_key) }}</td>
                     <td>{{ bookmark.material || 'Unknown' }}</td>
                     <td>{{ bookmark.density || 'Unknown' }}</td>
                     <td>{{ bookmark.rigs ?? 'Unknown' }}</td>
@@ -3152,9 +3163,11 @@ onUnmounted(() => {
                 <tbody>
                   <tr v-for="bookmark in overview.recent_bookmarks" :key="bookmark.id">
                     <td>{{ bookmark.system_name }}</td>
-                    <td>{{ bookmark.body_name }}</td>
                     <td>
-                      {{ formatLocation(bookmark.location_key) }}
+                      {{ formatTableBody(bookmark.system_name, bookmark.body_name) }}
+                    </td>
+                    <td>
+                      {{ formatTableLocation(bookmark.location_key) }}
                     </td>
                     <td>{{ bookmark.material || 'Unknown' }}</td>
                     <td>{{ bookmark.density || 'Unknown' }}</td>
