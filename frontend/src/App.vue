@@ -2819,7 +2819,7 @@ onUnmounted(() => {
               No bookmarks have been shared with this crash yet.
             </p>
             <div v-else class="table-wrap">
-              <table>
+              <table class="bookmark-table">
                 <thead>
                   <tr>
                     <th>System</th>
@@ -3193,7 +3193,7 @@ onUnmounted(() => {
               No bookmarks have been synchronized yet.
             </p>
             <div v-else class="table-wrap">
-              <table>
+              <table class="bookmark-table">
                 <thead>
                   <tr>
                     <th>System</th>
@@ -3444,7 +3444,7 @@ onUnmounted(() => {
                           </p>
                           <template v-else>
                             <div class="table-wrap">
-                              <table>
+                              <table class="bookmark-table bookmark-table--nested">
                                 <thead>
                                   <tr>
                                     <th>Material</th>

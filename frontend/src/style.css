@@ -1068,6 +1068,23 @@ table {
   text-align: left;
 }
 
+.bookmark-table th,
+.bookmark-table td {
+  padding: 0.7rem 0.8rem;
+}
+
+.bookmark-table tbody tr {
+  background: rgb(12 12 12 / 38%);
+}
+
+.bookmark-table tbody tr:hover {
+  background: rgb(255 122 0 / 5%);
+}
+
+.bookmark-table--nested {
+  margin-top: 0.75rem;
+}
+
 th,
 td {
   padding: 0.8rem;
