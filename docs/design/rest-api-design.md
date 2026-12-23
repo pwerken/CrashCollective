@@ -59,6 +59,8 @@ The main representations are:
 
 `GET /api/v1/session` returns `{"data": {"authenticated": false}}` when no session exists. Frontier sign-in starts at `/auth/frontier` and creates the session after the provider callback.
 
+`PATCH /api/v1/account` accepts a nonblank `commander_display_name`. It shall let the player change an existing name. After a name is set, it shall reject a null, empty, or whitespace-only value with `422 Unprocessable Content`.
+
 Return `409 Conflict` if registration uses an existing email. Return plugin key responses with `Cache-Control: no-store`. `DELETE /api/v1/account` requires no request body. Before requesting account deletion, the player must transfer ownership of each owned crash through the crash role endpoint or delete the crash through the crash deletion endpoint. When a crash has members but no moderator, first promote a selected member to moderator before transferring ownership. The account-deletion request must not transfer ownership or delete crashes. Check that the player owns no crashes in the same transaction as account deletion. Serialize this check with crash creation and ownership transfers to the account. If the player still owns a crash, return `409 Conflict` and leave the account unchanged. On success, return `204` and invalidate the session.
 
 Password reset remains administrator-assisted in the initial version and has no public self-service endpoint. Frontier sign-in uses redirect routes outside the JSON API.
@@ -80,6 +82,8 @@ Password reset remains administrator-assisted in the initial version and has no 
 | `DELETE /api/v1/crashes/{crashId}/members/current` | Let the current player leave. The owner must transfer ownership or delete the crash first. |
 
 Create a crash with `{"name": "...", "description": null}`. Change a role with `{"role": "member"}`, `{"role": "moderator"}`, or `{"role": "owner"}`.
+
+`POST /api/v1/crashes` and `POST /api/v1/crashes/{crashId}/join-requests` require the current account to have a nonblank commander display name. Return `409 Conflict` when the name is missing and do not create or join a crash.
 
 `GET /api/v1/public/crashes` accepts `query`, `sort`, `direction`, `limit`, and `cursor`. `query` is an optional case-insensitive name contains match of at most 100 characters. `sort` is `name` or `created_at`. `direction` is `asc` or `desc`. The default is `sort=name&direction=asc`. Reject unknown sort or direction values with `422`.
 

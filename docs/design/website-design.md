@@ -163,6 +163,8 @@ The website shall not provide a galaxy-wide map.
 
 Each member crash shall show its name, role, summary counts, and a clear open action. Public discovery shall show summaries only. It shall not imply that discovery grants bookmark access.
 
+If the player has no commander display name, create and join actions shall lead to a focused name-entry step. The website shall preserve the intended crash action and resume it after the player saves a nonblank name. The player shall still be able to browse public crash summaries before setting a name.
+
 ### 6.2 Crash details
 
 Use a URL-backed detail route for a selected crash. The detail view shall use role-aware sections:
@@ -180,15 +182,16 @@ Do not rely on hidden buttons as the only indication of permission. The page sha
 
 ### 6.3 Creation and membership
 
-Crash creation shall collect only the name and optional description. After creation, move directly to the new crash.
+Crash creation shall require a nonblank commander display name, then collect the crash name and optional description. After creation, move directly to the new crash.
 
 Join link handling shall:
 
 1. Require the player to sign in.
-2. Show the crash summary before submission when the token and API allow it.
-3. Explain that a one-use token is consumed when submitted.
-4. Show approval pending as a stable state.
-5. Route an immediate approval to the crash.
+2. Require a nonblank commander display name before submission.
+3. Show the crash summary before submission when the token and API allow it.
+4. Explain that a one-use token is consumed when submitted.
+5. Show approval pending as a stable state.
+6. Route an immediate approval to the crash.
 
 Do not add invitation or account-search controls.
 
@@ -212,6 +215,8 @@ The account area shall group:
 - Plugin access-key view, generation, and revocation.
 - Pending and failed plugin deposits.
 - Account deletion.
+
+The commander display-name control shall require a nonblank value after the player has set a name. It may allow a name change, but it shall not allow the player to clear an existing value.
 
 ### 7.1 Plugin access key
 

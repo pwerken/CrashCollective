@@ -18,7 +18,12 @@
 - **AP-006** The system shall not request or retain personal information from Frontier other than the stable Frontier subject and information required to complete the current sign-in exchange.
 - **AP-011** During Frontier sign-in, the system shall not replace a linked Frontier identity automatically.
 
-## 1.3 Account deletion and retained data
+## 1.3 Commander display name
+
+- **AP-025** In the initial release, the system shall let a player set their commander display name.
+- **AP-026** Once set, the system shall not let a player make their commander display name blank.
+
+## 1.4 Account deletion and retained data
 
 - **AP-014** When a player deletes their account, the system shall delete their private data, including private deposits and location commodity records.
 - **AP-007** When a player deletes their account, the system shall keep crash-owned deposits and location commodity records.

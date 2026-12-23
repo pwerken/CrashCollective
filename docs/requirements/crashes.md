@@ -4,6 +4,7 @@
 
 - **CR-001** The system shall let a player create a crash. A crash shall contain only bookmarks shared through plugin uploads; players shall not be able to create bookmarks manually.
 - **CR-002** The system shall store a name for each crash and shall let its owner set an optional description.
+- **CR-013** In the initial release, the system shall require a nonblank commander display name before a player creates or joins a crash.
 - **CR-004** The system shall let the crash owner transfer ownership to a moderator.
 - **CR-005** The system shall let the crash owner delete a crash only when the crash has no members or moderators other than its owner. Deletion shall remove its memberships, settings, shared deposits, commodity records, and other crash-only data.
 
