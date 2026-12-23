@@ -937,7 +937,7 @@ button:disabled {
 
 .tree {
   display: grid;
-  gap: 0.5rem;
+  gap: 0;
 }
 
 .tree-node {
@@ -947,6 +947,10 @@ button:disabled {
   border-bottom: 1px solid var(--ed-border);
   border-radius: 0;
   background: rgb(12 12 12 / 38%);
+}
+
+.tree > .tree-node + .tree-node {
+  border-top: 0;
 }
 
 .tree-node-row {
