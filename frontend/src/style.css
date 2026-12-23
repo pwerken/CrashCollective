@@ -30,6 +30,14 @@
   margin: 1.25rem 0 2rem;
 }
 
+.access-logo {
+  display: block;
+  width: 12.5rem;
+  max-width: 60%;
+  height: auto;
+  margin-bottom: 1.5rem;
+}
+
 .account-actions {
   display: flex;
   align-items: center;

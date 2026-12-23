@@ -1981,11 +1981,21 @@ onUnmounted(() => {
 <template>
   <main class="shell">
     <section v-if="authenticated === null" class="panel access-panel">
+      <img
+        class="access-logo"
+        :src="'/branding/crash-collective.svg'"
+        alt="CrashCollective"
+      >
       <p class="eyebrow">CrashCollective</p>
       <h1>Checking session...</h1>
     </section>
 
     <section v-else-if="authenticated === false" class="panel access-panel">
+      <img
+        class="access-logo"
+        :src="'/branding/crash-collective.svg'"
+        alt="CrashCollective"
+      >
       <p class="eyebrow">Elite Dangerous RhinoSpotter bookmark synchronization</p>
       <h1>CrashCollective</h1>
       <p class="intro">
