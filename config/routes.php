@@ -144,6 +144,10 @@ return function (RouteBuilder $routes): void {
                 'controller' => 'CrashJoin',
                 'action' => 'accountRequestIndex',
             ]);
+            $v1->delete('/account/join-requests/{requestId}', [
+                'controller' => 'CrashJoin',
+                'action' => 'accountRequestDelete',
+            ])->setPass(['requestId']);
             $v1->patch('/account', [
                 'controller' => 'Accounts',
                 'action' => 'update',

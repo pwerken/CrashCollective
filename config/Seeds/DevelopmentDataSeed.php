@@ -179,6 +179,28 @@ class DevelopmentDataSeed extends BaseSeed
                 'public_join_requires_approval' => false,
             ],
         ])->save();
+        $this->table('crash_join_requests')->insert([
+            [
+                'crash_id' => $crashIds['Demo Fleet Prospectors'],
+                'account_id' => $testerAccountId,
+                'join_method' => 'public',
+                'join_token_id' => null,
+                'status' => 'pending',
+                'requested_at' => $timestamp,
+                'decided_at' => null,
+                'decided_by' => null,
+            ],
+            [
+                'crash_id' => $crashIds['Demo Core Scouts'],
+                'account_id' => $testerAccountId,
+                'join_method' => 'public',
+                'join_token_id' => null,
+                'status' => 'pending',
+                'requested_at' => $timestamp,
+                'decided_at' => null,
+                'decided_by' => null,
+            ],
+        ])->save();
 
         $systems = [
             [

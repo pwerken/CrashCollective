@@ -596,6 +596,30 @@ async function loadAccountJoinRequests(): Promise<void> {
   }
 }
 
+async function cancelAccountJoinRequest(request: CrashJoinRequest): Promise<void> {
+  if (!window.confirm('Cancel this pending join request?')) {
+    return;
+  }
+  error.value = '';
+  try {
+    const response = await fetch(
+      `/api/v1/account/join-requests/${request.id}`,
+      {
+        method: 'DELETE',
+        headers: { 'X-CSRF-Token': csrfToken() },
+      },
+    );
+    if (!response.ok) {
+      throw await responseProblem(response);
+    }
+    accountJoinRequests.value = accountJoinRequests.value.filter(
+      current => current.id !== request.id,
+    );
+  } catch (cause) {
+    reportError(cause);
+  }
+}
+
 async function createCrash(): Promise<void> {
   if (requireCommanderName({ type: 'create' })) {
     return;
@@ -2425,6 +2449,7 @@ onUnmounted(() => {
                   <th>Method</th>
                   <th>Status</th>
                   <th>Requested</th>
+                  <th></th>
                 </tr>
               </thead>
               <tbody>
@@ -2433,6 +2458,20 @@ onUnmounted(() => {
                   <td>{{ request.method }}</td>
                   <td><span class="role-badge">{{ request.status }}</span></td>
                   <td>{{ formatDate(request.requested_at) }}</td>
+                  <td>
+                    <button
+                      v-if="request.status === 'pending'"
+                      type="button"
+                      class="remove icon-button"
+                      aria-label="Cancel pending join request"
+                      title="Cancel request"
+                      @click="cancelAccountJoinRequest(request)"
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13M10 11v5m4-5v5"></path>
+                      </svg>
+                    </button>
+                  </td>
                 </tr>
               </tbody>
             </table>

@@ -1535,6 +1535,49 @@
         }
       }
     },
+    "/account/join-requests/{requestId}": {
+      "delete": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Cancel a pending join request",
+        "operationId": "cancelAccountJoinRequest",
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "security": [
+          {
+            "browserSession": [],
+            "csrfToken": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The pending join request was canceled."
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationProblem"
+          }
+        }
+      }
+    },
     "/crashes/{crashId}/join-requests/{requestId}": {
       "get": {
         "tags": [

@@ -105,6 +105,7 @@ Accounts are not searchable. Owners and moderators cannot add members directly. 
 | `POST /api/v1/crashes/{crashId}/join-requests` | Submit a request using an enabled public method or a valid token. |
 | `POST /api/v1/join-requests` | Submit a request using a join code that uniquely identifies its crash. |
 | `GET /api/v1/account/join-requests` | List the current player's requests and their status. |
+| `DELETE /api/v1/account/join-requests/{requestId}` | Cancel one pending request owned by the current player. |
 | `GET /api/v1/crashes/{crashId}/join-requests` | List requests for moderators to review. |
 | `GET /api/v1/crashes/{crashId}/join-requests/{requestId}` | Read one request visible to the player or crash moderators. |
 | `PATCH /api/v1/crashes/{crashId}/join-requests/{requestId}` | Approve or reject a pending request. |

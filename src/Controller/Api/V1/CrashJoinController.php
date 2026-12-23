@@ -321,6 +321,36 @@ class CrashJoinController extends AppController
     }
 
     /**
+     * Cancel one pending request owned by the current player.
+     *
+     * @param string $requestId Request ID.
+     * @return \Cake\Http\Response
+     */
+    public function accountRequestDelete(string $requestId): Response
+    {
+        $account = $this->currentAccount();
+        if ($account === null) {
+            return $this->authenticationProblem();
+        }
+        $validId = $this->routeId($requestId, 'request_id');
+        if ($validId instanceof Response) {
+            return $validId;
+        }
+
+        try {
+            (new CrashJoinService())->cancelAccountRequest($account, $validId);
+        } catch (CrashNotVisibleException $exception) {
+            return $this->notFoundProblem($exception->getMessage());
+        } catch (CrashMembershipConflictException $exception) {
+            return $this->conflictProblem($exception->getMessage());
+        }
+
+        return $this->response
+            ->withStatus(204)
+            ->withHeader('Cache-Control', 'no-store');
+    }
+
+    /**
      * List requests for crash moderators.
      *
      * @param string $crashId Crash ID.

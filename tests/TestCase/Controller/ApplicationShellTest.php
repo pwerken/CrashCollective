@@ -190,6 +190,7 @@ class ApplicationShellTest extends TestCase
             'GET /crashes/{crashId}/join-requests',
             'POST /crashes/{crashId}/join-requests',
             'GET /account/join-requests',
+            'DELETE /account/join-requests/{requestId}',
             'GET /crashes/{crashId}/join-requests/{requestId}',
             'PATCH /crashes/{crashId}/join-requests/{requestId}',
         ], $operations);

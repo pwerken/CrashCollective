@@ -504,6 +504,38 @@ final class CrashJoinService
     }
 
     /**
+     * Cancel one pending request owned by the current account.
+     *
+     * @param \App\Model\Entity\Account $account Current account.
+     * @param int $requestId Request ID.
+     * @return void
+     */
+    public function cancelAccountRequest(Account $account, int $requestId): void
+    {
+        /** @var \App\Model\Table\CrashJoinRequestsTable $requests */
+        $requests = TableRegistry::getTableLocator()->get('CrashJoinRequests');
+        /** @var \App\Model\Entity\CrashJoinRequest|null $request */
+        $request = $requests->find()
+            ->where([
+                'id' => $requestId,
+                'account_id' => $account->id,
+            ])
+            ->first();
+        if ($request === null) {
+            throw new CrashNotVisibleException(
+                'The join request does not exist or is not visible to this account.',
+            );
+        }
+        if ($request->status !== 'pending') {
+            throw new CrashMembershipConflictException(
+                'Only a pending join request can be canceled.',
+            );
+        }
+
+        $requests->deleteOrFail($request);
+    }
+
+    /**
      * @param \App\Model\Entity\Account $account Current account.
      * @param int $crashId Crash ID.
      * @return list<array<string, mixed>>

@@ -327,6 +327,31 @@ class CrashJoinControllerTest extends TestCase
         $this->assertResponseCode(409);
     }
 
+    public function testPlayerCanCancelOnlyTheirPendingJoinRequest(): void
+    {
+        $this->enableTokens(true);
+        $this->authenticate(self::PLAYER_ONE);
+        $pending = $this->joinPublic();
+        $this->jsonDelete(
+            "/api/v1/account/join-requests/{$pending['id']}",
+        );
+
+        $this->assertResponseCode(204);
+        $this->assertContractResponse(
+            '/account/join-requests/{requestId}',
+            'delete',
+            204,
+        );
+        $this->get('/api/v1/account/join-requests');
+        $this->assertSame([], $this->responseBody()['data']);
+
+        $this->authenticate(self::PLAYER_TWO);
+        $this->jsonDelete(
+            "/api/v1/account/join-requests/{$pending['id']}",
+        );
+        $this->assertResponseCode(404);
+    }
+
     public function testOneUseApprovalTokenIsConsumedBeforeModerationAndExpiryIsEnforced(): void
     {
         $this->enableTokens(true);
