@@ -190,7 +190,7 @@ Each deposit belongs to either an account as a source deposit or a crash as a cr
 
 ### `systems`
 
-- Primary key: `system_address`. Fields: `system_address`, `name`, `coordinate_x?`, `coordinate_y?`, `coordinate_z?`, `spansh_checked_at?`
+- Fields: `system_address` (primary key), `name`, `coordinate_x?`, `coordinate_y?`, `coordinate_z?`, `spansh_checked_at?`
 - Constraints: the system address is a natural primary key. Coordinates are galactic light-year values from the Spansh `system.coords` object. The system record is canonical for system identity and coordinates; bodies reference it through `system_address`.
 
 ### `deposits`
