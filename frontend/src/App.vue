@@ -2979,15 +2979,19 @@ onUnmounted(() => {
                           && membership.account_id !== account?.id
                         "
                         type="button"
-                        class="remove"
+                        class="remove icon-button"
+                        :aria-label="
+                          removingMembershipId === membership.account_id
+                            ? `Removing ${membership.commander_display_name || 'member'}`
+                            : `Remove ${membership.commander_display_name || 'member'}`
+                        "
+                        title="Remove member"
                         :disabled="removingMembershipId !== null"
                         @click="removeCrashMember(membership)"
                       >
-                        {{
-                          removingMembershipId === membership.account_id
-                            ? 'Removing...'
-                            : 'Remove'
-                        }}
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                          <path d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13M10 11v5m4-5v5"></path>
+                        </svg>
                       </button>
                     </td>
                   </tr>
