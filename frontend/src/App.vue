@@ -1995,10 +1995,6 @@ onUnmounted(() => {
         >
         <h1>CrashCollective</h1>
       </div>
-      <p class="intro">
-        Sign in with your Frontier account to browse and manage your synchronized
-        bookmarks.
-      </p>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
       <a class="primary" href="/auth/frontier">Sign in with Frontier</a>
     </section>
