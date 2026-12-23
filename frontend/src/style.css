@@ -1008,12 +1008,10 @@ button:disabled {
 }
 
 .body-node > .tree-node-row > .tree-trigger {
-  border-left: 3px solid rgb(87 216 232 / 40%);
   background: rgb(87 216 232 / 4%);
 }
 
 .location-node > .tree-node-row > .tree-trigger {
-  border-left: 3px solid rgb(255 122 0 / 42%);
   background: rgb(255 122 0 / 4%);
 }
 
@@ -1066,7 +1064,7 @@ button:disabled {
 }
 
 .deposits {
-  padding: 0 0.75rem 0.75rem;
+  padding: 0;
   border-top: 1px solid rgb(255 122 0 / 13%);
   background: var(--ed-black);
 }
