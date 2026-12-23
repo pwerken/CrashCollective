@@ -1035,9 +1035,10 @@ button:disabled {
 }
 
 .deposits td:last-child {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
+  min-width: 3.5rem;
+  padding-right: 0.5rem;
+  text-align: right;
+  vertical-align: middle;
 }
 
 .pagination {
