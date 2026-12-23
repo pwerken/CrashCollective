@@ -2139,10 +2139,10 @@ onUnmounted(() => clearTimeout(refreshTimer));
                 Reload
               </button>
               <button type="button" @click="openCreateCrash">
-                New crash
+                Create
               </button>
               <button type="button" class="secondary" @click="openCrashDiscovery">
-                Browse public crashes
+                Discover
               </button>
               <button
                 type="button"
