@@ -10,6 +10,7 @@ This index groups the design documents by topic. The requirements remain the sou
 
 - [System architecture](design/architecture.md)
 - [Logical data model](design/data-model.md)
+- [Website design](design/website-design.md)
 
 ## 3 Accounts and crashes
 
