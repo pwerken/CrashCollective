@@ -224,9 +224,18 @@ class SubmitControllerTest extends TestCase
             true,
             flags: JSON_THROW_ON_ERROR,
         );
-        $this->assertCount(count($deposits), $response['deposits']);
+        $active = array_values(array_filter(
+            $deposits,
+            static fn(array $deposit): bool => isset(
+                $deposit['system_address'],
+                $deposit['body_id'],
+                $deposit['planet_radius'],
+            ),
+        ));
+        $this->assertCount(count($active), $response['deposits']);
+        $this->assertSame(1, $this->pendingCount());
 
-        foreach ($deposits as $index => $deposit) {
+        foreach ($active as $index => $deposit) {
             $returned = $response['deposits'][$index];
             $depositId = $returned['id'];
             $this->assertIsInt($depositId);
@@ -1161,7 +1170,7 @@ class SubmitControllerTest extends TestCase
         );
     }
 
-    public function testAddresslessBodyUsesBodyIdBeforeDisplayName(): void
+    public function testAddresslessUploadRemainsPending(): void
     {
         $deposit = $this->fixtureDeposit();
         unset($deposit['system_address']);
@@ -1170,20 +1179,62 @@ class SubmitControllerTest extends TestCase
         $this->upload([$deposit]);
         $this->assertResponseOk();
 
-        $deposit['body'] = 'Renamed body';
+        $deposit['body'] = 'Unresolved body name';
         $deposit['updated_at'] = '2026-12-20T11:21:31+01:00';
         $this->upload([$deposit]);
         $this->assertResponseOk();
 
-        $bodies = ConnectionManager::get('test')
+        $pending = ConnectionManager::get('test')
             ->selectQuery()
-            ->select(['id', 'body'])
-            ->from('bodies')
+            ->select(['system_address', 'body_id', 'status'])
+            ->from('pending_source_deposits')
             ->execute()
             ->fetchAll('assoc');
 
-        $this->assertCount(1, $bodies);
-        $this->assertSame('Renamed body', $bodies[0]['body']);
+        $this->assertCount(1, $pending);
+        $this->assertNull($pending[0]['system_address']);
+        $this->assertSame('pending', $pending[0]['status']);
+    }
+
+    public function testCompleteRetryPromotesPendingUploadToSource(): void
+    {
+        $deposit = $this->fixtureDeposit();
+        unset($deposit['planet_radius']);
+
+        $this->upload([$deposit]);
+        $this->assertResponseOk();
+        $this->assertSame(1, $this->pendingCount());
+        $firstResponse = json_decode(
+            (string)$this->_response->getBody(),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+        $this->assertSame([], $firstResponse['deposits']);
+
+        $deposit['planet_radius'] = 1352744.5;
+        $deposit['updated_at'] = '2026-12-20T11:21:31+01:00';
+        $this->upload([$deposit]);
+
+        $this->assertResponseOk();
+        $secondResponse = json_decode(
+            (string)$this->_response->getBody(),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+        $this->assertCount(1, $secondResponse['deposits']);
+        $this->assertSame(0, $this->pendingCount());
+        $this->assertSame(
+            1,
+            (int)ConnectionManager::get('test')->selectQuery()
+                ->select(['count' => 'COUNT(*)'])
+                ->from('deposits')
+                ->where([
+                    'account_id' => $this->accountId(),
+                    'plugin_deposit_id' => $deposit['id'],
+                ])
+                ->execute()
+                ->fetch('assoc')['count'],
+        );
     }
 
     public function testSourceIdentityRetainsBodyAndLocationMatchingFields(): void
@@ -1204,7 +1255,6 @@ class SubmitControllerTest extends TestCase
                 'material',
                 'latitude',
                 'longitude',
-                'planet_radius',
             ])
             ->from('deposits')
             ->where(['plugin_deposit_id' => $deposit['id']])
@@ -1218,11 +1268,9 @@ class SubmitControllerTest extends TestCase
         $this->assertSame($deposit['material'], $stored['material']);
         $this->assertSame($deposit['latitude'], (float)$stored['latitude']);
         $this->assertSame($deposit['longitude'], (float)$stored['longitude']);
-        $this->assertSame($deposit['planet_radius'], (float)$stored['planet_radius']);
-
         $body = ConnectionManager::get('test')
             ->selectQuery()
-            ->select(['system_address', 'system', 'body_id', 'body'])
+            ->select(['system_address', 'system', 'body_id', 'body', 'radius'])
             ->from('bodies')
             ->where(['id' => $stored['body_record_id']])
             ->execute()
@@ -1232,6 +1280,7 @@ class SubmitControllerTest extends TestCase
         $this->assertSame($deposit['system'], $body['system']);
         $this->assertSame($deposit['body_id'], (int)$body['body_id']);
         $this->assertSame($deposit['body'], $body['body']);
+        $this->assertSame($deposit['planet_radius'], (float)$body['radius']);
     }
 
     public function testCanonicalBodyIdsKeepOneBodyAcrossDisplayNameChanges(): void
@@ -1287,7 +1336,7 @@ class SubmitControllerTest extends TestCase
         $this->assertSame('Renamed Commander', $sources[0]['commander']);
     }
 
-    public function testBodyIdAndIdlessUploadsStaySeparate(): void
+    public function testIncompleteBodyIdentityWaitsAsPending(): void
     {
         $deposit = $this->fixtureDeposit();
         $deposit['id'] = 1;
@@ -1296,6 +1345,7 @@ class SubmitControllerTest extends TestCase
 
         $deposit['id'] = 2;
         unset($deposit['body_id'], $deposit['system_address']);
+        $deposit['body'] = 'Unresolved body name';
         $deposit['updated_at'] = '2026-12-20T11:21:31+01:00';
         $this->upload([$deposit]);
         $this->assertResponseOk();
@@ -1307,11 +1357,19 @@ class SubmitControllerTest extends TestCase
             ->orderBy(['id' => 'ASC'])
             ->execute()
             ->fetchAll('assoc');
-        $this->assertCount(2, $bodies);
+        $this->assertCount(1, $bodies);
         $this->assertNotNull($bodies[0]['system_address']);
         $this->assertNotNull($bodies[0]['body_id']);
-        $this->assertNull($bodies[1]['system_address']);
-        $this->assertNull($bodies[1]['body_id']);
+        $this->assertSame(1, $this->pendingCount());
+    }
+
+    private function pendingCount(): int
+    {
+        return (int)ConnectionManager::get('test')->selectQuery()
+            ->select(['count' => 'COUNT(*)'])
+            ->from('pending_source_deposits')
+            ->execute()
+            ->fetch('assoc')['count'];
     }
 
     public function testNumberedLocationsRemainSeparateSourceData(): void

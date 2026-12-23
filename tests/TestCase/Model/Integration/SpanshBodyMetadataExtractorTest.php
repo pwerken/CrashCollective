@@ -132,13 +132,34 @@ class SpanshBodyMetadataExtractorTest extends TestCase
         $connection = ConnectionManager::get('test');
         /** @var \App\Model\Table\BodiesTable $bodies */
         $bodies = $this->getTableLocator()->get('Bodies');
-        $initial = $bodies->newEntity([
+        $connection->insert('systems', [
+            'system_address' => 123456,
+            'name' => 'Metadata System',
+        ]);
+        $systemId = (int)$connection->selectQuery()
+            ->select(['id'])
+            ->from('systems')
+            ->where(['system_address' => 123456])
+            ->execute()
+            ->fetch('assoc')['id'];
+        $connection->insert('bodies', [
+            'identity_key' => hash(
+                'sha256',
+                json_encode(
+                    ['address', 123456, 'body_id', 8],
+                    JSON_THROW_ON_ERROR,
+                ),
+            ),
             'system_address' => 123456,
             'system' => 'Metadata System',
             'body_id' => 8,
             'body' => 'Metadata Body',
+            'radius' => 1500000.0,
+            'system_id' => $systemId,
         ]);
-        $body = $bodies->storeUploadIdentity($initial);
+        $body = $bodies->find()
+            ->where(['system_address' => 123456, 'body_id' => 8])
+            ->firstOrFail();
 
         $saved = $bodies->storeSpanshMetadata(
             $body,
@@ -183,6 +204,7 @@ class SpanshBodyMetadataExtractorTest extends TestCase
             'system_address' => 123456,
             'body_id' => 8,
         ]);
+        $connection->delete('systems', ['system_address' => 123456]);
     }
 
     /**

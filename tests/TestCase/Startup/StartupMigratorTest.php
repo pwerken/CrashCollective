@@ -57,7 +57,7 @@ class StartupMigratorTest extends TestCase
                 'type',
                 'name',
             );
-            $this->assertSame('FLOAT', strtoupper($depositColumns['planet_radius']));
+            $this->assertArrayNotHasKey('planet_radius', $depositColumns);
             $this->assertArrayNotHasKey('removed_at', $depositColumns);
             $table = $connection
                 ->execute(
@@ -73,6 +73,10 @@ class StartupMigratorTest extends TestCase
                 'created_at' => '2026-12-20 00:00:00',
                 'updated_at' => '2026-12-20 00:00:00',
             ]);
+            $connection->insert('systems', [
+                'system_address' => 1,
+                'name' => 'Retained system',
+            ]);
             $connection->insert('bodies', [
                 'identity_key' => hash(
                     'sha256',
@@ -82,6 +86,8 @@ class StartupMigratorTest extends TestCase
                 'system' => 'Retained system',
                 'body_id' => 2,
                 'body' => 'Retained body',
+                'radius' => 1500000.0,
+                'system_id' => 1,
             ]);
             $connection->insert('deposits', [
                 'deposit_type' => 'source',

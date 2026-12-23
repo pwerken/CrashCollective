@@ -158,7 +158,7 @@ final class CrashBookmarkSynchronizer
         $copy = (new RhinoSpotterBookmarkMatcher())->match(
             $source,
             $candidates,
-            $body->radius === null ? null : (float)$body->radius,
+            (float)$body->radius,
         );
         if ($copy !== null) {
             if ($this->isOlderOrEqual($source, $copy)) {
@@ -181,7 +181,6 @@ final class CrashBookmarkSynchronizer
             'latitude' => $source->latitude,
             'longitude' => $source->longitude,
             'heading' => $source->heading,
-            'planet_radius' => $source->planet_radius,
             'material' => $source->material,
             'rigs' => $source->rigs,
             'amount' => $source->amount,

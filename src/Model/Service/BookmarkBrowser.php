@@ -460,9 +460,7 @@ final class BookmarkBrowser
             'latitude' => $deposit->latitude === null ? null : (float)$deposit->latitude,
             'longitude' => $deposit->longitude === null ? null : (float)$deposit->longitude,
             'heading' => $deposit->heading === null ? null : (float)$deposit->heading,
-            'planet_radius' => $deposit->planet_radius === null
-                ? $this->bodyRadius($body)
-                : (float)$deposit->planet_radius,
+            'planet_radius' => $this->bodyRadius($body),
             'material' => $deposit->material,
             'rigs' => $deposit->rigs === null ? null : (int)$deposit->rigs,
             'amount' => $deposit->amount,

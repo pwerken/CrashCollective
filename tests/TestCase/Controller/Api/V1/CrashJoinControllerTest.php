@@ -44,6 +44,7 @@ class CrashJoinControllerTest extends TestCase
         $connection->delete('bodies', [
             'identity_key' => 'join-download-body',
         ]);
+        $connection->delete('systems', ['system_address' => 987654321]);
         foreach (self::SUBJECTS as $subject) {
             $connection->insert('accounts', $this->account($subject));
         }
@@ -61,6 +62,7 @@ class CrashJoinControllerTest extends TestCase
         $connection->delete('bodies', [
             'identity_key' => 'join-download-body',
         ]);
+        $connection->delete('systems', ['system_address' => 987654321]);
 
         parent::tearDown();
     }
@@ -483,12 +485,33 @@ class CrashJoinControllerTest extends TestCase
     {
         $connection = ConnectionManager::get('test');
         $timestamp = date('Y-m-d H:i:s');
+        if (
+            $connection->selectQuery()
+                ->select(['id'])
+                ->from('systems')
+                ->where(['system_address' => 987654321])
+                ->execute()
+                ->fetch('assoc') === false
+        ) {
+            $connection->insert('systems', [
+                'system_address' => 987654321,
+                'name' => 'Join Download System',
+            ]);
+        }
+        $systemId = (int)$connection->selectQuery()
+            ->select(['id'])
+            ->from('systems')
+            ->where(['system_address' => 987654321])
+            ->execute()
+            ->fetch('assoc')['id'];
         $connection->insert('bodies', [
             'identity_key' => 'join-download-body',
             'system_address' => 987654321,
             'system' => 'Join Download System',
             'body_id' => 3,
             'body' => 'Join Download Body',
+            'radius' => 500000.0,
+            'system_id' => $systemId,
         ]);
         $bodyId = (int)$connection->selectQuery()
             ->select(['id'])
@@ -504,7 +527,6 @@ class CrashJoinControllerTest extends TestCase
             'commander' => 'anonymous',
             'latitude' => 10.0,
             'longitude' => 20.0,
-            'planet_radius' => 500000,
             'material' => 'Monazite',
             'rigs' => 4,
             'amount' => 'High',

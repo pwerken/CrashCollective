@@ -190,7 +190,7 @@ final class CrashBookmarkAccessService
             'latitude' => $copy->latitude,
             'longitude' => $copy->longitude,
             'heading' => $copy->heading,
-            'planet_radius' => $copy->planet_radius,
+            'planet_radius' => $body->radius,
             'material' => $copy->material,
             'rigs' => $copy->rigs,
             'amount' => $copy->amount,

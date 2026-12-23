@@ -5,10 +5,12 @@ namespace App\Model\Service;
 
 use App\Model\Entity\Account;
 use App\Model\Entity\Deposit;
+use App\Model\Entity\PendingSourceDeposit;
 use App\Model\Exception\InvalidDateTimeException;
 use App\Model\Exception\InvalidUploadException;
 use App\Model\Table\BodiesTable;
 use App\Model\Table\DepositsTable;
+use App\Model\Table\PendingSourceDepositsTable;
 use App\Model\Table\PluginFeedEventsTable;
 use Cake\Chronos\Chronos;
 use Cake\Datasource\EntityInterface;
@@ -45,6 +47,7 @@ final class RhinoSpotterUploadService
             $bodies,
             $depositTable,
             $feedEvents,
+            TableRegistry::getTableLocator()->get('PendingSourceDeposits'),
         );
 
         return [
@@ -62,7 +65,11 @@ final class RhinoSpotterUploadService
      * @param array<mixed> $deposits Uploaded deposits.
      * @param \App\Model\Table\BodiesTable $bodies Bodies Table.
      * @param \App\Model\Table\DepositsTable $depositTable Deposits Table.
-     * @return list<array{body: \App\Model\Entity\Body, deposit: \App\Model\Entity\Deposit}>
+     * @return list<array{
+     *   pending: bool,
+     *   body: \App\Model\Entity\Body|null,
+     *   deposit: \App\Model\Entity\Deposit|\App\Model\Entity\PendingSourceDeposit
+     * }>
      */
     private function depositEntities(
         Account $account,
@@ -80,7 +87,6 @@ final class RhinoSpotterUploadService
             'latitude',
             'longitude',
             'heading',
-            'planet_radius',
             'material',
             'rigs',
             'amount',
@@ -110,7 +116,20 @@ final class RhinoSpotterUploadService
             $bodyValues['radius'] = $deposit['planet_radius'] ?? null;
             $bodyValues['system'] ??= '';
             $bodyValues['body'] ??= '';
-            $body = $bodies->newEntity($bodyValues);
+            if (
+                trim($bodyValues['system']) === ''
+                || trim($bodyValues['body']) === ''
+            ) {
+                throw new InvalidUploadException(
+                    $index,
+                    'The system and body fields shall not be empty.',
+                );
+            }
+            $bodyValues = $this->resolveKnownIdentity($bodyValues, $bodies);
+            $complete = $bodyValues['system_address'] !== null
+                && $bodyValues['body_id'] !== null
+                && $bodyValues['radius'] !== null;
+            $body = $complete ? $bodies->newEntity($bodyValues) : null;
 
             try {
                 $sourceValues = array_replace(
@@ -133,7 +152,9 @@ final class RhinoSpotterUploadService
                 throw new InvalidUploadException($index, $exception->getMessage());
             }
 
-            $this->throwEntityErrors($index, $body);
+            if ($body !== null) {
+                $this->throwEntityErrors($index, $body);
+            }
             $this->throwEntityErrors($index, $source);
             $pluginDepositId = (int)$source->plugin_deposit_id;
             if (isset($pluginDepositIds[$pluginDepositId])) {
@@ -145,12 +166,92 @@ final class RhinoSpotterUploadService
             $pluginDepositIds[$pluginDepositId] = true;
 
             $entities[] = [
+                'pending' => !$complete,
                 'body' => $body,
-                'deposit' => $source,
+                'deposit' => $complete
+                    ? $source
+                    : $this->pendingDeposit(
+                        $account,
+                        $deposit,
+                        $bodyValues,
+                        $receivedAt,
+                    ),
             ];
         }
 
         return $entities;
+    }
+
+    /**
+     * Fill upload identity from an already resolved body.
+     *
+     * @param array<string, mixed> $values Uploaded body values.
+     * @param \App\Model\Table\BodiesTable $bodies Bodies table.
+     * @return array<string, mixed>
+     */
+    private function resolveKnownIdentity(
+        array $values,
+        BodiesTable $bodies,
+    ): array {
+        if (
+            !is_string($values['system'] ?? null)
+            || !is_string($values['body'] ?? null)
+        ) {
+            return $values;
+        }
+        $query = $bodies->find()->where(['body' => $values['body']]);
+        if ($values['system_address'] !== null) {
+            $query->where(['system_address' => $values['system_address']]);
+        } else {
+            $query->where(['system' => $values['system']]);
+        }
+        /** @var \App\Model\Entity\Body|null $known */
+        $known = $query->first();
+        if ($known === null) {
+            return $values;
+        }
+        $values['system_address'] ??= $known->system_address;
+        $values['body_id'] ??= $known->body_id;
+        $values['radius'] ??= $known->radius;
+
+        return $values;
+    }
+
+    /**
+     * @param \App\Model\Entity\Account $account Authenticated account.
+     * @param array<string, mixed> $deposit Uploaded deposit.
+     * @param array<string, mixed> $bodyValues Body identity.
+     * @param \Cake\Chronos\Chronos $receivedAt Receipt time.
+     * @return \App\Model\Entity\PendingSourceDeposit
+     */
+    private function pendingDeposit(
+        Account $account,
+        array $deposit,
+        array $bodyValues,
+        Chronos $receivedAt,
+    ): PendingSourceDeposit {
+        /** @var \App\Model\Table\PendingSourceDepositsTable $pending */
+        $pending = TableRegistry::getTableLocator()->get('PendingSourceDeposits');
+        /** @var \App\Model\Entity\PendingSourceDeposit $entity */
+        $entity = $pending->newEntity([
+            'account_id' => $account->id,
+            'plugin_deposit_id' => $deposit['id'],
+            'system_address' => $bodyValues['system_address'],
+            'system_name' => $bodyValues['system'],
+            'body_id' => $bodyValues['body_id'],
+            'body_name' => $bodyValues['body'],
+            'radius' => $bodyValues['radius'],
+            'payload_snapshot' => json_encode(
+                $deposit,
+                JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION,
+            ),
+            'status' => 'pending',
+            'resolution_attempts' => 0,
+            'updated_at' => $deposit['updated_at'] ?? null,
+            'received_at' => $receivedAt,
+        ]);
+
+        return $entity;
     }
 
     /**
@@ -166,6 +267,7 @@ final class RhinoSpotterUploadService
         BodiesTable $bodies,
         DepositsTable $deposits,
         PluginFeedEventsTable $feedEvents,
+        PendingSourceDepositsTable $pending,
     ): array {
         $storedSources = [];
         $deposits->getConnection()->transactional(
@@ -175,10 +277,44 @@ final class RhinoSpotterUploadService
                 $bodies,
                 $deposits,
                 $feedEvents,
+                $pending,
                 &$storedSources,
             ): void {
                 foreach ($uploads as $upload) {
                     $uploadedDeposit = $upload['deposit'];
+                    if ($upload['pending']) {
+                        $storedPending = $pending->find()
+                            ->where([
+                                'account_id' => $uploadedDeposit->account_id,
+                                'plugin_deposit_id' =>
+                                    $uploadedDeposit->plugin_deposit_id,
+                            ])
+                            ->first();
+                        if (
+                            $storedPending !== null
+                            && $this->isOlder(
+                                $uploadedDeposit,
+                                $storedPending,
+                            )
+                        ) {
+                            continue;
+                        }
+                        if ($storedPending === null) {
+                            $storedPending = $uploadedDeposit;
+                        } else {
+                            $pending->patchEntity(
+                                $storedPending,
+                                $uploadedDeposit->toArray(),
+                            );
+                        }
+                        $pending->saveOrFail($storedPending);
+                        continue;
+                    }
+                    $pending->deleteAll([
+                        'account_id' => $uploadedDeposit->account_id,
+                        'plugin_deposit_id' =>
+                            $uploadedDeposit->plugin_deposit_id,
+                    ]);
                     $storedDeposit = $deposits->findSource(
                         (int)$uploadedDeposit->account_id,
                         (int)$uploadedDeposit->plugin_deposit_id,
@@ -226,12 +362,14 @@ final class RhinoSpotterUploadService
     /**
      * Check whether an upload is older than the stored source state.
      *
-     * @param \App\Model\Entity\Deposit $upload Incoming source state.
-     * @param \App\Model\Entity\Deposit $stored Stored source state.
+     * @param \App\Model\Entity\Deposit|\App\Model\Entity\PendingSourceDeposit $upload Incoming state.
+     * @param \App\Model\Entity\Deposit|\App\Model\Entity\PendingSourceDeposit $stored Stored state.
      * @return bool
      */
-    private function isOlder(Deposit $upload, Deposit $stored): bool
-    {
+    private function isOlder(
+        Deposit|PendingSourceDeposit $upload,
+        Deposit|PendingSourceDeposit $stored,
+    ): bool {
         $uploadUpdatedAt = $upload->updated_at;
         $storedUpdatedAt = $stored->updated_at;
 

@@ -330,7 +330,8 @@ class CrashSharingControllerTest extends TestCase
             bodyId: 13,
             pluginBodyName: 'Sharing Test Body 13',
         );
-        $this->assertSame(4, $this->crashCopyCount($this->crashId));
+        $this->assertSame(3, $this->crashCopyCount($this->crashId));
+        $this->assertSame(2, $this->pendingCount());
 
         $this->uploadDeposit(
             408,
@@ -341,7 +342,8 @@ class CrashSharingControllerTest extends TestCase
             bodyId: 14,
             pluginBodyName: 'Sharing Test Body 14',
         );
-        $this->assertSame(5, $this->crashCopyCount($this->crashId));
+        $this->assertSame(3, $this->crashCopyCount($this->crashId));
+        $this->assertSame(3, $this->pendingCount());
     }
 
     /**
@@ -471,6 +473,15 @@ class CrashSharingControllerTest extends TestCase
         }
 
         return (int)$query->execute()->fetch('assoc')['count'];
+    }
+
+    private function pendingCount(): int
+    {
+        return (int)ConnectionManager::get('test')->selectQuery()
+            ->select(['count' => 'COUNT(*)'])
+            ->from('pending_source_deposits')
+            ->execute()
+            ->fetch('assoc')['count'];
     }
 
     private function latestCrashCopyId(int $crashId): int

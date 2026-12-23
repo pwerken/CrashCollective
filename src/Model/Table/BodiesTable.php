@@ -45,7 +45,15 @@ class BodiesTable extends Table
             ->requirePresence('system', 'create')
             ->notEmptyString('system')
             ->requirePresence('body', 'create')
-            ->notEmptyString('body');
+            ->notEmptyString('body')
+            ->integer('system_address')
+            ->requirePresence('system_address', 'create')
+            ->integer('body_id')
+            ->requirePresence('body_id', 'create')
+            ->decimal('radius')
+            ->greaterThan('radius', 0)
+            ->requirePresence('radius', 'create')
+            ->integer('system_id');
 
         return $validator;
     }

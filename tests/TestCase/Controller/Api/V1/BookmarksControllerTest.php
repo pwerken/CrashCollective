@@ -26,6 +26,7 @@ class BookmarksControllerTest extends TestCase
         $connection = ConnectionManager::get('test');
         $connection->delete('deposits', ['commander' => 'Browser Commander']);
         $connection->delete('bodies', ['identity_key' => 'browser-body']);
+        $connection->delete('systems', ['system_address' => 123456]);
         $connection->delete('accounts', ['frontier_subject IN' => [
             self::ACCOUNT_SUBJECT,
             self::OTHER_ACCOUNT_SUBJECT,
@@ -108,6 +109,10 @@ class BookmarksControllerTest extends TestCase
             'identity_key LIKE' => 'browser-hierarchy-%',
         ]);
         $connection->delete('bodies', ['identity_key' => 'browser-body']);
+        $connection->delete('systems', ['system_address IN' => [
+            123456,
+            987654,
+        ]]);
         $connection->delete('accounts', ['frontier_subject IN' => [
             self::ACCOUNT_SUBJECT,
             self::OTHER_ACCOUNT_SUBJECT,
@@ -594,7 +599,6 @@ class BookmarksControllerTest extends TestCase
             'latitude' => 1.25,
             'longitude' => 2.5,
             'heading' => null,
-            'planet_radius' => 500000,
             'material' => $material,
             'rigs' => 4,
             'amount' => 'High',
@@ -850,12 +854,33 @@ class BookmarksControllerTest extends TestCase
     private function createBody(): int
     {
         $connection = ConnectionManager::get('test');
+        if (
+            $connection->selectQuery()
+                ->select(['id'])
+                ->from('systems')
+                ->where(['system_address' => 123456])
+                ->execute()
+                ->fetch('assoc') === false
+        ) {
+            $connection->insert('systems', [
+                'system_address' => 123456,
+                'name' => 'Browser System',
+            ]);
+        }
+        $systemId = (int)$connection->selectQuery()
+            ->select(['id'])
+            ->from('systems')
+            ->where(['system_address' => 123456])
+            ->execute()
+            ->fetch('assoc')['id'];
         $connection->insert('bodies', [
             'identity_key' => 'browser-body',
             'system_address' => 123456,
             'system' => 'Browser System',
             'body_id' => 7,
             'body' => 'Browser Body 3',
+            'radius' => 500000.0,
+            'system_id' => $systemId,
         ]);
 
         $row = $connection->selectQuery()
@@ -884,12 +909,32 @@ class BookmarksControllerTest extends TestCase
         string $bodyName,
     ): int {
         $connection = ConnectionManager::get('test');
+        $system = $connection->selectQuery()
+            ->select(['id'])
+            ->from('systems')
+            ->where(['system_address' => $systemAddress])
+            ->execute()
+            ->fetch('assoc');
+        if ($system === false) {
+            $connection->insert('systems', [
+                'system_address' => $systemAddress,
+                'name' => $systemName,
+            ]);
+            $system = $connection->selectQuery()
+                ->select(['id'])
+                ->from('systems')
+                ->where(['system_address' => $systemAddress])
+                ->execute()
+                ->fetch('assoc');
+        }
         $connection->insert('bodies', [
             'identity_key' => $identityKey,
             'system_address' => $systemAddress,
             'system' => $systemName,
             'body_id' => $bodyId,
             'body' => $bodyName,
+            'radius' => 500000.0,
+            'system_id' => (int)$system['id'],
         ]);
 
         $row = $connection->selectQuery()

@@ -9,9 +9,9 @@ use Cake\ORM\Entity;
  * @property int $id
  * @property int|null $system_id
  * @property string $identity_key
- * @property int|null $system_address
+ * @property int $system_address
  * @property string $system
- * @property int|null $body_id
+ * @property int $body_id
  * @property string $body
  * @property string|null $planet_type
  * @property int|null $location_count
@@ -19,7 +19,7 @@ use Cake\ORM\Entity;
  * @property float|null $gravity
  * @property float|null $surface_temperature
  * @property string|null $volcanism
- * @property float|null $radius
+ * @property float $radius
  */
 class Body extends Entity
 {

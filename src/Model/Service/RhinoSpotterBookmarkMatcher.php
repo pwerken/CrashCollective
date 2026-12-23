@@ -23,22 +23,14 @@ final class RhinoSpotterBookmarkMatcher
     public function match(
         Deposit $source,
         array $candidates,
-        ?float $bodyRadius = null,
+        float $bodyRadius,
     ): ?Deposit {
         $material = mb_strtolower((string)$source->material);
         if ($material === '') {
             return null;
         }
 
-        $radius = $source->planet_radius ?? $bodyRadius;
-        if ($radius === null) {
-            foreach ($candidates as $candidate) {
-                if ($candidate->planet_radius !== null) {
-                    $radius = $candidate->planet_radius;
-                    break;
-                }
-            }
-        }
+        $radius = $bodyRadius;
 
         if (
             $source->latitude === null
@@ -58,25 +50,6 @@ final class RhinoSpotterBookmarkMatcher
             ) {
                 continue;
             }
-            if ($radius === null) {
-                if (
-                    $this->roundedCoordinate(
-                        (float)$candidate->latitude,
-                    ) === $this->roundedCoordinate(
-                        (float)$source->latitude,
-                    )
-                    && $this->roundedCoordinate(
-                        (float)$candidate->longitude,
-                    ) === $this->roundedCoordinate(
-                        (float)$source->longitude,
-                    )
-                ) {
-                    return $candidate;
-                }
-
-                continue;
-            }
-
             $distance = $this->distance(
                 (float)$source->latitude,
                 (float)$source->longitude,

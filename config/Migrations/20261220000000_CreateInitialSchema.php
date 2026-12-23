@@ -62,7 +62,6 @@ class CreateInitialSchema extends BaseMigration
             ->addColumn('latitude', 'float', ['null' => true])
             ->addColumn('longitude', 'float', ['null' => true])
             ->addColumn('heading', 'float', ['null' => true])
-            ->addColumn('planet_radius', 'float', ['null' => true])
             ->addColumn('material', 'string', ['limit' => 255, 'null' => true])
             ->addColumn('rigs', 'integer', ['null' => true])
             ->addColumn('amount', 'string', ['limit' => 255, 'null' => true])

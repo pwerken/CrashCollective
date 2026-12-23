@@ -36,8 +36,8 @@ class SystemsTable extends Table
     public function validationDefault(Validator $validator): Validator
     {
         return $validator
-            ->allowEmptyString('system_address')
             ->integer('system_address')
+            ->requirePresence('system_address', 'create')
             ->notEmptyString('name')
             ->maxLength('name', 255)
             ->requirePresence('name', 'create');
@@ -53,7 +53,6 @@ class SystemsTable extends Table
             $rules->isUnique(
                 ['system_address'],
                 'The system address is already in use.',
-                ['allowNullableNulls' => true],
             ),
             'unique_system_address',
         );
@@ -64,20 +63,16 @@ class SystemsTable extends Table
     /**
      * Find or create a system identity from an uploaded body.
      *
-     * @param int|null $systemAddress System address.
+     * @param int $systemAddress System address.
      * @param string $name System name.
      * @return \App\Model\Entity\System
      */
     public function findOrCreateIdentity(
-        ?int $systemAddress,
+        int $systemAddress,
         string $name,
     ): System {
         $query = $this->find();
-        $query->where(
-            $systemAddress === null
-                ? ['system_address IS' => null, 'name' => $name]
-                : ['system_address' => $systemAddress],
-        );
+        $query->where(['system_address' => $systemAddress]);
         $system = $query->first();
         if ($system !== null) {
             if ($system->name !== $name) {

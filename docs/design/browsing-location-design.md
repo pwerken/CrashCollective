@@ -24,7 +24,7 @@ RhinoSpotter 9.0.0 can upload recorded map center, border, and drive-point data 
 - A present integer count, including zero, and a valid planet type are required for a successful count lookup. If the count is present without a valid planet type, treat the response as incomplete and do not save either value from it. If the body/count is missing, the endpoint returns 404, the response is malformed, or the request fails, report that the lookup did not provide a count; do not silently store zero.
 - Treat planet type, location count, gravity, surface temperature, radius, and optional volcanism as one metadata result.
 - Read `system.coords` and body fields `subType`, `signals.signals["$PlanetaryMiningLocation_Name;"]`, `gravity`, `surfaceTemperature`, `volcanismType`, and `radius` from the same dump. Store coordinates in light years. Convert Spansh radius from kilometres to metres. Store gravity in g and temperature in kelvin.
-- Persist coordinates on the canonical system record. Persist physical fields and `spansh_checked_at` on the body. The deposit's uploaded `planet_radius` remains a protocol copy, but body radius is the canonical body property.
+- Persist coordinates on the canonical system record. Persist physical fields and `spansh_checked_at` on the body. Preserve the uploaded `planet_radius` only in the source payload; body radius is the canonical normalized property.
 - Preserve an existing complete result when a later lookup is malformed, incomplete, or failed.
 
 ## Location commodities

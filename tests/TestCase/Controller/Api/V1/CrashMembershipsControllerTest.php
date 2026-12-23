@@ -40,6 +40,7 @@ class CrashMembershipsControllerTest extends TestCase
         $connection->delete('bodies', [
             'identity_key' => 'membership-overlap-body',
         ]);
+        $connection->delete('systems', ['system_address' => 987654]);
         foreach (self::SUBJECTS as $subject) {
             $connection->insert('accounts', $this->account($subject));
         }
@@ -53,6 +54,7 @@ class CrashMembershipsControllerTest extends TestCase
         $connection->delete('bodies', [
             'identity_key' => 'membership-overlap-body',
         ]);
+        $connection->delete('systems', ['system_address' => 987654]);
 
         parent::tearDown();
     }
@@ -386,12 +388,33 @@ class CrashMembershipsControllerTest extends TestCase
         $memberId = $this->accountId(self::MEMBER_SUBJECT);
         $connection = ConnectionManager::get('test');
         $timestamp = date('Y-m-d H:i:s');
+        if (
+            $connection->selectQuery()
+                ->select(['id'])
+                ->from('systems')
+                ->where(['system_address' => 987654])
+                ->execute()
+                ->fetch('assoc') === false
+        ) {
+            $connection->insert('systems', [
+                'system_address' => 987654,
+                'name' => 'Membership Overlap System',
+            ]);
+        }
+        $systemId = (int)$connection->selectQuery()
+            ->select(['id'])
+            ->from('systems')
+            ->where(['system_address' => 987654])
+            ->execute()
+            ->fetch('assoc')['id'];
         $connection->insert('bodies', [
             'identity_key' => 'membership-overlap-body',
             'system_address' => 987654,
             'system' => 'Membership Overlap System',
             'body_id' => 4,
             'body' => 'Membership Overlap Body',
+            'radius' => 500000.0,
+            'system_id' => $systemId,
         ]);
         $bodyId = (int)$connection->selectQuery()
             ->select(['id'])
@@ -501,7 +524,6 @@ class CrashMembershipsControllerTest extends TestCase
             'commander' => $type === 'source' ? 'Member' : 'anonymous',
             'latitude' => 10.0,
             'longitude' => 20.0,
-            'planet_radius' => 500000,
             'material' => 'Monazite',
             'rigs' => 4,
             'amount' => 'High',
