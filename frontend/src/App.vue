@@ -2139,17 +2139,17 @@ onUnmounted(() => clearTimeout(refreshTimer));
                 Reload
               </button>
               <button type="button" @click="openCreateCrash">
-                Create crash
+                New crash
               </button>
               <button type="button" class="secondary" @click="openCrashDiscovery">
-                Discover and join
+                Browse public crashes
               </button>
               <button
                 type="button"
                 class="secondary"
                 @click="openAccountJoinRequests"
               >
-                My join requests
+                Join activity
               </button>
             </div>
           </div>
@@ -2897,22 +2897,31 @@ onUnmounted(() => clearTimeout(refreshTimer));
         </div>
 
         <form class="settings-card" @submit.prevent="savePreferences">
-          <p v-if="pendingCrashAction" class="setup-notice">
-            Set your commander display name to continue with the crash action.
-          </p>
-          <label>
-            Commander display name
-            <input
-              v-model="commanderDisplayName"
-              type="text"
-              maxlength="255"
-              autocomplete="nickname"
-              :required="pendingCrashAction !== null || account?.commander_display_name !== null"
-            >
-          </label>
+          <div class="settings-heading">
+            <div>
+              <p class="section-kicker">Identity</p>
+              <h2>Profile</h2>
+            </div>
+          </div>
+          <div class="settings-group">
+            <h4>Commander</h4>
+            <p v-if="pendingCrashAction" class="setup-notice">
+              Set your commander display name to continue with the crash action.
+            </p>
+            <label>
+              Commander display name
+              <input
+                v-model="commanderDisplayName"
+                type="text"
+                maxlength="255"
+                autocomplete="nickname"
+                :required="pendingCrashAction !== null || account?.commander_display_name !== null"
+              >
+            </label>
+          </div>
           <div class="settings-actions">
             <button type="submit" :disabled="savingPreferences">
-              {{ savingPreferences ? 'Saving...' : 'Save preferences' }}
+              {{ savingPreferences ? 'Saving...' : 'Save profile' }}
             </button>
           </div>
         </form>
@@ -2928,57 +2937,63 @@ onUnmounted(() => clearTimeout(refreshTimer));
 
           <p v-if="loadingPluginKey" class="muted">Loading plugin access key...</p>
           <template v-else-if="pluginKey">
-            <p>
-              Issued {{ formatDate(pluginKey.issued_at) }}. Keep this key private.
-              Revoke it before generating a replacement.
-            </p>
-            <div class="key-value">
-              <code>
-                {{
-                  showPluginKey
-                    ? pluginKey.access_key
-                    : 'cc_' + '•'.repeat(64)
-                }}
-              </code>
-            </div>
-            <div class="settings-actions wrap">
-              <button
-                type="button"
-                class="secondary"
-                @click="showPluginKey = !showPluginKey"
-              >
-                {{ showPluginKey ? 'Hide key' : 'View key' }}
-              </button>
-              <button
-                v-if="showPluginKey"
-                type="button"
-                class="secondary"
-                @click="copyPluginAccessKey"
-              >
-                Copy key
-              </button>
-              <button
-                type="button"
-                class="remove"
-                :disabled="changingPluginKey"
-                @click="revokePluginAccessKey"
-              >
-                Revoke key
-              </button>
+            <div class="settings-group">
+              <h4>Current key</h4>
+              <p>
+                Issued {{ formatDate(pluginKey.issued_at) }}. Keep this key private.
+                Revoke it before generating a replacement.
+              </p>
+              <div class="key-value">
+                <code>
+                  {{
+                    showPluginKey
+                      ? pluginKey.access_key
+                      : 'cc_' + '•'.repeat(64)
+                  }}
+                </code>
+              </div>
+              <div class="settings-actions wrap">
+                <button
+                  type="button"
+                  class="secondary"
+                  @click="showPluginKey = !showPluginKey"
+                >
+                  {{ showPluginKey ? 'Hide key' : 'View key' }}
+                </button>
+                <button
+                  v-if="showPluginKey"
+                  type="button"
+                  class="secondary"
+                  @click="copyPluginAccessKey"
+                >
+                  Copy key
+                </button>
+                <button
+                  type="button"
+                  class="remove"
+                  :disabled="changingPluginKey"
+                  @click="revokePluginAccessKey"
+                >
+                  Revoke key
+                </button>
+              </div>
             </div>
           </template>
           <template v-else>
-            <p>
-              Generate a key to connect RhinoSpotter to your CrashCollective account.
-            </p>
-            <div class="settings-actions">
-              <button
-                type="button"
-                :disabled="changingPluginKey"
-                @click="generatePluginAccessKey"
-              >
-                {{ changingPluginKey ? 'Generating...' : 'Generate key' }}
-              </button>
+            <div class="settings-group">
+              <h4>Connect RhinoSpotter</h4>
+              <p>
+                Generate a key to connect RhinoSpotter to your CrashCollective account.
+              </p>
+              <div class="settings-actions">
+                <button
+                  type="button"
+                  :disabled="changingPluginKey"
+                  @click="generatePluginAccessKey"
+                >
+                  {{ changingPluginKey ? 'Generating...' : 'Generate key' }}
+                </button>
+              </div>
             </div>
           </template>
         </section>
