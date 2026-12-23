@@ -2212,7 +2212,7 @@ onUnmounted(() => {
             </button>
           </div>
 
-          <form class="crash-search" @submit.prevent="searchPublicCrashes">
+          <form class="crash-search" @submit.prevent>
             <label>
               Search public crashes
               <input
@@ -2222,9 +2222,6 @@ onUnmounted(() => {
                 placeholder="Crash name"
               >
             </label>
-            <button type="submit" :disabled="loadingPublicCrashes">
-              {{ loadingPublicCrashes ? 'Searching...' : 'Search' }}
-            </button>
           </form>
 
           <p v-if="loadingPublicCrashes" class="muted">Loading crashes...</p>
