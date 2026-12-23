@@ -8,14 +8,20 @@ use RuntimeException;
 final class SecurityConfigurationValidator
 {
     /**
-     * Reject production startup with a missing or placeholder security salt.
+     * Reject invalid production security configuration.
      *
      * @param bool $debug Debug mode.
      * @param string $salt Configured security salt.
+     * @param string $fullBaseUrl Canonical application URL.
+     * @param bool $trustedProxy Whether forwarded request values are trusted.
      * @return void
      */
-    public function validate(bool $debug, string $salt): void
-    {
+    public function validate(
+        bool $debug,
+        string $salt,
+        string $fullBaseUrl = '',
+        bool $trustedProxy = false,
+    ): void {
         if ($debug) {
             return;
         }
@@ -23,6 +29,14 @@ final class SecurityConfigurationValidator
         if ($salt === '' || $salt === '__SALT__') {
             throw new RuntimeException(
                 'Production requires a stable SECURITY_SALT value.',
+            );
+        }
+        if (
+            $fullBaseUrl === ''
+            && !$trustedProxy
+        ) {
+            throw new RuntimeException(
+                'Production requires APP_FULL_BASE_URL or APP_TRUSTED_PROXY=true.',
             );
         }
     }

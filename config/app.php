@@ -36,12 +36,8 @@ return [
      *      /.htaccess
      *      /webroot/.htaccess
      *   And uncomment the baseUrl key below.
-     * - fullBaseUrl - SECURITY: A base URL to use for absolute links.
-     *   IMPORTANT: This MUST be set in production to prevent Host Header Injection attacks
-     *   that can compromise password reset and other security-critical features.
-     *   Set this via APP_FULL_BASE_URL environment variable or directly in config.
-     *   Example: 'https://example.com'
-     *   When not set, the application will throw an exception in production mode.
+     * - fullBaseUrl - Canonical base URL for absolute links.
+     *   Production requires this or App.trustedProxy to be configured.
      * - imageBaseUrl - Web path to the public images/ directory under webroot.
      * - cssBaseUrl - Web path to the public css/ directory under webroot.
      * - jsBaseUrl - Web path to the public js/ directory under webroot.
@@ -61,6 +57,7 @@ return [
         'wwwRoot' => WWW_ROOT,
         //'baseUrl' => env('SCRIPT_NAME'),
         'fullBaseUrl' => env('APP_FULL_BASE_URL', false),
+        'trustedProxy' => env('APP_TRUSTED_PROXY', false),
         'imageBaseUrl' => 'img/',
         'cssBaseUrl' => 'css/',
         'jsBaseUrl' => 'js/',

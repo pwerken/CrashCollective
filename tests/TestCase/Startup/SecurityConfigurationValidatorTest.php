@@ -29,9 +29,38 @@ class SecurityConfigurationValidatorTest extends TestCase
 
     public function testProductionAcceptsConfiguredSalt(): void
     {
-        (new SecurityConfigurationValidator())->validate(false, 'configured-value');
+        (new SecurityConfigurationValidator())->validate(
+            false,
+            'configured-value',
+            'https://example.com',
+        );
 
         $this->expectNotToPerformAssertions();
+    }
+
+    public function testProductionAcceptsTrustedProxyWithoutCanonicalUrl(): void
+    {
+        (new SecurityConfigurationValidator())->validate(
+            false,
+            'configured-value',
+            '',
+            true,
+        );
+
+        $this->expectNotToPerformAssertions();
+    }
+
+    public function testProductionRejectsMissingRequestUrlConfiguration(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage(
+            'Production requires APP_FULL_BASE_URL or APP_TRUSTED_PROXY=true.',
+        );
+
+        (new SecurityConfigurationValidator())->validate(
+            false,
+            'configured-value',
+        );
     }
 
     public function testDebugModeAcceptsDevelopmentPlaceholder(): void

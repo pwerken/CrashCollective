@@ -92,6 +92,11 @@ try {
 (new SecurityConfigurationValidator())->validate(
     (bool)Configure::read('debug'),
     (string)Configure::read('Security.salt', ''),
+    (string)Configure::read('App.fullBaseUrl', ''),
+    filter_var(
+        Configure::read('App.trustedProxy', false),
+        FILTER_VALIDATE_BOOL,
+    ),
 );
 
 /*
@@ -145,23 +150,16 @@ if (PHP_SAPI === 'cli') {
 /*
  * Set the full base URL for the application.
  *
- * SECURITY: In production, App.fullBaseUrl MUST be explicitly configured to prevent
- * Host Header Injection attacks. The HostHeaderMiddleware enforces this requirement
- * and validates incoming Host headers against the configured value.
- *
- * Set APP_FULL_BASE_URL in your environment variables or configure App.fullBaseUrl
- * in config/app.php.
- *
- * Example: APP_FULL_BASE_URL=https://example.com
+ * Production requires APP_FULL_BASE_URL or APP_TRUSTED_PROXY.
+ * Trusted proxy mode derives the request URL in HostHeaderMiddleware.
  */
 $fullBaseUrl = Configure::read('App.fullBaseUrl');
 if (!$fullBaseUrl) {
     $httpHost = env('HTTP_HOST');
 
     /*
-     * Development mode fallback: Use HTTP_HOST for convenience.
-     * WARNING: This is ONLY safe in development. In production, the
-     * HostHeaderMiddleware will reject requests when fullBaseUrl is not configured.
+     * Development mode fallback: Use HTTP_HOST for convenience. Production
+     * rejects startup unless the canonical URL or trusted proxy mode is set.
      */
     if ($httpHost) {
         $s = null;
