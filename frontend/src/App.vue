@@ -169,7 +169,9 @@ const activeCrashPage = ref<
   | 'create'
   | 'details'
   | 'members'
-  | 'access'
+  | 'access-methods'
+  | 'access-tokens'
+  | 'access-requests'
   | 'discover'
   | 'requests'
 >('list');
@@ -653,7 +655,11 @@ async function loadCrashOverviewStats(crash: Crash): Promise<void> {
 }
 
 function openCrashAction(
-  page: 'members' | 'access',
+  page:
+    | 'members'
+    | 'access-methods'
+    | 'access-tokens'
+    | 'access-requests',
 ): void {
   activeCrashPage.value = page;
 }
@@ -1816,7 +1822,9 @@ onMounted(async () => {
           await selectCrash(crash);
           if (
             page === 'members'
-            || page === 'access'
+            || page === 'access-methods'
+            || page === 'access-tokens'
+            || page === 'access-requests'
           ) {
             activeCrashPage.value = page;
           }
@@ -1867,7 +1875,13 @@ watch(
     const query: Record<string, string> = {};
     if (
       crashId !== undefined
-      && ['details', 'members', 'access'].includes(page)
+      && [
+        'details',
+        'members',
+        'access-methods',
+        'access-tokens',
+        'access-requests',
+      ].includes(page)
     ) {
       query.id = String(crashId);
       if (page !== 'details') {
@@ -1900,7 +1914,9 @@ watch(
       }
       if (
         view === 'members'
-        || view === 'access'
+        || view === 'access-methods'
+        || view === 'access-tokens'
+        || view === 'access-requests'
       ) {
         activeCrashPage.value = view;
       }
@@ -2290,7 +2306,11 @@ onUnmounted(() => clearTimeout(refreshTimer));
 
         <section
           v-if="
-            activeCrashPage === 'access'
+            (
+              activeCrashPage === 'access-methods'
+              || activeCrashPage === 'access-tokens'
+              || activeCrashPage === 'access-requests'
+            )
             && selectedCrash
             && canManageCrash()
           "
@@ -2311,7 +2331,40 @@ onUnmounted(() => clearTimeout(refreshTimer));
                 Back to crash
               </button>
             </div>
-            <section aria-labelledby="join-settings-heading">
+            <nav class="tab-list" aria-label="Join access sections">
+              <button
+                type="button"
+                :class="{ active: activeCrashPage === 'access-methods' }"
+                @click="openCrashAction('access-methods')"
+              >
+                Methods
+              </button>
+              <button
+                type="button"
+                :class="{ active: activeCrashPage === 'access-tokens' }"
+                @click="openCrashAction('access-tokens')"
+              >
+                Links and codes
+              </button>
+              <button
+                type="button"
+                :class="{ active: activeCrashPage === 'access-requests' }"
+                @click="openCrashAction('access-requests')"
+              >
+                Join requests
+                <span v-if="crashJoinRequests.some(request => request.status === 'pending')">
+                  {{
+                    crashJoinRequests.filter(
+                      request => request.status === 'pending'
+                    ).length
+                  }}
+                </span>
+              </button>
+            </nav>
+            <section
+              v-if="activeCrashPage === 'access-methods'"
+              aria-labelledby="join-settings-heading"
+            >
               <div class="settings-heading">
                 <div>
                   <p class="section-kicker">Membership controls</p>
@@ -2374,8 +2427,10 @@ onUnmounted(() => clearTimeout(refreshTimer));
               </form>
             </section>
 
-            <div class="join-divider"></div>
-            <section aria-labelledby="join-tokens-heading">
+            <section
+              v-else-if="activeCrashPage === 'access-tokens'"
+              aria-labelledby="join-tokens-heading"
+            >
               <div class="settings-heading">
                 <div>
                   <p class="section-kicker">Direct access</p>
@@ -2519,8 +2574,10 @@ onUnmounted(() => clearTimeout(refreshTimer));
               </div>
             </section>
 
-            <div class="join-divider"></div>
-            <section aria-labelledby="join-requests-heading">
+            <section
+              v-else
+              aria-labelledby="join-requests-heading"
+            >
               <div class="settings-heading">
                 <div>
                   <p class="section-kicker">Moderation</p>
@@ -2642,7 +2699,7 @@ onUnmounted(() => clearTimeout(refreshTimer));
             <button
               v-if="canManageCrash()"
               type="button"
-              @click="openCrashAction('access')"
+              @click="openCrashAction('access-methods')"
             >
               <strong>Join access</strong>
               <span>Manage discovery, links, and requests.</span>

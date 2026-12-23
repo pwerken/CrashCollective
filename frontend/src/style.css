@@ -518,6 +518,43 @@ button:disabled {
   gap: 0.85rem;
 }
 
+.tab-list {
+  display: flex;
+  gap: 0.5rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--ed-border);
+  overflow-x: auto;
+}
+
+.tab-list button {
+  flex: 0 0 auto;
+  min-height: 2.5rem;
+  margin: 0;
+  border: 1px solid transparent;
+  color: var(--ed-text-soft);
+  background: transparent;
+}
+
+.tab-list button:hover,
+.tab-list button.active {
+  border-color: var(--ed-orange);
+  color: var(--ed-orange-light);
+  background: rgb(255 122 0 / 10%);
+}
+
+.tab-list button span {
+  display: inline-grid;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  margin-left: 0.4rem;
+  padding: 0 0.3rem;
+  place-items: center;
+  border-radius: 999px;
+  color: #160900;
+  background: var(--ed-orange);
+  font-size: 0.75rem;
+}
+
 .join-settings-form .checkbox-label {
   max-width: none;
 }
