@@ -1986,7 +1986,7 @@ onUnmounted(() => {
     </section>
 
     <section v-else-if="authenticated === false" class="panel access-panel">
-      <p class="eyebrow">Elite Dangerous RhinoSpotter bookmark synchronization</p>
+      <p class="eyebrow">Elite Dangerous RhinoSpotter data sharing</p>
       <div class="access-title">
         <img
           class="access-logo"
