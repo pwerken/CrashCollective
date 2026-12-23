@@ -1981,23 +1981,20 @@ onUnmounted(() => {
 <template>
   <main class="shell">
     <section v-if="authenticated === null" class="panel access-panel">
-      <img
-        class="access-logo"
-        :src="'/branding/crash-collective.svg'"
-        alt="CrashCollective"
-      >
       <p class="eyebrow">CrashCollective</p>
       <h1>Checking session...</h1>
     </section>
 
     <section v-else-if="authenticated === false" class="panel access-panel">
-      <img
-        class="access-logo"
-        :src="'/branding/crash-collective.svg'"
-        alt="CrashCollective"
-      >
       <p class="eyebrow">Elite Dangerous RhinoSpotter bookmark synchronization</p>
-      <h1>CrashCollective</h1>
+      <div class="access-title">
+        <img
+          class="access-logo"
+          :src="'/branding/crash-collective.svg'"
+          alt=""
+        >
+        <h1>CrashCollective</h1>
+      </div>
       <p class="intro">
         Sign in with your Frontier account to browse and manage your synchronized
         bookmarks.

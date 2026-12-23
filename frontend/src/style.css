@@ -31,11 +31,19 @@
 }
 
 .access-logo {
-  display: block;
-  width: 12.5rem;
-  max-width: 60%;
+  width: clamp(4rem, 12vw, 6.5rem);
   height: auto;
-  margin-bottom: 1.5rem;
+  flex: 0 0 auto;
+}
+
+.access-title {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.access-title h1 {
+  min-width: 0;
 }
 
 .account-actions {
