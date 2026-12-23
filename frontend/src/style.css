@@ -562,6 +562,22 @@ button:disabled {
   max-width: none;
 }
 
+.settings-group {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.25rem;
+  padding: 1rem;
+  border: 1px solid var(--ed-border);
+  border-radius: 0.6rem;
+  background: rgb(255 122 0 / 5%);
+}
+
+.settings-group h4 {
+  margin: 0;
+  color: var(--ed-orange-light);
+  font-size: 0.9rem;
+}
+
 .join-token-creator {
   grid-template-columns: repeat(3, minmax(10rem, 1fr));
   align-items: end;

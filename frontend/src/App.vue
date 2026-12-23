@@ -169,7 +169,7 @@ const activeCrashPage = ref<
   | 'create'
   | 'details'
   | 'members'
-  | 'access-methods'
+  | 'access-settings'
   | 'access-tokens'
   | 'access-requests'
   | 'discover'
@@ -656,7 +656,7 @@ async function loadCrashOverviewStats(crash: Crash): Promise<void> {
 function openCrashAction(
   page:
     | 'members'
-    | 'access-methods'
+    | 'access-settings'
     | 'access-tokens'
     | 'access-requests',
 ): void {
@@ -1821,7 +1821,7 @@ onMounted(async () => {
           await selectCrash(crash);
           if (
             page === 'members'
-            || page === 'access-methods'
+            || page === 'access-settings'
             || page === 'access-tokens'
             || page === 'access-requests'
           ) {
@@ -1877,7 +1877,7 @@ watch(
       && [
         'details',
         'members',
-        'access-methods',
+        'access-settings',
         'access-tokens',
         'access-requests',
       ].includes(page)
@@ -1913,7 +1913,7 @@ watch(
       }
       if (
         view === 'members'
-        || view === 'access-methods'
+        || view === 'access-settings'
         || view === 'access-tokens'
         || view === 'access-requests'
       ) {
@@ -2306,7 +2306,7 @@ onUnmounted(() => clearTimeout(refreshTimer));
         <section
           v-if="
             (
-              activeCrashPage === 'access-methods'
+              activeCrashPage === 'access-settings'
               || activeCrashPage === 'access-tokens'
               || activeCrashPage === 'access-requests'
             )
@@ -2322,11 +2322,11 @@ onUnmounted(() => clearTimeout(refreshTimer));
                 <p class="section-kicker">{{ selectedCrash?.name }}</p>
                 <h2>
                   {{
-                    activeCrashPage === 'access-methods'
-                      ? 'Methods'
-                      : activeCrashPage === 'access-tokens'
-                        ? 'Join codes'
-                        : 'Join requests'
+                    activeCrashPage === 'access-settings'
+                      ? 'Settings'
+                      : activeCrashPage === 'access-requests'
+                        ? 'Join requests'
+                        : 'Join codes'
                   }}
                 </h2>
               </div>
@@ -2347,20 +2347,6 @@ onUnmounted(() => clearTimeout(refreshTimer));
               </button>
               <button
                 type="button"
-                :class="{ active: activeCrashPage === 'access-methods' }"
-                @click="openCrashAction('access-methods')"
-              >
-                Methods
-              </button>
-              <button
-                type="button"
-                :class="{ active: activeCrashPage === 'access-tokens' }"
-                @click="openCrashAction('access-tokens')"
-              >
-                Join codes
-              </button>
-              <button
-                type="button"
                 :class="{ active: activeCrashPage === 'access-requests' }"
                 @click="openCrashAction('access-requests')"
               >
@@ -2373,15 +2359,30 @@ onUnmounted(() => clearTimeout(refreshTimer));
                   }}
                 </span>
               </button>
+              <button
+                type="button"
+                :class="{ active: activeCrashPage === 'access-settings' }"
+                @click="openCrashAction('access-settings')"
+              >
+                Settings
+              </button>
+              <button
+                v-if="selectedJoinSettings?.link_enabled"
+                type="button"
+                :class="{ active: activeCrashPage === 'access-tokens' }"
+                @click="openCrashAction('access-tokens')"
+              >
+                Join codes
+              </button>
             </nav>
             <section
-              v-if="activeCrashPage === 'access-methods'"
+              v-if="activeCrashPage === 'access-settings'"
               aria-labelledby="join-settings-heading"
             >
               <div class="settings-heading">
                 <div>
-                  <p class="section-kicker">Membership controls</p>
-                  <h3 id="join-settings-heading">Join settings</h3>
+                  <p class="section-kicker">Visibility and access</p>
+                  <h3 id="join-settings-heading">Settings</h3>
                 </div>
                 <span
                   v-if="selectedJoinSettings?.public_join_enabled"
@@ -2400,21 +2401,6 @@ onUnmounted(() => clearTimeout(refreshTimer));
               >
                 <label class="checkbox-label">
                   <input
-                    v-model="selectedJoinSettings.link_enabled"
-                    type="checkbox"
-                  >
-                  Enable join codes
-                </label>
-                <label class="checkbox-label">
-                  <input
-                    v-model="selectedJoinSettings.link_requires_approval"
-                    type="checkbox"
-                    :disabled="!selectedJoinSettings.link_enabled"
-                  >
-                  Join codes require moderator approval
-                </label>
-                <label class="checkbox-label">
-                  <input
                     v-model="selectedJoinSettings.public_join_enabled"
                     type="checkbox"
                   >
@@ -2430,6 +2416,24 @@ onUnmounted(() => clearTimeout(refreshTimer));
                   >
                   Public joins require moderator approval
                 </label>
+                <div class="settings-group">
+                  <h4>Join codes</h4>
+                  <label class="checkbox-label">
+                    <input
+                      v-model="selectedJoinSettings.link_enabled"
+                      type="checkbox"
+                    >
+                    Enable join codes
+                  </label>
+                  <label class="checkbox-label">
+                    <input
+                      v-model="selectedJoinSettings.link_requires_approval"
+                      type="checkbox"
+                      :disabled="!selectedJoinSettings.link_enabled"
+                    >
+                    Require moderator approval
+                  </label>
+                </div>
                 <div class="settings-actions">
                   <button type="submit" :disabled="savingJoinSettings">
                     {{
@@ -2675,23 +2679,23 @@ onUnmounted(() => clearTimeout(refreshTimer));
             <button
               v-if="canManageCrash()"
               type="button"
-              @click="openCrashAction('access-methods')"
+              @click="openCrashAction('access-requests')"
             >
-              Methods
+              Join requests
             </button>
             <button
               v-if="canManageCrash()"
+              type="button"
+              @click="openCrashAction('access-settings')"
+            >
+              Settings
+            </button>
+            <button
+              v-if="canManageCrash() && selectedJoinSettings?.link_enabled"
               type="button"
               @click="openCrashAction('access-tokens')"
             >
               Join codes
-            </button>
-            <button
-              v-if="canManageCrash()"
-              type="button"
-              @click="openCrashAction('access-requests')"
-            >
-              Join requests
             </button>
           </nav>
           <p v-if="selectedCrash.description">
@@ -2765,23 +2769,23 @@ onUnmounted(() => clearTimeout(refreshTimer));
             <button
               v-if="canManageCrash()"
               type="button"
-              @click="openCrashAction('access-methods')"
+              @click="openCrashAction('access-requests')"
             >
-              Methods
+              Join requests
             </button>
             <button
               v-if="canManageCrash()"
+              type="button"
+              @click="openCrashAction('access-settings')"
+            >
+              Settings
+            </button>
+            <button
+              v-if="canManageCrash() && selectedJoinSettings?.link_enabled"
               type="button"
               @click="openCrashAction('access-tokens')"
             >
               Join codes
-            </button>
-            <button
-              v-if="canManageCrash()"
-              type="button"
-              @click="openCrashAction('access-requests')"
-            >
-              Join requests
             </button>
           </nav>
           <p v-if="loadingCrashMembers" class="muted">Loading members...</p>
