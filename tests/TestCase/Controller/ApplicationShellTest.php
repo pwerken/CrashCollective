@@ -24,6 +24,28 @@ class ApplicationShellTest extends TestCase
         );
     }
 
+    #[DataProvider('spaRoutes')]
+    public function testSpaRoutesServeTheApplicationShell(string $path): void
+    {
+        $this->get($path);
+
+        $this->assertResponseOk();
+        $this->assertResponseContains('<div id="app"></div>');
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function spaRoutes(): array
+    {
+        return [
+            'overview' => ['/'],
+            'bookmarks' => ['/bookmarks'],
+            'crashes' => ['/crashes'],
+            'account' => ['/account'],
+        ];
+    }
+
     public function testHealthEndpointReturnsJson(): void
     {
         $this->get('/api/v1/health');

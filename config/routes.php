@@ -196,4 +196,7 @@ return function (RouteBuilder $routes): void {
         'action' => 'callback',
     ]);
     $routes->get('/', ['controller' => 'Spa', 'action' => 'index']);
+    $routes->get('/bookmarks', ['controller' => 'Spa', 'action' => 'index']);
+    $routes->get('/crashes', ['controller' => 'Spa', 'action' => 'index']);
+    $routes->get('/account', ['controller' => 'Spa', 'action' => 'index']);
 };

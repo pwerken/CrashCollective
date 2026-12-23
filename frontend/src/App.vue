@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from 'vue';
+import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 
 type Bookmark = {
   id: number;
@@ -165,10 +166,13 @@ type Overview = {
 };
 
 const pageSize = 25;
+const route = useRoute();
+const router = useRouter();
 const authenticated = ref<boolean | null>(null);
 const account = ref<Account | null>(null);
 const signingOut = ref(false);
 const activeView = ref<'overview' | 'search' | 'crashes' | 'settings'>('overview');
+const pageHeading = ref<HTMLHeadingElement | null>(null);
 const activeCrashPage = ref<
   'list' | 'create' | 'details' | 'discover' | 'requests'
 >('list');
@@ -449,6 +453,18 @@ function openCrashList(): void {
   activeCrashPage.value = 'list';
   selectedCrash.value = null;
   error.value = '';
+}
+
+function resetFilters(): void {
+  systemQuery.value = '';
+  filters.value = {
+    scope: 'all',
+    crashId: '',
+    commodity: '',
+    density: '',
+    amount: '',
+    rigs: '',
+  };
 }
 
 function openCreateCrash(): void {
@@ -1876,7 +1892,12 @@ function previousBookmarkPage(): void {
 }
 
 async function removeBookmark(bookmark: Bookmark): Promise<void> {
-  if (!window.confirm(`Remove the ${bookmark.material ?? 'bookmark'} bookmark?`)) {
+  if (
+    !window.confirm(
+      `Remove the ${bookmark.material ?? 'bookmark'} from your personal collection? `
+      + 'Existing crash copies will remain.',
+    )
+  ) {
     return;
   }
 
@@ -1919,6 +1940,31 @@ function scheduleRefresh(): void {
   }
   clearTimeout(refreshTimer);
   refreshTimer = setTimeout(() => {
+    if (activeView.value === 'search') {
+      const query: Record<string, string> = {};
+      if (systemQuery.value !== '') {
+        query.system = systemQuery.value;
+      }
+      if (filters.value.scope !== 'all') {
+        query.scope = filters.value.scope;
+      }
+      if (filters.value.crashId !== '') {
+        query.crash = filters.value.crashId;
+      }
+      if (filters.value.commodity !== '') {
+        query.commodity = filters.value.commodity;
+      }
+      if (filters.value.density !== '') {
+        query.density = filters.value.density;
+      }
+      if (filters.value.amount !== '') {
+        query.amount = filters.value.amount;
+      }
+      if (filters.value.rigs !== '') {
+        query.rigs = filters.value.rigs;
+      }
+      void router.replace({ path: '/bookmarks', query });
+    }
     closeHierarchy();
     systemCursorHistory.value = [null];
     systemPage.value = 0;
@@ -1961,7 +2007,24 @@ function rigAvailable(rigs: number): boolean {
   return facets.value.rigs.some(value => value >= rigs);
 }
 
+function routeString(name: string): string {
+  const value = route.query[name];
+  return typeof value === 'string' ? value : '';
+}
+
 onMounted(async () => {
+  if (route.path === '/bookmarks') {
+    systemQuery.value = routeString('system');
+    const scope = routeString('scope');
+    filters.value.scope = ['all', 'personal', 'crash'].includes(scope)
+      ? scope
+      : 'all';
+    filters.value.crashId = routeString('crash');
+    filters.value.commodity = routeString('commodity');
+    filters.value.density = routeString('density');
+    filters.value.amount = routeString('amount');
+    filters.value.rigs = routeString('rigs');
+  }
   const initialParams = new URLSearchParams(window.location.search);
   const initialCrashId = initialParams.get('crash');
   const initialToken = initialParams.get('token');
@@ -1997,6 +2060,27 @@ onMounted(async () => {
       joinCrashId.value = directJoin.crash;
       joinToken.value = directJoin.token;
       await Promise.all([loadCrashes(), loadAccountJoinRequests()]);
+    } else if (activeView.value === 'search') {
+      await Promise.all([loadCrashes(), loadSystemPage(), loadFacets()]);
+    } else if (activeView.value === 'crashes') {
+      await Promise.all([loadCrashes(), loadAccountJoinRequests()]);
+      const page = routeString('view');
+      const crashId = Number(routeString('id'));
+      if (page === 'create') {
+        activeCrashPage.value = 'create';
+      } else if (page === 'discover') {
+        activeCrashPage.value = 'discover';
+        await loadPublicCrashes();
+      } else if (page === 'requests') {
+        activeCrashPage.value = 'requests';
+      } else if (Number.isInteger(crashId) && crashId > 0) {
+        const crash = crashes.value.find(value => value.id === crashId);
+        if (crash !== undefined) {
+          await selectCrash(crash);
+        }
+      }
+    } else if (activeView.value === 'settings') {
+      await loadPluginAccessKey();
     } else {
       await loadOverview();
     }
@@ -2004,6 +2088,73 @@ onMounted(async () => {
     loadingSystems.value = false;
   }
 });
+watch(activeView, async view => {
+  const path = view === 'search'
+    ? '/bookmarks'
+    : view === 'crashes'
+      ? '/crashes'
+      : view === 'settings'
+        ? '/account'
+        : '/';
+  if (route.path !== path) {
+    await router.push(path);
+  }
+  await nextTick();
+  pageHeading.value?.focus();
+});
+watch(
+  () => route.path,
+  path => {
+    activeView.value = path === '/bookmarks'
+      ? 'search'
+      : path === '/crashes'
+        ? 'crashes'
+        : path === '/account'
+          ? 'settings'
+          : 'overview';
+  },
+  { immediate: true },
+);
+watch(
+  [activeCrashPage, () => selectedCrash.value?.id],
+  async ([page, crashId]) => {
+    if (activeView.value !== 'crashes') {
+      return;
+    }
+    const query: Record<string, string> = {};
+    if (page === 'details' && crashId !== undefined) {
+      query.id = String(crashId);
+    } else if (page !== 'list') {
+      query.view = page;
+    }
+    await router.replace({ path: '/crashes', query });
+  },
+);
+watch(
+  [() => route.query.view, () => route.query.id],
+  async ([view, id]) => {
+    if (activeView.value !== 'crashes' || authenticated.value !== true) {
+      return;
+    }
+    if (view === 'create') {
+      activeCrashPage.value = 'create';
+    } else if (view === 'discover') {
+      activeCrashPage.value = 'discover';
+      await loadPublicCrashes();
+    } else if (view === 'requests') {
+      activeCrashPage.value = 'requests';
+      await loadAccountJoinRequests();
+    } else if (typeof id === 'string') {
+      const crash = crashes.value.find(value => String(value.id) === id);
+      if (crash !== undefined && selectedCrash.value?.id !== crash.id) {
+        await selectCrash(crash);
+      }
+    } else if (activeCrashPage.value !== 'list') {
+      activeCrashPage.value = 'list';
+      selectedCrash.value = null;
+    }
+  },
+);
 watch([systemQuery, filters], scheduleRefresh, { deep: true });
 onUnmounted(() => clearTimeout(refreshTimer));
 </script>
@@ -2026,30 +2177,19 @@ onUnmounted(() => clearTimeout(refreshTimer));
       <a class="primary" href="/auth/frontier">Sign in with Frontier</a>
     </section>
 
-    <section v-else class="panel">
-      <p class="eyebrow">Elite Dangerous RhinoSpotter bookmark synchronization</p>
-      <div class="heading-row">
-        <div>
-          <h1>CrashCollective</h1>
-          <p class="intro">
-            {{
-              activeView === 'search'
-                ? 'Browse synchronized bookmarks by system, body, and location.'
-                : activeView === 'crashes'
-                  ? 'Create, discover, and join crashes, then manage membership.'
-                : activeView === 'settings'
-                  ? 'Manage account preferences and RhinoSpotter access.'
-                  : 'Your RhinoSpotter synchronization at a glance.'
-            }}
-          </p>
+    <section v-else class="app-shell">
+      <aside class="side-nav" aria-label="Primary navigation">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">CC</span>
+          <div>
+            <strong>CrashCollective</strong>
+            <span>RhinoSpotter</span>
+          </div>
         </div>
-        <div class="account-actions">
-          <span v-if="account?.commander_display_name" class="account-name">
-            {{ account.commander_display_name }}
-          </span>
+        <nav class="primary-nav">
           <button
             type="button"
-            class="secondary"
+            class="nav-item"
             :class="{ active: activeView === 'overview' }"
             @click="openOverview"
           >
@@ -2057,15 +2197,15 @@ onUnmounted(() => clearTimeout(refreshTimer));
           </button>
           <button
             type="button"
-            class="secondary"
+            class="nav-item"
             :class="{ active: activeView === 'search' }"
             @click="openSearch"
           >
-            Search bookmarks
+            Bookmarks
           </button>
           <button
             type="button"
-            class="secondary"
+            class="nav-item"
             :class="{ active: activeView === 'crashes' }"
             @click="openCrashes"
           >
@@ -2073,12 +2213,55 @@ onUnmounted(() => clearTimeout(refreshTimer));
           </button>
           <button
             type="button"
-            class="secondary"
+            class="nav-item"
             :class="{ active: activeView === 'settings' }"
             @click="openSettings"
           >
-            Account settings
+            Account
           </button>
+        </nav>
+        <div class="nav-account">
+          <span class="account-name">
+            {{ account?.commander_display_name || 'Commander name not set' }}
+          </span>
+          <button
+            type="button"
+            class="nav-sign-out"
+            :disabled="signingOut"
+            @click="signOut"
+          >
+            {{ signingOut ? 'Signing out...' : 'Sign out' }}
+          </button>
+        </div>
+      </aside>
+
+      <div class="workspace panel">
+        <header class="page-header">
+          <div>
+            <p class="eyebrow">CrashCollective</p>
+            <h1 ref="pageHeading" tabindex="-1">
+              {{
+                activeView === 'search'
+                  ? 'Bookmarks'
+                  : activeView === 'crashes'
+                    ? 'Crashes'
+                    : activeView === 'settings'
+                      ? 'Account'
+                      : 'Overview'
+              }}
+            </h1>
+            <p class="intro">
+              {{
+                activeView === 'search'
+                  ? 'Browse synchronized bookmarks by system, body, and location.'
+                  : activeView === 'crashes'
+                    ? 'Create, discover, and join crashes, then manage membership.'
+                  : activeView === 'settings'
+                    ? 'Manage account preferences and RhinoSpotter access.'
+                    : 'Review synchronization status and choose your next task.'
+              }}
+            </p>
+          </div>
           <button
             v-if="activeView === 'search'"
             type="button"
@@ -2090,16 +2273,17 @@ onUnmounted(() => clearTimeout(refreshTimer));
           </button>
           <button
             type="button"
-            class="secondary"
+            class="secondary mobile-sign-out"
             :disabled="signingOut"
             @click="signOut"
           >
             {{ signingOut ? 'Signing out...' : 'Sign out' }}
           </button>
-        </div>
-      </div>
+        </header>
 
-      <p v-if="error" class="error" role="alert">{{ error }}</p>
+        <div v-if="error" class="error-banner" role="alert">
+          {{ error }}
+        </div>
 
       <div v-if="activeView === 'crashes'" class="crash-manager">
         <section
@@ -3109,7 +3293,9 @@ onUnmounted(() => clearTimeout(refreshTimer));
                 <tbody>
                   <tr v-for="bookmark in overview.recent_bookmarks" :key="bookmark.id">
                     <td>{{ bookmark.system_name }}</td>
-                    <td>{{ bookmark.body_name }}</td>
+                    <td>
+                      {{ formatBodyName(bookmark.system_name, bookmark.body_name) }}
+                    </td>
                     <td>
                       {{ formatLocation(bookmark.location_key) }}
                     </td>
@@ -3120,6 +3306,14 @@ onUnmounted(() => clearTimeout(refreshTimer));
                   </tr>
                 </tbody>
               </table>
+            </div>
+            <div class="quick-actions" aria-label="Overview actions">
+              <button type="button" @click="openSearch">
+                Search bookmarks
+              </button>
+              <button type="button" class="secondary" @click="openCrashes">
+                Open crashes
+              </button>
             </div>
           </section>
         </template>
@@ -3233,6 +3427,11 @@ onUnmounted(() => clearTimeout(refreshTimer));
             </option>
           </select>
         </label>
+        <div class="filter-actions">
+          <button type="button" class="secondary" @click="resetFilters">
+            Clear filters
+          </button>
+        </div>
       </form>
 
       <section class="results" aria-labelledby="systems-heading">
@@ -3476,6 +3675,7 @@ onUnmounted(() => clearTimeout(refreshTimer));
         </nav>
       </section>
       </template>
+      </div>
     </section>
   </main>
 </template>
