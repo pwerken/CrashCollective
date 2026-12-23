@@ -960,7 +960,7 @@ button:disabled {
 
 .tree-trigger {
   display: grid;
-  grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+  grid-template-columns: 1.25rem 4.5rem minmax(0, 1fr) auto;
   width: 100%;
   margin: 0;
   padding: 0.75rem 0.8rem;
@@ -999,6 +999,28 @@ button:disabled {
   background: rgb(255 122 0 / 8%);
 }
 
+.system-node > .tree-node-row > .tree-trigger {
+  background: rgb(255 122 0 / 7%);
+}
+
+.system-node > .tree-node-row > .tree-trigger:hover {
+  background: rgb(255 122 0 / 12%);
+}
+
+.body-node > .tree-node-row > .tree-trigger {
+  border-left: 3px solid rgb(87 216 232 / 40%);
+  background: rgb(87 216 232 / 4%);
+}
+
+.location-node > .tree-node-row > .tree-trigger {
+  border-left: 3px solid rgb(255 122 0 / 42%);
+  background: rgb(255 122 0 / 4%);
+}
+
+.tree-trigger[aria-expanded='true'] {
+  box-shadow: inset 3px 0 var(--ed-orange);
+}
+
 .chevron {
   color: var(--ed-orange);
   font-size: 1.25rem;
@@ -1007,6 +1029,14 @@ button:disabled {
 
 .node-name {
   font-weight: 700;
+}
+
+.node-level {
+  color: var(--ed-muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .node-count {
@@ -1038,6 +1068,7 @@ button:disabled {
 .deposits {
   padding: 0 0.75rem 0.75rem;
   border-top: 1px solid rgb(255 122 0 / 13%);
+  background: var(--ed-black);
 }
 
 .deposits td:last-child {
@@ -1217,7 +1248,7 @@ th {
   }
 
   .tree-trigger {
-    grid-template-columns: 1.25rem minmax(0, 1fr);
+    grid-template-columns: 1.25rem 3.75rem minmax(0, 1fr);
   }
 
   .tree-node-row {
@@ -1226,7 +1257,7 @@ th {
   }
 
   .node-count {
-    grid-column: 2;
+    grid-column: 3;
   }
 
   .tree-children {

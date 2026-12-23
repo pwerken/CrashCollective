@@ -3370,8 +3370,9 @@ onUnmounted(() => {
                 @click="toggleSystem(system)"
               >
                 <span class="chevron" aria-hidden="true">
-                  {{ openSystem === system ? '−' : '+' }}
+                  {{ openSystem === system ? '⌄' : '›' }}
                 </span>
+                <span class="node-level">System</span>
                 <span class="node-name">{{ system.system_name }}</span>
                 <span class="node-count">
                   {{ system.body_count }} {{ system.body_count === 1 ? 'body' : 'bodies' }}
@@ -3400,8 +3401,9 @@ onUnmounted(() => {
                       @click="toggleBody(body)"
                     >
                       <span class="chevron" aria-hidden="true">
-                        {{ openBody === body ? '−' : '+' }}
+                        {{ openBody === body ? '⌄' : '›' }}
                       </span>
+                      <span class="node-level">Body</span>
                       <span class="node-name">{{ body.body_name }}</span>
                       <span class="node-count">
                         {{ body.location_count }}
@@ -3431,8 +3433,9 @@ onUnmounted(() => {
                             @click="toggleLocation(location)"
                           >
                             <span class="chevron" aria-hidden="true">
-                              {{ openLocation === location ? '−' : '+' }}
+                              {{ openLocation === location ? '⌄' : '›' }}
                             </span>
+                            <span class="node-level">Location</span>
                             <span class="node-name">
                               {{ formatLocation(location.location_key) }}
                             </span>
