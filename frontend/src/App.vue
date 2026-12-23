@@ -264,6 +264,8 @@ let bodyRequestId = 0;
 let locationRequestId = 0;
 let bookmarkRequestId = 0;
 let facetRequestId = 0;
+let publicCrashRequestId = 0;
+let publicCrashSearchTimer: ReturnType<typeof setTimeout> | undefined;
 
 function activeFilterQuery(): URLSearchParams {
   const query = new URLSearchParams();
@@ -509,6 +511,7 @@ async function loadCrashes(): Promise<void> {
 }
 
 async function loadPublicCrashes(): Promise<void> {
+  const currentRequest = ++publicCrashRequestId;
   loadingPublicCrashes.value = true;
   error.value = '';
   const query = new URLSearchParams({
@@ -528,13 +531,20 @@ async function loadPublicCrashes(): Promise<void> {
     const result = await fetchJson<CursorCollection<PublicCrash>>(
       `/api/v1/public/crashes?${query.toString()}`,
     );
+    if (currentRequest !== publicCrashRequestId) {
+      return;
+    }
     publicCrashes.value = result.data;
     publicCrashCursor.value = result.meta.next_cursor;
     publicCrashTotalCount.value = result.meta.total_count;
   } catch (cause) {
-    reportError(cause);
+    if (currentRequest === publicCrashRequestId) {
+      reportError(cause);
+    }
   } finally {
-    loadingPublicCrashes.value = false;
+    if (currentRequest === publicCrashRequestId) {
+      loadingPublicCrashes.value = false;
+    }
   }
 }
 
@@ -1948,7 +1958,19 @@ watch(
   },
 );
 watch([systemQuery, filters], scheduleRefresh, { deep: true });
-onUnmounted(() => clearTimeout(refreshTimer));
+watch(publicCrashQuery, () => {
+  if (activeView.value !== 'crashes' || activeCrashPage.value !== 'discover') {
+    return;
+  }
+  clearTimeout(publicCrashSearchTimer);
+  publicCrashSearchTimer = setTimeout(() => {
+    void searchPublicCrashes();
+  }, 250);
+});
+onUnmounted(() => {
+  clearTimeout(refreshTimer);
+  clearTimeout(publicCrashSearchTimer);
+});
 </script>
 
 <template>
