@@ -66,7 +66,8 @@ class DevelopmentDataSeed extends BaseSeed
 
         $this->execute(
             "DELETE FROM crashes WHERE name IN ('Demo Ring Miners', "
-            . "'Demo Survey Crew', 'Demo Solo Crash')",
+            . "'Demo Survey Crew', 'Demo Solo Crash', 'Demo Fleet Prospectors', "
+            . "'Demo Core Scouts')",
         );
         $this->execute(
             'DELETE FROM crash_memberships '
@@ -87,6 +88,16 @@ class DevelopmentDataSeed extends BaseSeed
                 'name' => 'Demo Solo Crash',
                 'description' => 'An owner-only crash for testing deletion.',
                 'is_public' => false,
+            ],
+            [
+                'name' => 'Demo Fleet Prospectors',
+                'description' => 'A public crash for testing discovery and join approval.',
+                'is_public' => true,
+            ],
+            [
+                'name' => 'Demo Core Scouts',
+                'description' => 'A public crash owned by another commander.',
+                'is_public' => true,
             ],
         ];
         $crashIds = [];
@@ -140,6 +151,32 @@ class DevelopmentDataSeed extends BaseSeed
                 'account_id' => $testerAccountId,
                 'role' => 'owner',
                 'created_at' => $timestamp,
+            ],
+            [
+                'crash_id' => $crashIds['Demo Fleet Prospectors'],
+                'account_id' => $accountIds['development-outsider'],
+                'role' => 'owner',
+                'created_at' => $timestamp,
+            ],
+            [
+                'crash_id' => $crashIds['Demo Core Scouts'],
+                'account_id' => $accountIds['development-outsider'],
+                'role' => 'owner',
+                'created_at' => $timestamp,
+            ],
+        ])->save();
+        $this->table('crash_join_settings')->insert([
+            [
+                'crash_id' => $crashIds['Demo Fleet Prospectors'],
+                'link_enabled' => false,
+                'link_requires_approval' => true,
+                'public_join_requires_approval' => true,
+            ],
+            [
+                'crash_id' => $crashIds['Demo Core Scouts'],
+                'link_enabled' => false,
+                'link_requires_approval' => true,
+                'public_join_requires_approval' => false,
             ],
         ])->save();
 
