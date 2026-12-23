@@ -132,6 +132,22 @@ type CrashSharing = {
   share_everything: boolean;
 };
 
+type ShareRuleTarget =
+  | { target_type: 'system'; system_address: number }
+  | { target_type: 'system'; system_name: string }
+  | { target_type: 'body'; body_record_id: number }
+  | {
+      target_type: 'location';
+      body_record_id: number;
+      location_key: number;
+    }
+  | { target_type: 'source'; source_deposit_id: number };
+
+type BookmarkShareTarget = {
+  label: string;
+  rule: ShareRuleTarget;
+};
+
 type ShareIncludeRule = {
   id: number;
   target_type: 'system' | 'body' | 'location' | 'source';
@@ -228,6 +244,10 @@ const loadingLocations = ref(false);
 const loadingBookmarks = ref(false);
 const loadingFacets = ref(false);
 const removingId = ref<number | null>(null);
+const bookmarkShareTarget = ref<BookmarkShareTarget | null>(null);
+const selectedShareCrashIds = ref<number[]>([]);
+const savingBookmarkShare = ref(false);
+const bookmarkShareNotice = ref('');
 const crashes = ref<Crash[]>([]);
 const selectedCrash = ref<Crash | null>(null);
 const selectedCrashBookmarkCount = ref(0);
@@ -1821,6 +1841,116 @@ async function toggleLocation(location: LocationSummary): Promise<void> {
   openLocation.value = location;
   bookmarks.value = [];
   await loadBookmarkPage();
+}
+
+function openBookmarkShare(
+  label: string,
+  rule: ShareRuleTarget,
+): void {
+  bookmarkShareTarget.value = { label, rule };
+  selectedShareCrashIds.value = [];
+  bookmarkShareNotice.value = '';
+  error.value = '';
+}
+
+function closeBookmarkShare(): void {
+  bookmarkShareTarget.value = null;
+  selectedShareCrashIds.value = [];
+}
+
+function ruleMatchesTarget(
+  rule: ShareIncludeRule,
+  target: ShareRuleTarget,
+): boolean {
+  return Object.entries(target).every(
+    ([field, value]) => rule[field as keyof ShareIncludeRule] === value,
+  );
+}
+
+async function shareBookmarksWithCrashes(): Promise<void> {
+  const target = bookmarkShareTarget.value;
+  if (target === null || selectedShareCrashIds.value.length === 0) {
+    return;
+  }
+
+  savingBookmarkShare.value = true;
+  error.value = '';
+  bookmarkShareNotice.value = '';
+  let sharedCount = 0;
+  try {
+    for (const crashId of selectedShareCrashIds.value) {
+      const rules = await fetchJson<CursorCollection<ShareIncludeRule>>(
+        `/api/v1/crashes/${crashId}/sharing/include-rules`,
+      );
+      if (rules.data.some(rule => ruleMatchesTarget(rule, target.rule))) {
+        continue;
+      }
+      const response = await fetch(
+        `/api/v1/crashes/${crashId}/sharing/include-rules`,
+        {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': csrfToken(),
+          },
+          body: JSON.stringify(target.rule),
+        },
+      );
+      if (!response.ok) {
+        throw await responseProblem(response);
+      }
+      sharedCount++;
+    }
+    bookmarkShareNotice.value = sharedCount === 0
+      ? 'These bookmarks are already shared with the selected crashes.'
+      : `Shared with ${sharedCount} ${
+          sharedCount === 1 ? 'crash' : 'crashes'
+        }.`;
+    closeBookmarkShare();
+  } catch (cause) {
+    reportError(cause);
+  } finally {
+    savingBookmarkShare.value = false;
+  }
+}
+
+function shareSystem(system: SystemSummary): void {
+  const rule: ShareRuleTarget = system.system_address === null
+    ? { target_type: 'system', system_name: system.system_name }
+    : {
+        target_type: 'system',
+        system_address: system.system_address,
+      };
+  openBookmarkShare(system.system_name, rule);
+}
+
+function shareBody(body: BodySummary): void {
+  openBookmarkShare(body.body_name, {
+    target_type: 'body',
+    body_record_id: body.body_record_id,
+  });
+}
+
+function shareLocation(location: LocationSummary): void {
+  if (openBody.value === null) {
+    return;
+  }
+  openBookmarkShare(
+    `${openBody.value.body_name}, ${formatLocation(location.location_key)}`,
+    {
+      target_type: 'location',
+      body_record_id: openBody.value.body_record_id,
+      location_key: location.location_key,
+    },
+  );
+}
+
+function shareBookmark(bookmark: Bookmark): void {
+  openBookmarkShare(bookmark.material || 'Bookmark', {
+    target_type: 'source',
+    source_deposit_id: bookmark.id,
+  });
 }
 
 function nextPage(
@@ -3477,6 +3607,67 @@ onUnmounted(() => clearTimeout(refreshTimer));
         </div>
       </form>
 
+      <p v-if="bookmarkShareNotice" class="setup-notice" role="status">
+        {{ bookmarkShareNotice }}
+      </p>
+
+      <section
+        v-if="bookmarkShareTarget"
+        class="settings-card bookmark-share-picker"
+        aria-labelledby="bookmark-share-heading"
+      >
+        <div class="settings-heading">
+          <div>
+            <p class="section-kicker">Share personal bookmarks</p>
+            <h2 id="bookmark-share-heading">
+              {{ bookmarkShareTarget.label }}
+            </h2>
+          </div>
+          <button
+            type="button"
+            class="secondary"
+            :disabled="savingBookmarkShare"
+            @click="closeBookmarkShare"
+          >
+            Cancel
+          </button>
+        </div>
+        <p v-if="loadingCrashes" class="muted">Loading crashes...</p>
+        <p v-else-if="crashes.length === 0" class="muted">
+          Join a crash before sharing bookmarks.
+        </p>
+        <form v-else @submit.prevent="shareBookmarksWithCrashes">
+          <div class="bookmark-share-crashes">
+            <label
+              v-for="crash in crashes"
+              :key="crash.id"
+              class="checkbox-label"
+            >
+              <input
+                v-model="selectedShareCrashIds"
+                type="checkbox"
+                :value="crash.id"
+              >
+              {{ crash.name }}
+            </label>
+          </div>
+          <div class="settings-actions">
+            <button
+              type="submit"
+              :disabled="
+                savingBookmarkShare || selectedShareCrashIds.length === 0
+              "
+            >
+              {{
+                savingBookmarkShare
+                  ? 'Sharing...'
+                  : 'Share with selected crashes'
+              }}
+            </button>
+          </div>
+        </form>
+      </section>
+
       <section class="results" aria-labelledby="systems-heading">
         <div class="results-heading">
           <div>
@@ -3495,22 +3686,32 @@ onUnmounted(() => clearTimeout(refreshTimer));
             :key="systemKey(system)"
             class="tree-node system-node"
           >
-            <button
-              type="button"
-              class="tree-trigger"
-              :aria-expanded="openSystem === system"
-              @click="toggleSystem(system)"
-            >
-              <span class="chevron" aria-hidden="true">
-                {{ openSystem === system ? '−' : '+' }}
-              </span>
-              <span class="node-name">{{ system.system_name }}</span>
-              <span class="node-count">
-                {{ system.body_count }} {{ system.body_count === 1 ? 'body' : 'bodies' }}
-                · {{ system.bookmark_count }}
-                {{ system.bookmark_count === 1 ? 'bookmark' : 'bookmarks' }}
-              </span>
-            </button>
+            <div class="tree-node-row">
+              <button
+                type="button"
+                class="tree-trigger"
+                :aria-expanded="openSystem === system"
+                @click="toggleSystem(system)"
+              >
+                <span class="chevron" aria-hidden="true">
+                  {{ openSystem === system ? '−' : '+' }}
+                </span>
+                <span class="node-name">{{ system.system_name }}</span>
+                <span class="node-count">
+                  {{ system.body_count }} {{ system.body_count === 1 ? 'body' : 'bodies' }}
+                  · {{ system.bookmark_count }}
+                  {{ system.bookmark_count === 1 ? 'bookmark' : 'bookmarks' }}
+                </span>
+              </button>
+              <button
+                v-if="filters.collection === 'personal'"
+                type="button"
+                class="secondary tree-share-button"
+                @click="shareSystem(system)"
+              >
+                Share
+              </button>
+            </div>
 
             <div v-if="openSystem === system" class="tree-children">
               <p v-if="loadingBodies" class="muted">Loading bodies...</p>
@@ -3523,23 +3724,33 @@ onUnmounted(() => clearTimeout(refreshTimer));
                   :key="body.body_record_id"
                   class="tree-node body-node"
                 >
-                  <button
-                    type="button"
-                    class="tree-trigger"
-                    :aria-expanded="openBody === body"
-                    @click="toggleBody(body)"
-                  >
-                    <span class="chevron" aria-hidden="true">
-                      {{ openBody === body ? '−' : '+' }}
-                    </span>
-                    <span class="node-name">{{ body.body_name }}</span>
-                    <span class="node-count">
-                      {{ body.location_count }}
-                      {{ body.location_count === 1 ? 'location' : 'locations' }}
-                      · {{ body.bookmark_count }}
-                      {{ body.bookmark_count === 1 ? 'bookmark' : 'bookmarks' }}
-                    </span>
-                  </button>
+                  <div class="tree-node-row">
+                    <button
+                      type="button"
+                      class="tree-trigger"
+                      :aria-expanded="openBody === body"
+                      @click="toggleBody(body)"
+                    >
+                      <span class="chevron" aria-hidden="true">
+                        {{ openBody === body ? '−' : '+' }}
+                      </span>
+                      <span class="node-name">{{ body.body_name }}</span>
+                      <span class="node-count">
+                        {{ body.location_count }}
+                        {{ body.location_count === 1 ? 'location' : 'locations' }}
+                        · {{ body.bookmark_count }}
+                        {{ body.bookmark_count === 1 ? 'bookmark' : 'bookmarks' }}
+                      </span>
+                    </button>
+                    <button
+                      v-if="filters.collection === 'personal'"
+                      type="button"
+                      class="secondary tree-share-button"
+                      @click="shareBody(body)"
+                    >
+                      Share
+                    </button>
+                  </div>
 
                   <div v-if="openBody === body" class="tree-children">
                     <p v-if="loadingLocations" class="muted">Loading locations...</p>
@@ -3552,23 +3763,33 @@ onUnmounted(() => clearTimeout(refreshTimer));
                         :key="location.location_key"
                         class="tree-node location-node"
                       >
-                        <button
-                          type="button"
-                          class="tree-trigger"
-                          :aria-expanded="openLocation === location"
-                          @click="toggleLocation(location)"
-                        >
-                          <span class="chevron" aria-hidden="true">
-                            {{ openLocation === location ? '−' : '+' }}
-                          </span>
-                          <span class="node-name">
-                            {{ formatLocation(location.location_key) }}
-                          </span>
-                          <span class="node-count">
-                            {{ location.bookmark_count }}
-                            {{ location.bookmark_count === 1 ? 'bookmark' : 'bookmarks' }}
-                          </span>
-                        </button>
+                        <div class="tree-node-row">
+                          <button
+                            type="button"
+                            class="tree-trigger"
+                            :aria-expanded="openLocation === location"
+                            @click="toggleLocation(location)"
+                          >
+                            <span class="chevron" aria-hidden="true">
+                              {{ openLocation === location ? '−' : '+' }}
+                            </span>
+                            <span class="node-name">
+                              {{ formatLocation(location.location_key) }}
+                            </span>
+                            <span class="node-count">
+                              {{ location.bookmark_count }}
+                              {{ location.bookmark_count === 1 ? 'bookmark' : 'bookmarks' }}
+                            </span>
+                          </button>
+                          <button
+                            v-if="filters.collection === 'personal'"
+                            type="button"
+                            class="secondary tree-share-button"
+                            @click="shareLocation(location)"
+                          >
+                            Share
+                          </button>
+                        </div>
 
                         <div v-if="openLocation === location" class="deposits">
                           <p v-if="loadingBookmarks" class="muted">Loading deposits...</p>
@@ -3606,6 +3827,17 @@ onUnmounted(() => clearTimeout(refreshTimer));
                                     </td>
                                     <td>{{ formatDate(bookmark.received_at) }}</td>
                                     <td>
+                                      <button
+                                        v-if="
+                                          filters.collection === 'personal'
+                                          && bookmark.deposit_type === 'source'
+                                        "
+                                        type="button"
+                                        class="secondary"
+                                        @click="shareBookmark(bookmark)"
+                                      >
+                                        Share
+                                      </button>
                                       <button
                                         v-if="bookmark.deposit_type === 'source'"
                                         type="button"

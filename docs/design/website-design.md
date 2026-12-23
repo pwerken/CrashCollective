@@ -208,6 +208,8 @@ Keep sharing controls inside the selected crash. Show the effective state in thi
 
 An include rule shall display the selected scope, not only an internal ID. Removal of a rule shall explain that existing crash deposits remain.
 
+When the bookmark browser shows the personal collection, it shall let the player share a system, body, numbered location, or individual source bookmark. The player shall select one or more current crashes. The browser shall add the matching include rule to each selected crash without leaving the bookmark hierarchy.
+
 ## 7 Account area
 
 The account area shall group:
