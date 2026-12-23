@@ -2381,7 +2381,8 @@
           "meta": {
             "type": "object",
             "required": [
-              "next_cursor"
+              "next_cursor",
+              "total_count"
             ],
             "properties": {
               "next_cursor": {
@@ -2389,6 +2390,10 @@
                   "string",
                   "null"
                 ]
+              },
+              "total_count": {
+                "type": "integer",
+                "minimum": 0
               }
             }
           }
@@ -2567,6 +2572,10 @@
               "string",
               "null"
             ]
+          },
+          "total_count": {
+            "type": "integer",
+            "minimum": 0
           }
         }
       },

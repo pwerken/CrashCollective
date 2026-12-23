@@ -58,7 +58,10 @@ class BookmarksController extends AppController
 
         return $this->jsonResponse(200, [
             'data' => $page['data'],
-            'meta' => ['next_cursor' => $page['next_cursor']],
+            'meta' => [
+                'next_cursor' => $page['next_cursor'],
+                'total_count' => $page['total_count'],
+            ],
         ]);
     }
 
@@ -566,7 +569,8 @@ class BookmarksController extends AppController
     /**
      * @param array{
      *     data: list<array<string, bool|float|int|string|null>>,
-     *     next_cursor: string|null
+     *     next_cursor: string|null,
+     *     total_count: int
      * } $page Cursor page.
      * @return \Cake\Http\Response
      */
@@ -574,7 +578,10 @@ class BookmarksController extends AppController
     {
         return $this->jsonResponse(200, [
             'data' => $page['data'],
-            'meta' => ['next_cursor' => $page['next_cursor']],
+            'meta' => [
+                'next_cursor' => $page['next_cursor'],
+                'total_count' => $page['total_count'],
+            ],
         ]);
     }
 

@@ -102,7 +102,8 @@ final class BookmarkBrowser
      * } $filters Browser filters.
      * @return array{
      *     data: list<array<string, bool|float|int|string|null>>,
-     *     next_cursor: string|null
+     *     next_cursor: string|null,
+     *     total_count: int
      * }
      * @throws \App\Model\Exception\InvalidBookmarkCursorException
      */
@@ -139,6 +140,9 @@ final class BookmarkBrowser
             'next_cursor' => $hasMore && $last instanceof Deposit
                 ? $this->encodeCursor((int)$last->id)
                 : null,
+            'total_count' => $deposits
+                ->find('browser', ...$finderOptions)
+                ->count(),
         ];
     }
 
@@ -172,7 +176,8 @@ final class BookmarkBrowser
      * @param array<string, int|string> $filters Browser filters.
      * @return array{
      *     data: list<array<string, int|string|null>>,
-     *     next_cursor: string|null
+     *     next_cursor: string|null,
+     *     total_count: int
      * }
      */
     public function systems(
@@ -182,6 +187,10 @@ final class BookmarkBrowser
         array $filters = [],
     ): array {
         $after = $cursor === null ? null : $this->decodeSystemCursor($cursor);
+        $totalQuery = $this->browserQuery($account, $filters)
+            ->select(['Systems.system_address', 'Systems.name'])
+            ->groupBy(['Systems.system_address', 'Systems.name'])
+            ->disableHydration();
         $query = $this->browserQuery($account, $filters);
         if ($after !== null) {
             if ($after['address'] === null) {
@@ -243,6 +252,7 @@ final class BookmarkBrowser
                         : (int)$last['system_address'],
                 ])
                 : null,
+            'total_count' => $totalQuery->all()->count(),
         ];
     }
 
@@ -255,7 +265,8 @@ final class BookmarkBrowser
      * @param array<string, int|string> $filters Browser filters.
      * @return array{
      *     data: list<array<string, int|string|null>>,
-     *     next_cursor: string|null
+     *     next_cursor: string|null,
+     *     total_count: int
      * }
      */
     public function bodies(
@@ -278,6 +289,7 @@ final class BookmarkBrowser
         if ($exactSystemName !== null) {
             $query->where(['Systems.name' => $exactSystemName]);
         }
+        $totalQuery = clone $query;
         if ($after !== null) {
             $query->where([
                 'OR' => [
@@ -315,6 +327,12 @@ final class BookmarkBrowser
             ->toArray();
         $page = $this->pageRows($rows, $limit);
         $last = end($page);
+        $totalCount = $totalQuery
+            ->select(['Bodies.id'])
+            ->groupBy(['Bodies.id'])
+            ->disableHydration()
+            ->all()
+            ->count();
 
         return [
             'data' => array_map(static fn(array $row): array => [
@@ -331,6 +349,7 @@ final class BookmarkBrowser
                     'id' => (int)$last['body_record_id'],
                 ])
                 : null,
+            'total_count' => $totalCount,
         ];
     }
 
@@ -344,7 +363,8 @@ final class BookmarkBrowser
      * @param array<string, int|string> $filters Browser filters.
      * @return array{
      *     data: list<array{location_key: int, bookmark_count: int}>,
-     *     next_cursor: string|null
+     *     next_cursor: string|null,
+     *     total_count: int
      * }
      */
     public function locations(
@@ -359,6 +379,7 @@ final class BookmarkBrowser
             $account,
             $filters + ['body_record_id' => $bodyRecordId],
         );
+        $totalQuery = clone $query;
         if ($after !== null) {
             $query->where(['Deposits.location >' => $after]);
         }
@@ -376,6 +397,12 @@ final class BookmarkBrowser
             ->toArray();
         $page = $this->pageRows($rows, $limit);
         $last = end($page);
+        $totalCount = $totalQuery
+            ->select(['Deposits.location'])
+            ->groupBy(['Deposits.location'])
+            ->disableHydration()
+            ->all()
+            ->count();
 
         return [
             'data' => array_map(static fn(array $row): array => [
@@ -388,6 +415,7 @@ final class BookmarkBrowser
                     'location' => (int)$last['location_key'],
                 ])
                 : null,
+            'total_count' => $totalCount,
         ];
     }
 

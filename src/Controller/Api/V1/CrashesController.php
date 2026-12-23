@@ -114,7 +114,10 @@ class CrashesController extends AppController
 
         return $this->jsonResponse(200, [
             'data' => $page['data'],
-            'meta' => ['next_cursor' => $page['next_cursor']],
+            'meta' => [
+                'next_cursor' => $page['next_cursor'],
+                'total_count' => $page['total_count'],
+            ],
         ]);
     }
 

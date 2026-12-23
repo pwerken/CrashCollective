@@ -44,6 +44,7 @@ type CursorCollection<T> = {
   data: T[];
   meta: {
     next_cursor: string | null;
+    total_count: number;
   };
 };
 
@@ -166,6 +167,9 @@ type Overview = {
 };
 
 const pageSize = 25;
+const appVersion = document
+  .querySelector<HTMLMetaElement>('meta[name="app-version"]')
+  ?.content ?? '0.1.0';
 const route = useRoute();
 const router = useRouter();
 const authenticated = ref<boolean | null>(null);
@@ -174,7 +178,14 @@ const signingOut = ref(false);
 const activeView = ref<'overview' | 'search' | 'crashes' | 'settings'>('overview');
 const pageHeading = ref<HTMLHeadingElement | null>(null);
 const activeCrashPage = ref<
-  'list' | 'create' | 'details' | 'discover' | 'requests'
+  | 'list'
+  | 'create'
+  | 'details'
+  | 'members'
+  | 'sharing'
+  | 'access'
+  | 'discover'
+  | 'requests'
 >('list');
 const overview = ref<Overview | null>(null);
 const loadingOverview = ref(false);
@@ -188,8 +199,7 @@ const attributionEnabled = ref(false);
 const pendingCrashAction = ref<PendingCrashAction | null>(null);
 const systemQuery = ref('');
 const filters = ref({
-  scope: 'all',
-  crashId: '',
+  collection: 'all',
   commodity: '',
   density: '',
   amount: '',
@@ -217,6 +227,10 @@ const systemNextCursor = ref<string | null>(null);
 const bodyNextCursor = ref<string | null>(null);
 const locationNextCursor = ref<string | null>(null);
 const bookmarkNextCursor = ref<string | null>(null);
+const systemTotalCount = ref(0);
+const bodyTotalCount = ref(0);
+const locationTotalCount = ref(0);
+const bookmarkTotalCount = ref(0);
 const openSystem = ref<SystemSummary | null>(null);
 const openBody = ref<BodySummary | null>(null);
 const openLocation = ref<LocationSummary | null>(null);
@@ -228,6 +242,8 @@ const loadingFacets = ref(false);
 const removingId = ref<number | null>(null);
 const crashes = ref<Crash[]>([]);
 const selectedCrash = ref<Crash | null>(null);
+const selectedCrashBookmarkCount = ref(0);
+const selectedCrashSystemCount = ref(0);
 const crashMembers = ref<CrashMembership[]>([]);
 const loadingCrashes = ref(false);
 const loadingCrashMembers = ref(false);
@@ -243,6 +259,7 @@ const publicCrashQuery = ref('');
 const publicCrashCursor = ref<string | null>(null);
 const publicCrashCursorHistory = ref<Array<string | null>>([null]);
 const publicCrashPage = ref(0);
+const publicCrashTotalCount = ref(0);
 const loadingPublicCrashes = ref(false);
 const accountJoinRequests = ref<CrashJoinRequest[]>([]);
 const loadingAccountJoinRequests = ref(false);
@@ -292,11 +309,17 @@ let facetRequestId = 0;
 function activeFilterQuery(): URLSearchParams {
   const query = new URLSearchParams();
   for (const [field, value] of Object.entries(filters.value)) {
-    if (field === 'crashId' && filters.value.scope === 'personal') {
+    if (field === 'collection') {
+      if (value === 'personal') {
+        query.set('scope', 'personal');
+      } else if (value.startsWith('crash:')) {
+        query.set('scope', 'crash');
+        query.set('crash_id', value.slice('crash:'.length));
+      }
       continue;
     }
     if (value !== '') {
-      query.set(field === 'crashId' ? 'crash_id' : field, value);
+      query.set(field, value);
     }
   }
 
@@ -458,8 +481,7 @@ function openCrashList(): void {
 function resetFilters(): void {
   systemQuery.value = '';
   filters.value = {
-    scope: 'all',
-    crashId: '',
+    collection: 'all',
     commodity: '',
     density: '',
     amount: '',
@@ -555,6 +577,7 @@ async function loadPublicCrashes(): Promise<void> {
     );
     publicCrashes.value = result.data;
     publicCrashCursor.value = result.meta.next_cursor;
+    publicCrashTotalCount.value = result.meta.total_count;
   } catch (cause) {
     reportError(cause);
   } finally {
@@ -649,6 +672,7 @@ async function selectCrash(crash: Crash): Promise<void> {
   createdJoinToken.value = null;
   await loadCrashMembers(crash);
   await Promise.all([
+    loadCrashOverviewStats(crash),
     loadCrashSharing(crash),
     loadShareIncludeRules(crash),
   ]);
@@ -659,6 +683,31 @@ async function selectCrash(crash: Crash): Promise<void> {
       loadCrashJoinRequests(crash),
     ]);
   }
+}
+
+async function loadCrashOverviewStats(crash: Crash): Promise<void> {
+  try {
+    const [bookmarks, systems] = await Promise.all([
+      fetchJson<CursorCollection<Bookmark>>(
+        `/api/v1/bookmarks?scope=crash&crash_id=${crash.id}&limit=1`,
+      ),
+      fetchJson<CursorCollection<SystemSummary>>(
+        `/api/v1/systems?scope=crash&crash_id=${crash.id}&limit=1`,
+      ),
+    ]);
+    if (selectedCrash.value?.id === crash.id) {
+      selectedCrashBookmarkCount.value = bookmarks.meta.total_count;
+      selectedCrashSystemCount.value = systems.meta.total_count;
+    }
+  } catch (cause) {
+    reportError(cause);
+  }
+}
+
+function openCrashAction(
+  page: 'members' | 'sharing' | 'access',
+): void {
+  activeCrashPage.value = page;
 }
 
 async function loadCrashMembers(crash: Crash): Promise<void> {
@@ -1581,6 +1630,7 @@ async function loadSystemPage(): Promise<void> {
     }
     systems.value = result.data;
     systemNextCursor.value = result.meta.next_cursor;
+    systemTotalCount.value = result.meta.total_count;
   } catch (cause) {
     if (currentRequest === systemRequestId) {
       reportError(cause);
@@ -1624,6 +1674,7 @@ async function loadBodyPage(): Promise<void> {
     if (currentRequest === bodyRequestId) {
       bodies.value = result.data;
       bodyNextCursor.value = result.meta.next_cursor;
+      bodyTotalCount.value = result.meta.total_count;
     }
   } catch (cause) {
     if (currentRequest === bodyRequestId) {
@@ -1657,6 +1708,7 @@ async function loadLocationPage(): Promise<void> {
     if (currentRequest === locationRequestId) {
       locations.value = result.data;
       locationNextCursor.value = result.meta.next_cursor;
+      locationTotalCount.value = result.meta.total_count;
     }
   } catch (cause) {
     if (currentRequest === locationRequestId) {
@@ -1694,6 +1746,7 @@ async function loadBookmarkPage(): Promise<void> {
     }
     bookmarks.value = result.data;
     bookmarkNextCursor.value = result.meta.next_cursor;
+    bookmarkTotalCount.value = result.meta.total_count;
   } catch (cause) {
     if (currentRequest === bookmarkRequestId) {
       reportError(cause);
@@ -1945,11 +1998,8 @@ function scheduleRefresh(): void {
       if (systemQuery.value !== '') {
         query.system = systemQuery.value;
       }
-      if (filters.value.scope !== 'all') {
-        query.scope = filters.value.scope;
-      }
-      if (filters.value.crashId !== '') {
-        query.crash = filters.value.crashId;
+      if (filters.value.collection !== 'all') {
+        query.collection = filters.value.collection;
       }
       if (filters.value.commodity !== '') {
         query.commodity = filters.value.commodity;
@@ -2007,6 +2057,10 @@ function rigAvailable(rigs: number): boolean {
   return facets.value.rigs.some(value => value >= rigs);
 }
 
+function pageLabel(page: number, totalCount: number): string {
+  return `Page ${page + 1} of ${Math.max(1, Math.ceil(totalCount / pageSize))}`;
+}
+
 function routeString(name: string): string {
   const value = route.query[name];
   return typeof value === 'string' ? value : '';
@@ -2015,11 +2069,7 @@ function routeString(name: string): string {
 onMounted(async () => {
   if (route.path === '/bookmarks') {
     systemQuery.value = routeString('system');
-    const scope = routeString('scope');
-    filters.value.scope = ['all', 'personal', 'crash'].includes(scope)
-      ? scope
-      : 'all';
-    filters.value.crashId = routeString('crash');
+    filters.value.collection = routeString('collection') || 'all';
     filters.value.commodity = routeString('commodity');
     filters.value.density = routeString('density');
     filters.value.amount = routeString('amount');
@@ -2077,6 +2127,13 @@ onMounted(async () => {
         const crash = crashes.value.find(value => value.id === crashId);
         if (crash !== undefined) {
           await selectCrash(crash);
+          if (
+            page === 'members'
+            || page === 'sharing'
+            || page === 'access'
+          ) {
+            activeCrashPage.value = page;
+          }
         }
       }
     } else if (activeView.value === 'settings') {
@@ -2122,8 +2179,14 @@ watch(
       return;
     }
     const query: Record<string, string> = {};
-    if (page === 'details' && crashId !== undefined) {
+    if (
+      crashId !== undefined
+      && ['details', 'members', 'sharing', 'access'].includes(page)
+    ) {
       query.id = String(crashId);
+      if (page !== 'details') {
+        query.view = page;
+      }
     } else if (page !== 'list') {
       query.view = page;
     }
@@ -2148,6 +2211,13 @@ watch(
       const crash = crashes.value.find(value => String(value.id) === id);
       if (crash !== undefined && selectedCrash.value?.id !== crash.id) {
         await selectCrash(crash);
+      }
+      if (
+        view === 'members'
+        || view === 'sharing'
+        || view === 'access'
+      ) {
+        activeCrashPage.value = view;
       }
     } else if (activeCrashPage.value !== 'list') {
       activeCrashPage.value = 'list';
@@ -2183,7 +2253,7 @@ onUnmounted(() => clearTimeout(refreshTimer));
           <span class="brand-mark" aria-hidden="true">CC</span>
           <div>
             <strong>CrashCollective</strong>
-            <span>RhinoSpotter</span>
+            <span>v{{ appVersion }}</span>
           </div>
         </div>
         <nav class="primary-nav">
@@ -2238,7 +2308,6 @@ onUnmounted(() => clearTimeout(refreshTimer));
       <div class="workspace panel">
         <header class="page-header">
           <div>
-            <p class="eyebrow">CrashCollective</p>
             <h1 ref="pageHeading" tabindex="-1">
               {{
                 activeView === 'search'
@@ -2258,7 +2327,7 @@ onUnmounted(() => clearTimeout(refreshTimer));
                     ? 'Create, discover, and join crashes, then manage membership.'
                   : activeView === 'settings'
                     ? 'Manage account preferences and RhinoSpotter access.'
-                    : 'Review synchronization status and choose your next task.'
+                    : 'Review synchronization status.'
               }}
             </p>
           </div>
@@ -2439,18 +2508,20 @@ onUnmounted(() => clearTimeout(refreshTimer));
               type="button"
               class="secondary"
               :disabled="loadingPublicCrashes || publicCrashPage === 0"
+              aria-label="Previous page"
               @click="previousPublicCrashPage"
             >
-              Previous
+              ‹
             </button>
-            <span>Page {{ publicCrashPage + 1 }}</span>
+            <span>{{ pageLabel(publicCrashPage, publicCrashTotalCount) }}</span>
             <button
               type="button"
               class="secondary"
               :disabled="loadingPublicCrashes || publicCrashCursor === null"
+              aria-label="Next page"
               @click="nextPublicCrashPage"
             >
-              Next
+              ›
             </button>
           </div>
 
@@ -2534,7 +2605,7 @@ onUnmounted(() => clearTimeout(refreshTimer));
 
         <section
           v-if="
-            activeCrashPage === 'details'
+            activeCrashPage === 'access'
             && selectedCrash
             && canManageCrash()
           "
@@ -2542,7 +2613,19 @@ onUnmounted(() => clearTimeout(refreshTimer));
           aria-label="Crash join management"
         >
           <template v-if="canManageCrash()">
-            <div class="join-divider"></div>
+            <div class="settings-heading">
+              <div>
+                <p class="section-kicker">{{ selectedCrash?.name }}</p>
+                <h2>Join access</h2>
+              </div>
+              <button
+                type="button"
+                class="secondary"
+                @click="selectedCrash && selectCrash(selectedCrash)"
+              >
+                Back to crash
+              </button>
+            </div>
             <section aria-labelledby="join-settings-heading">
               <div class="settings-heading">
                 <div>
@@ -2829,21 +2912,78 @@ onUnmounted(() => clearTimeout(refreshTimer));
 
         <section
           v-if="activeCrashPage === 'details' && selectedCrash"
+          class="settings-card crash-overview"
+          aria-labelledby="crash-overview-heading"
+        >
+          <div class="settings-heading">
+            <div>
+              <p class="section-kicker">{{ selectedCrash.role }}</p>
+              <h2 id="crash-overview-heading">{{ selectedCrash.name }}</h2>
+            </div>
+            <button type="button" class="secondary" @click="openCrashList">
+              Back to crashes
+            </button>
+          </div>
+          <p v-if="selectedCrash.description">
+            {{ selectedCrash.description }}
+          </p>
+          <div class="summary-grid compact">
+            <article class="summary-card">
+              <span>Bookmarks</span>
+              <strong>{{ selectedCrashBookmarkCount }}</strong>
+            </article>
+            <article class="summary-card">
+              <span>Systems</span>
+              <strong>{{ selectedCrashSystemCount }}</strong>
+            </article>
+            <article class="summary-card">
+              <span>Members</span>
+              <strong>{{ crashMembers.length }}</strong>
+            </article>
+            <article class="summary-card">
+              <span>Discovery</span>
+              <strong class="summary-status">
+                {{ selectedCrash.is_public ? 'Public' : 'Private' }}
+              </strong>
+            </article>
+          </div>
+          <div class="crash-action-grid">
+            <button type="button" @click="openCrashAction('sharing')">
+              <strong>Sharing</strong>
+              <span>Choose which bookmarks this crash receives.</span>
+            </button>
+            <button type="button" @click="openCrashAction('members')">
+              <strong>Members</strong>
+              <span>Review roles and membership.</span>
+            </button>
+            <button
+              v-if="canManageCrash()"
+              type="button"
+              @click="openCrashAction('access')"
+            >
+              <strong>Join access</strong>
+              <span>Manage discovery, links, and requests.</span>
+            </button>
+          </div>
+        </section>
+
+        <section
+          v-if="activeCrashPage === 'members' && selectedCrash"
           class="settings-card crash-details"
           aria-labelledby="crash-members-heading"
         >
           <div class="settings-heading">
             <div>
-              <p class="section-kicker">{{ selectedCrash.role }}</p>
-              <h2 id="crash-members-heading">{{ selectedCrash.name }}</h2>
+              <p class="section-kicker">{{ selectedCrash.name }}</p>
+              <h2 id="crash-members-heading">Members</h2>
             </div>
             <div class="crash-detail-actions">
               <button
                 type="button"
                 class="secondary"
-                @click="openCrashList"
+                @click="selectCrash(selectedCrash)"
               >
-                Back to crashes
+                Back to crash
               </button>
               <button
                 v-if="selectedCrash.role !== 'owner'"
@@ -2854,24 +2994,17 @@ onUnmounted(() => clearTimeout(refreshTimer));
               >
                 {{ leavingCrash ? 'Leaving...' : 'Leave crash' }}
               </button>
-              <div v-else class="owner-actions">
-                <span class="key-status">Owner</span>
-                <button
-                  v-if="crashMembers.length === 1"
-                  type="button"
-                  class="remove"
-                  :disabled="deletingCrash"
-                  @click="deleteCrash"
-                >
-                  {{ deletingCrash ? 'Deleting...' : 'Delete crash' }}
-                </button>
-              </div>
+              <button
+                v-else-if="crashMembers.length === 1"
+                type="button"
+                class="remove"
+                :disabled="deletingCrash"
+                @click="deleteCrash"
+              >
+                {{ deletingCrash ? 'Deleting...' : 'Delete crash' }}
+              </button>
             </div>
           </div>
-          <p v-if="selectedCrash.description">
-            {{ selectedCrash.description }}
-          </p>
-
           <p v-if="loadingCrashMembers" class="muted">Loading members...</p>
           <div v-else class="table-wrap">
             <table>
@@ -2945,8 +3078,26 @@ onUnmounted(() => clearTimeout(refreshTimer));
                 </tbody>
             </table>
           </div>
+        </section>
 
-          <div class="join-divider"></div>
+        <section
+          v-if="activeCrashPage === 'sharing' && selectedCrash"
+          class="settings-card crash-details"
+          aria-labelledby="crash-sharing-heading"
+        >
+          <div class="settings-heading">
+            <div>
+              <p class="section-kicker">{{ selectedCrash.name }}</p>
+              <h2 id="crash-sharing-page-heading">Bookmark sharing</h2>
+            </div>
+            <button
+              type="button"
+              class="secondary"
+              @click="selectCrash(selectedCrash)"
+            >
+              Back to crash
+            </button>
+          </div>
           <section aria-labelledby="crash-sharing-heading">
             <div class="settings-heading">
               <div>
@@ -3307,14 +3458,6 @@ onUnmounted(() => clearTimeout(refreshTimer));
                 </tbody>
               </table>
             </div>
-            <div class="quick-actions" aria-label="Overview actions">
-              <button type="button" @click="openSearch">
-                Search bookmarks
-              </button>
-              <button type="button" class="secondary" @click="openCrashes">
-                Open crashes
-              </button>
-            </div>
           </section>
         </template>
       </div>
@@ -3322,18 +3465,15 @@ onUnmounted(() => clearTimeout(refreshTimer));
       <template v-else>
       <form class="filters" @submit.prevent>
         <label>
-          Scope
-          <select v-model="filters.scope">
-            <option value="all">Personal and crash</option>
-            <option value="personal">Personal only</option>
-            <option value="crash">Crash only</option>
-          </select>
-        </label>
-        <label>
-          Crash
-          <select v-model="filters.crashId" :disabled="filters.scope === 'personal'">
-            <option value="">Any current crash</option>
-            <option v-for="crash in crashes" :key="crash.id" :value="String(crash.id)">
+          Collection
+          <select v-model="filters.collection">
+            <option value="all">All</option>
+            <option value="personal">Mine</option>
+            <option
+              v-for="crash in crashes"
+              :key="crash.id"
+              :value="`crash:${crash.id}`"
+            >
               {{ crash.name }}
             </option>
           </select>
@@ -3350,7 +3490,7 @@ onUnmounted(() => clearTimeout(refreshTimer));
         <label>
           Commodity
           <select v-model="filters.commodity" :disabled="loadingFacets">
-            <option value="">Any commodity</option>
+            <option value="">Any</option>
             <option
               v-for="commodity in facets.commodities"
               :key="commodity"
@@ -3373,7 +3513,7 @@ onUnmounted(() => clearTimeout(refreshTimer));
         <label>
           Density
           <select v-model="filters.density" :disabled="loadingFacets">
-            <option value="">Any density</option>
+            <option value="">Any</option>
             <option
               v-for="density in facets.densities"
               :key="density"
@@ -3396,7 +3536,7 @@ onUnmounted(() => clearTimeout(refreshTimer));
         <label>
           Amount
           <select v-model="filters.amount" :disabled="loadingFacets">
-            <option value="">Any amount</option>
+            <option value="">Any</option>
             <option
               v-for="amount in facets.amounts"
               :key="amount"
@@ -3416,7 +3556,7 @@ onUnmounted(() => clearTimeout(refreshTimer));
         <label>
           Rigs
           <select v-model="filters.rigs" :disabled="loadingFacets">
-            <option value="">Any rig count</option>
+            <option value="">Any</option>
             <option
               v-for="rigs in 6"
               :key="rigs"
@@ -3440,7 +3580,7 @@ onUnmounted(() => clearTimeout(refreshTimer));
             <p class="section-kicker">Results</p>
             <h2 id="systems-heading">Systems</h2>
           </div>
-          <span>Page {{ systemPage + 1 }}</span>
+          <span>{{ pageLabel(systemPage, systemTotalCount) }}</span>
         </div>
 
         <p v-if="loadingSystems" class="muted">Loading systems...</p>
@@ -3589,18 +3729,22 @@ onUnmounted(() => clearTimeout(refreshTimer));
                                 type="button"
                                 class="secondary"
                                 :disabled="bookmarkPage === 0 || loadingBookmarks"
+                                aria-label="Previous page"
                                 @click="previousBookmarkPage"
                               >
-                                Previous
+                                ‹
                               </button>
-                              <span>Page {{ bookmarkPage + 1 }}</span>
+                              <span>
+                                {{ pageLabel(bookmarkPage, bookmarkTotalCount) }}
+                              </span>
                               <button
                                 type="button"
                                 class="secondary"
                                 :disabled="bookmarkNextCursor === null || loadingBookmarks"
+                                aria-label="Next page"
                                 @click="nextBookmarkPage"
                               >
-                                Next
+                                ›
                               </button>
                             </nav>
                           </template>
@@ -3612,18 +3756,22 @@ onUnmounted(() => clearTimeout(refreshTimer));
                           type="button"
                           class="secondary"
                           :disabled="locationPage === 0 || loadingLocations"
+                          aria-label="Previous page"
                           @click="previousLocationPage"
                         >
-                          Previous locations
+                          ‹
                         </button>
-                        <span>Page {{ locationPage + 1 }}</span>
+                        <span>
+                          {{ pageLabel(locationPage, locationTotalCount) }}
+                        </span>
                         <button
                           type="button"
                           class="secondary"
                           :disabled="locationNextCursor === null || loadingLocations"
+                          aria-label="Next page"
                           @click="nextLocationPage"
                         >
-                          Next locations
+                          ›
                         </button>
                       </nav>
                     </template>
@@ -3635,18 +3783,20 @@ onUnmounted(() => clearTimeout(refreshTimer));
                     type="button"
                     class="secondary"
                     :disabled="bodyPage === 0 || loadingBodies"
+                    aria-label="Previous page"
                     @click="previousBodyPage"
                   >
-                    Previous bodies
+                    ‹
                   </button>
-                  <span>Page {{ bodyPage + 1 }}</span>
+                  <span>{{ pageLabel(bodyPage, bodyTotalCount) }}</span>
                   <button
                     type="button"
                     class="secondary"
                     :disabled="bodyNextCursor === null || loadingBodies"
+                    aria-label="Next page"
                     @click="nextBodyPage"
                   >
-                    Next bodies
+                    ›
                   </button>
                 </nav>
               </template>
@@ -3659,18 +3809,20 @@ onUnmounted(() => clearTimeout(refreshTimer));
             type="button"
             class="secondary"
             :disabled="systemPage === 0 || loadingSystems"
+            aria-label="Previous page"
             @click="previousSystemPage"
           >
-            Previous systems
+            ‹
           </button>
-          <span>Page {{ systemPage + 1 }}</span>
+          <span>{{ pageLabel(systemPage, systemTotalCount) }}</span>
           <button
             type="button"
             class="secondary"
             :disabled="systemNextCursor === null || loadingSystems"
+            aria-label="Next page"
             @click="nextSystemPage"
           >
-            Next systems
+            ›
           </button>
         </nav>
       </section>

@@ -23,7 +23,7 @@ Design contract for the website API.
 - Return `401` when authentication is missing or invalid, `403` when an authenticated player lacks permission for a known resource, `404` when a resource does not exist or is not visible to that player, `409` for a state conflict, and `422` for valid JSON with invalid domain values.
 - Use an `HttpOnly`, `Secure`, `SameSite` session cookie for browser authentication. Protect state-changing requests against CSRF. Do not use the plugin access key as browser authentication.
 
-Successful single-resource responses use `{"data": ...}`. Collection responses use `{"data": [...], "meta": {"next_cursor": ...}}`. Include a `Location` header when a `POST` creates a resource.
+Successful single-resource responses use `{"data": ...}`. Cursor-paged collection responses use `{"data": [...], "meta": {"next_cursor": ..., "total_count": ...}}`. Collections without meaningful pagination may keep `total_count` out of the metadata. Include a `Location` header when a `POST` creates a resource.
 
 The main representations are:
 

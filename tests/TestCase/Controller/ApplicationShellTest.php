@@ -22,6 +22,9 @@ class ApplicationShellTest extends TestCase
         $this->assertResponseRegExp(
             '/<meta\s+name="csrf-token"\s+content="[^"]+"/',
         );
+        $this->assertResponseRegExp(
+            '/<meta name="app-version" content="0\.1\.0\+[0-9a-f]{7}">/',
+        );
     }
 
     #[DataProvider('spaRoutes')]

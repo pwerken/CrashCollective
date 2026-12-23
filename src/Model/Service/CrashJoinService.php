@@ -35,7 +35,11 @@ final class CrashJoinService
      * @param string $sort Sort field.
      * @param string $direction Sort direction.
      * @param array{sort: string, direction: string, value: int|string, id: int}|null $cursor Cursor.
-     * @return array{data: list<array<string, mixed>>, next_cursor: string|null}
+     * @return array{
+     *     data: list<array<string, mixed>>,
+     *     next_cursor: string|null,
+     *     total_count: int
+     * }
      */
     public function publicCrashes(
         int $limit,
@@ -63,6 +67,7 @@ final class CrashJoinService
                 },
             );
         }
+        $totalCount = (clone $builder)->count();
         if ($cursor !== null) {
             if ($cursor['sort'] !== $sort || $cursor['direction'] !== $direction) {
                 throw new InvalidCrashJoinException(
@@ -106,6 +111,7 @@ final class CrashJoinService
         return [
             'data' => array_map($this->publicCrashData(...), $page),
             'next_cursor' => $nextCursor,
+            'total_count' => $totalCount,
         ];
     }
 

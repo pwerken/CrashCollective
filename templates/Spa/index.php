@@ -10,6 +10,7 @@ declare(strict_types=1);
         name="csrf-token"
         content="<?= h((string)$this->getRequest()->getAttribute('csrfToken')) ?>"
     >
+    <meta name="app-version" content="<?= h($appVersion) ?>">
     <title>CrashCollective</title>
     <link rel="stylesheet" href="/assets/app.css">
 </head>

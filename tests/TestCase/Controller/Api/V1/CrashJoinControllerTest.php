@@ -86,6 +86,7 @@ class CrashJoinControllerTest extends TestCase
         $this->assertCount(2, $page['data']);
         $this->assertSame('Join Test Alpha', $page['data'][0]['name']);
         $this->assertIsString($page['meta']['next_cursor']);
+        $this->assertSame(3, $page['meta']['total_count']);
         $this->assertArrayNotHasKey('bookmarks', $page['data'][0]);
 
         $this->get(
@@ -96,6 +97,7 @@ class CrashJoinControllerTest extends TestCase
         $this->assertResponseOk();
         $this->assertSame('Join Test Gamma', $this->responseBody()['data'][0]['name']);
         $this->assertNull($this->responseBody()['meta']['next_cursor']);
+        $this->assertSame(3, $this->responseBody()['meta']['total_count']);
 
         $literalId = $this->createPublicCrash('Join Test 100% Alpha');
         $this->get('/api/v1/public/crashes?query=100%25');
