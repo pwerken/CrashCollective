@@ -2320,17 +2320,31 @@ onUnmounted(() => clearTimeout(refreshTimer));
             <div class="settings-heading">
               <div>
                 <p class="section-kicker">{{ selectedCrash?.name }}</p>
-                <h2>Join access</h2>
+                <h2>
+                  {{
+                    activeCrashPage === 'access-methods'
+                      ? 'Methods'
+                      : activeCrashPage === 'access-tokens'
+                        ? 'Join codes'
+                        : 'Join requests'
+                  }}
+                </h2>
               </div>
+              <span class="role-badge">{{ selectedCrash?.role }}</span>
+            </div>
+            <nav class="tab-list" aria-label="Crash sections">
               <button
                 type="button"
-                class="secondary"
                 @click="selectedCrash && selectCrash(selectedCrash)"
               >
-                Back to crash
+                Overview
               </button>
-            </div>
-            <nav class="tab-list" aria-label="Join access sections">
+              <button
+                type="button"
+                @click="openCrashAction('members')"
+              >
+                Members
+              </button>
               <button
                 type="button"
                 :class="{ active: activeCrashPage === 'access-methods' }"
@@ -2653,6 +2667,33 @@ onUnmounted(() => clearTimeout(refreshTimer));
             </div>
             <span class="role-badge">{{ selectedCrash.role }}</span>
           </div>
+          <nav class="tab-list" aria-label="Crash sections">
+            <button type="button" class="active">Overview</button>
+            <button type="button" @click="openCrashAction('members')">
+              Members
+            </button>
+            <button
+              v-if="canManageCrash()"
+              type="button"
+              @click="openCrashAction('access-methods')"
+            >
+              Methods
+            </button>
+            <button
+              v-if="canManageCrash()"
+              type="button"
+              @click="openCrashAction('access-tokens')"
+            >
+              Join codes
+            </button>
+            <button
+              v-if="canManageCrash()"
+              type="button"
+              @click="openCrashAction('access-requests')"
+            >
+              Join requests
+            </button>
+          </nav>
           <p v-if="selectedCrash.description">
             {{ selectedCrash.description }}
           </p>
@@ -2680,20 +2721,6 @@ onUnmounted(() => clearTimeout(refreshTimer));
               </strong>
             </article>
           </div>
-          <div class="crash-action-grid">
-            <button type="button" @click="openCrashAction('members')">
-              <strong>Members</strong>
-              <span>Review roles and membership.</span>
-            </button>
-            <button
-              v-if="canManageCrash()"
-              type="button"
-              @click="openCrashAction('access-methods')"
-            >
-              <strong>Join access</strong>
-              <span>Manage discovery, links, and requests.</span>
-            </button>
-          </div>
         </section>
 
         <section
@@ -2707,13 +2734,6 @@ onUnmounted(() => clearTimeout(refreshTimer));
               <h2 id="crash-members-heading">Members</h2>
             </div>
             <div class="crash-detail-actions">
-              <button
-                type="button"
-                class="secondary"
-                @click="selectCrash(selectedCrash)"
-              >
-                Back to crash
-              </button>
               <button
                 v-if="selectedCrash.role !== 'owner'"
                 type="button"
@@ -2734,6 +2754,36 @@ onUnmounted(() => clearTimeout(refreshTimer));
               </button>
             </div>
           </div>
+          <nav class="tab-list" aria-label="Crash sections">
+            <button
+              type="button"
+              @click="selectedCrash && selectCrash(selectedCrash)"
+            >
+              Overview
+            </button>
+            <button type="button" class="active">Members</button>
+            <button
+              v-if="canManageCrash()"
+              type="button"
+              @click="openCrashAction('access-methods')"
+            >
+              Methods
+            </button>
+            <button
+              v-if="canManageCrash()"
+              type="button"
+              @click="openCrashAction('access-tokens')"
+            >
+              Join codes
+            </button>
+            <button
+              v-if="canManageCrash()"
+              type="button"
+              @click="openCrashAction('access-requests')"
+            >
+              Join requests
+            </button>
+          </nav>
           <p v-if="loadingCrashMembers" class="muted">Loading members...</p>
           <div v-else class="table-wrap">
             <table>

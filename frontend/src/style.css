@@ -726,31 +726,6 @@ button:disabled {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
-.crash-action-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-  gap: 0.75rem;
-}
-
-.crash-action-grid button {
-  display: grid;
-  gap: 0.35rem;
-  width: 100%;
-  margin: 0;
-  padding: 1rem;
-  border: 1px solid var(--ed-border);
-  color: var(--ed-text);
-  background: rgb(255 122 0 / 7%);
-  text-align: left;
-}
-
-.crash-action-grid button span {
-  color: var(--ed-muted);
-  font-size: 0.85rem;
-  font-weight: 400;
-  line-height: 1.4;
-}
-
 .summary-card {
   display: grid;
   gap: 0.45rem;
