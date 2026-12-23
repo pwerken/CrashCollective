@@ -92,7 +92,7 @@ final class CrashMembershipManager
      *
      * @param \App\Model\Entity\Account $account Current account.
      * @param int $crashId Crash ID.
-     * @return list<array<string, int|string>>
+     * @return list<array<string, int|string|null>>
      */
     public function members(Account $account, int $crashId): array
     {
@@ -106,6 +106,10 @@ final class CrashMembershipManager
 
         $rows = $memberships->find()
             ->select(['account_id', 'role', 'created_at'])
+            ->contain(['Accounts' => ['fields' => [
+                'id',
+                'commander_display_name',
+            ]]])
             ->where(['crash_id' => $crashId])
             ->orderBy(['account_id' => 'ASC'])
             ->all();
@@ -125,7 +129,7 @@ final class CrashMembershipManager
      * @param int $crashId Crash ID.
      * @param int $accountId Target account ID.
      * @param string $role New member or moderator role.
-     * @return array<string, int|string>
+     * @return array<string, int|string|null>
      */
     public function changeRole(
         Account $account,
@@ -166,6 +170,12 @@ final class CrashMembershipManager
                     'fields' => ['role'],
                 ]);
                 $saved = $memberships->saveOrFail($target);
+
+                $saved->account = $memberships->Accounts
+                    ->get((int)$saved->account_id, fields: [
+                        'id',
+                        'commander_display_name',
+                    ]);
 
                 return $this->membershipData($saved);
             },
@@ -265,12 +275,15 @@ final class CrashMembershipManager
     }
 
     /**
-     * @return array<string, int|string>
+     * @return array<string, int|string|null>
      */
     private function membershipData(CrashMembership $membership): array
     {
+        $memberAccount = $membership->get('account');
+
         return [
             'account_id' => $membership->account_id,
+            'commander_display_name' => $memberAccount?->commander_display_name,
             'role' => $membership->role,
             'created_at' => $membership->created_at
                 ->toRfc3339String(),

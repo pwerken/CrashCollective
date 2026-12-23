@@ -14,6 +14,7 @@ use Cake\ORM\Entity;
  * @property int $account_id
  * @property string $role
  * @property \Cake\Chronos\Chronos $created_at
+ * @property \App\Model\Entity\Account|null $account
  */
 class CrashMembership extends Entity
 {

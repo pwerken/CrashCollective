@@ -63,6 +63,12 @@ final class CrashOwnershipManager
                 ]);
                 $saved = $memberships->saveOrFail($target);
 
+                $saved->account = $memberships->Accounts
+                    ->get((int)$saved->account_id, fields: [
+                        'id',
+                        'commander_display_name',
+                    ]);
+
                 return $this->membershipData($saved);
             },
         );
@@ -143,12 +149,15 @@ final class CrashOwnershipManager
 
     /**
      * @param \App\Model\Entity\CrashMembership $membership Membership.
-     * @return array<string, int|string>
+     * @return array<string, int|string|null>
      */
     private function membershipData(CrashMembership $membership): array
     {
+        $memberAccount = $membership->get('account');
+
         return [
             'account_id' => $membership->account_id,
+            'commander_display_name' => $memberAccount?->commander_display_name,
             'role' => $membership->role,
             'created_at' => $membership->created_at
                 ->toRfc3339String(),

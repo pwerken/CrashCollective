@@ -2166,6 +2166,7 @@
         "type": "object",
         "required": [
           "account_id",
+          "commander_display_name",
           "role",
           "created_at"
         ],
@@ -2174,6 +2175,13 @@
           "account_id": {
             "type": "integer",
             "minimum": 1
+          },
+          "commander_display_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
           },
           "role": {
             "$ref": "#/components/schemas/CrashRole"

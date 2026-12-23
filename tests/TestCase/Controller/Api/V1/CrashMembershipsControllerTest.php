@@ -165,6 +165,15 @@ class CrashMembershipsControllerTest extends TestCase
         $this->assertResponseOk();
         $this->assertContractResponse('/crashes/{crashId}/members', 'get', 200);
         $this->assertCount(4, $this->responseBody()['data']);
+        $membersById = array_column(
+            $this->responseBody()['data'],
+            null,
+            'account_id',
+        );
+        $this->assertSame(
+            'crash-owner',
+            $membersById[$this->accountId(self::OWNER_SUBJECT)]['commander_display_name'],
+        );
 
         $this->enableCsrfToken();
         $this->jsonPatch(

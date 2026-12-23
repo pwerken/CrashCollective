@@ -82,6 +82,7 @@ type PendingCrashAction =
 
 type CrashMembership = {
   account_id: number;
+  commander_display_name: string | null;
   role: CrashRole;
   created_at: string;
 };
@@ -3019,11 +3020,7 @@ onUnmounted(() => clearTimeout(refreshTimer));
                 <tbody>
                   <tr v-for="membership in crashMembers" :key="membership.account_id">
                     <td>
-                      {{
-                        membership.account_id === account?.id
-                          ? `You (account ${membership.account_id})`
-                          : `Account ${membership.account_id}`
-                      }}
+                      {{ membership.commander_display_name || 'Commander name not set' }}
                     </td>
                     <td>
                       <select
