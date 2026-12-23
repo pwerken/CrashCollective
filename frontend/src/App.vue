@@ -3271,7 +3271,7 @@ onUnmounted(() => {
                   !overview.plugin_key_active
                     ? 'No key'
                     : overview.plugin_downloads_enabled
-                      ? 'Connected'
+                      ? 'Enabled'
                       : 'Paused'
                 }}
               </strong>
