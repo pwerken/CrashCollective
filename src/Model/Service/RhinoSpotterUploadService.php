@@ -323,7 +323,7 @@ final class RhinoSpotterUploadService
                             $storedPending,
                         );
                         if ($queueIdentityJob) {
-                            $this->spanshJobs->pendingIdentity($storedPending);
+                            $this->spanshJobs->pendingSystem($storedPending);
                         }
                         continue;
                     }

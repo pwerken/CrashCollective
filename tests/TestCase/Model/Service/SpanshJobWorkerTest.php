@@ -4,7 +4,6 @@ declare(strict_types=1);
 namespace App\Test\TestCase\Model\Service;
 
 use App\Model\Entity\Account;
-use App\Model\Entity\Body;
 use App\Model\Integration\DisabledSpanshProvider;
 use App\Model\Integration\SpanshProvider;
 use App\Model\Service\RhinoSpotterUploadService;
@@ -47,28 +46,63 @@ class SpanshJobWorkerTest extends TestCase
         parent::tearDown();
     }
 
-    public function testSubstituteProviderCompletesExplicitMetadataJob(): void
+    public function testSystemTaskStoresLandableBodiesAndPromotesAllPendingUploads(): void
     {
         $account = $this->account();
-        $body = $this->createBody();
-        $job = (new SpanshJobQueue())->bodyMetadata($account, $body);
+        $addressless = $this->incompleteDeposit(
+            7718,
+            18,
+            'Spansh Job Body 2',
+        );
+        unset($addressless['system_address']);
+        (new RhinoSpotterUploadService())->upload($account, [
+            $this->incompleteDeposit(),
+            $addressless,
+        ]);
+        $job = $this->queuedJobs()->find()->firstOrFail();
 
         $this->processOne($this->provider($this->completeDump()));
 
         $processed = $this->queuedJobs()->get($job->id);
         $this->assertNotNull($processed->completed);
         $this->assertSame(1, $processed->attempts);
-        $stored = $this->getTableLocator()->get('Bodies')->get($body->id);
-        $this->assertSame('High metal content body', $stored->planet_type);
-        $this->assertSame(0, $stored->location_count);
-        $this->assertNotNull($stored->spansh_checked_at);
+        $system = $this->getTableLocator()->get('Systems')
+            ->get(self::SYSTEM_ADDRESS);
+        $this->assertSame(12.5, $system->coordinate_x);
+        $this->assertNotNull($system->spansh_checked_at);
+        $bodies = $this->getTableLocator()->get('Bodies')->find()
+            ->where(['system_address' => self::SYSTEM_ADDRESS])
+            ->orderByAsc('body_id')
+            ->all()
+            ->toArray();
+        $this->assertCount(2, $bodies);
+        $this->assertSame([17, 18], array_map(
+            static fn(object $body): int => (int)$body->body_id,
+            $bodies,
+        ));
+        $this->assertSame(
+            'High metal content body',
+            $bodies[0]->planet_type,
+        );
+        $this->assertSame(0, $bodies[0]->location_count);
+        $this->assertSame(2, $this->accountRowCount(
+            'deposits',
+            (int)$account->id,
+        ));
+        $this->assertSame(0, $this->accountRowCount(
+            'pending_source_deposits',
+            (int)$account->id,
+        ));
     }
 
-    public function testDisabledIntegrationLeavesJobQueued(): void
+    public function testDisabledIntegrationLeavesSystemJobQueued(): void
     {
         $account = $this->account();
-        $body = $this->createBody();
-        $job = (new SpanshJobQueue())->bodyMetadata($account, $body);
+        (new RhinoSpotterUploadService())->upload(
+            $account,
+            [$this->incompleteDeposit()],
+        );
+        $job = $this->queuedJobs()->find()->firstOrFail();
         $worker = new SpanshJobWorker(new DisabledSpanshProvider());
 
         $this->assertFalse($worker->isEnabled());
@@ -77,45 +111,109 @@ class SpanshJobWorkerTest extends TestCase
         $this->assertSame(0, $stored->attempts);
     }
 
-    public function testPendingIdentityJobPromotesCompleteUpload(): void
-    {
-        $account = $this->account();
-        $result = (new RhinoSpotterUploadService())->upload(
-            $account,
-            [$this->incompleteDeposit()],
-        );
-        $this->assertSame([], $result['deposits']);
-
-        $this->processOne($this->provider($this->completeDump()));
-
-        $accountId = (int)$this->account()->id;
-        $this->assertSame(0, $this->accountRowCount(
-            'pending_source_deposits',
-            $accountId,
-        ));
-        $this->assertSame(1, $this->accountRowCount('deposits', $accountId));
-        $job = $this->queuedJobs()->find()->firstOrFail();
-        $this->assertNotNull($job->completed);
-    }
-
-    public function testFailedPendingUploadIsNotQueuedAgainAutomatically(): void
+    public function testOneJobHandlesAllPendingUploadsForTheSameSystem(): void
     {
         $account = $this->account();
         (new RhinoSpotterUploadService())->upload(
             $account,
             [$this->incompleteDeposit()],
         );
+        (new RhinoSpotterUploadService())->upload(
+            $account,
+            [$this->incompleteDeposit(7719, 18, 'Spansh Job Body 2')],
+        );
 
-        $this->processOne($this->provider($this->incompleteDump()));
+        $this->assertSame(1, $this->rowCount('queued_jobs'));
+        $job = $this->queuedJobs()->find()->firstOrFail();
+        $this->assertSame('SpanshSystem', $job->job_task);
+        $this->assertSame(
+            self::SYSTEM_ADDRESS,
+            $job->data['system_address'],
+        );
+    }
 
-        $pending = $this->getTableLocator()->get('PendingSourceDeposits')
-            ->find()->firstOrFail();
+    public function testOneUnresolvedBodyDoesNotBlockAnotherPendingUpload(): void
+    {
+        $account = $this->account();
+        (new RhinoSpotterUploadService())->upload(
+            $account,
+            [
+                $this->incompleteDeposit(),
+                $this->incompleteDeposit(7718, 18, 'Spansh Job Body 2'),
+            ],
+        );
+        $dump = $this->completeDump();
+        $dump['system']['bodies'][1]['radius'] = 0;
+
+        $this->processOne($this->provider($dump));
+
+        $pending = $this->getTableLocator()->get('PendingSourceDeposits')->find()
+            ->where(['account_id' => $account->id])
+            ->firstOrFail();
         $this->assertSame('failed', $pending->status);
-        $this->assertSame(1, $pending->resolution_attempts);
-        $this->assertNotEmpty($pending->last_error);
+        $this->assertSame(18, $pending->body_id);
+        $this->assertSame(1, $this->accountRowCount(
+            'deposits',
+            (int)$account->id,
+        ));
+        $this->assertNotNull(
+            $this->queuedJobs()->find()->firstOrFail()->completed,
+        );
+    }
+
+    public function testIncompleteScoutingDataStillResolvesBodyIdentity(): void
+    {
+        $account = $this->account();
+        (new RhinoSpotterUploadService())->upload(
+            $account,
+            [$this->incompleteDeposit()],
+        );
+        $dump = $this->completeDump();
+        unset($dump['system']['bodies'][0]['subType']);
+        unset($dump['system']['bodies'][0]['signals']);
+
+        $this->processOne($this->provider($dump));
+
+        $body = $this->getTableLocator()->get('Bodies')->find()
+            ->where([
+                'system_address' => self::SYSTEM_ADDRESS,
+                'body_id' => self::BODY_ID,
+            ])
+            ->firstOrFail();
+        $this->assertNull($body->planet_type);
+        $this->assertNull($body->location_count);
+        $this->assertNull($body->spansh_checked_at);
+        $this->assertSame(1, $this->accountRowCount(
+            'deposits',
+            (int)$account->id,
+        ));
+    }
+
+    public function testFailedSystemDumpFailsAllMatchingPendingUploadsOnce(): void
+    {
+        $account = $this->account();
+        (new RhinoSpotterUploadService())->upload(
+            $account,
+            [
+                $this->incompleteDeposit(),
+                $this->incompleteDeposit(7718, 18, 'Spansh Job Body 2'),
+            ],
+        );
+
+        $this->processOne($this->provider($this->incompleteSystemDump()));
+
+        $pending = $this->getTableLocator()->get('PendingSourceDeposits')->find()
+            ->where(['account_id' => $account->id])
+            ->orderByAsc('body_id')
+            ->all()
+            ->toArray();
+        $this->assertCount(2, $pending);
+        foreach ($pending as $row) {
+            $this->assertSame('failed', $row->status);
+            $this->assertSame(1, $row->resolution_attempts);
+        }
         $job = $this->queuedJobs()->find()->firstOrFail();
         $this->assertSame(QueuedJobsTable::STATUS_ABORTED, $job->status);
-
         (new SpanshJobQueue())->restorePendingIdentities();
         $this->assertSame(1, $this->rowCount('queued_jobs'));
     }
@@ -161,52 +259,19 @@ class SpanshJobWorkerTest extends TestCase
     }
 
     /**
-     * @return \App\Model\Entity\Body
-     */
-    private function createBody(): Body
-    {
-        $connection = ConnectionManager::get('test');
-        $connection->insert('systems', [
-            'system_address' => self::SYSTEM_ADDRESS,
-            'name' => 'Spansh Job System',
-        ]);
-        $connection->insert('bodies', [
-            'identity_key' => hash(
-                'sha256',
-                json_encode(
-                    ['address', self::SYSTEM_ADDRESS, 'body_id', self::BODY_ID],
-                    JSON_THROW_ON_ERROR,
-                ),
-            ),
-            'system_address' => self::SYSTEM_ADDRESS,
-            'body_id' => self::BODY_ID,
-            'body' => 'Spansh Job Body',
-            'radius' => 1250000.0,
-        ]);
-
-        /** @var \App\Model\Entity\Body $body */
-        $body = $this->getTableLocator()->get('Bodies')
-            ->find()
-            ->where([
-                'system_address' => self::SYSTEM_ADDRESS,
-                'body_id' => self::BODY_ID,
-            ])
-            ->firstOrFail();
-
-        return $body;
-    }
-
-    /**
      * @return array<string, mixed>
      */
-    private function incompleteDeposit(): array
-    {
+    private function incompleteDeposit(
+        int $id = 7717,
+        int $bodyId = self::BODY_ID,
+        string $bodyName = 'Spansh Job Body',
+    ): array {
         return [
-            'id' => 7717,
+            'id' => $id,
             'system_address' => self::SYSTEM_ADDRESS,
             'system' => 'Spansh Job System',
-            'body_id' => self::BODY_ID,
-            'body' => 'Spansh Job Body',
+            'body_id' => $bodyId,
+            'body' => $bodyName,
             'location' => 1,
             'commander' => 'Spansh Job Commander',
             'material' => 'Monazite',
@@ -253,22 +318,45 @@ class SpanshJobWorkerTest extends TestCase
         return [
             'system' => [
                 'id64' => self::SYSTEM_ADDRESS,
+                'name' => 'Spansh Job System',
                 'coords' => ['x' => 12.5, 'y' => -3.5, 'z' => 6.25],
-                'bodies' => [[
-                    'bodyId' => self::BODY_ID,
-                    'name' => 'Spansh Job Body',
-                    'isLandable' => true,
-                    'subType' => 'High metal content world',
-                    'signals' => [
+                'bodies' => [
+                    [
+                        'bodyId' => self::BODY_ID,
+                        'name' => 'Spansh Job Body',
+                        'isLandable' => true,
+                        'subType' => 'High metal content world',
                         'signals' => [
-                            '$PlanetaryMiningLocation_Name;' => 0,
+                            'signals' => [
+                                '$PlanetaryMiningLocation_Name;' => 0,
+                            ],
                         ],
+                        'gravity' => 0.6,
+                        'surfaceTemperature' => 310.0,
+                        'volcanismType' => null,
+                        'radius' => 1250.0,
                     ],
-                    'gravity' => 0.6,
-                    'surfaceTemperature' => 310.0,
-                    'volcanismType' => null,
-                    'radius' => 1250.0,
-                ]],
+                    [
+                        'bodyId' => 18,
+                        'name' => 'Spansh Job Body 2',
+                        'isLandable' => true,
+                        'subType' => 'Rocky ice world',
+                        'signals' => [
+                            'signals' => [
+                                '$PlanetaryMiningLocation_Name;' => 3,
+                            ],
+                        ],
+                        'gravity' => 0.3,
+                        'surfaceTemperature' => 190.0,
+                        'volcanismType' => 'Minor silicate vapour geysers',
+                        'radius' => 900.0,
+                    ],
+                    [
+                        'bodyId' => 19,
+                        'name' => 'Spansh Job Gas Giant',
+                        'isLandable' => false,
+                    ],
+                ],
             ],
         ];
     }
@@ -276,10 +364,10 @@ class SpanshJobWorkerTest extends TestCase
     /**
      * @return array<string, mixed>
      */
-    private function incompleteDump(): array
+    private function incompleteSystemDump(): array
     {
         $dump = $this->completeDump();
-        $dump['system']['bodies'][0]['radius'] = 0;
+        unset($dump['system']['coords']);
 
         return $dump;
     }
@@ -332,18 +420,9 @@ class SpanshJobWorkerTest extends TestCase
                 'account_id' => $account['id'],
             ]);
         }
-        $body = $connection->selectQuery()
-            ->select(['id'])
-            ->from('bodies')
-            ->where([
-                'system_address' => self::SYSTEM_ADDRESS,
-                'body_id' => self::BODY_ID,
-            ])
-            ->execute()
-            ->fetch('assoc');
-        if (is_array($body)) {
-            $connection->delete('bodies', ['id' => $body['id']]);
-        }
+        $connection->delete('bodies', [
+            'system_address' => self::SYSTEM_ADDRESS,
+        ]);
         $connection->delete('systems', [
             'system_address' => self::SYSTEM_ADDRESS,
         ]);

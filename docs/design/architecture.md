@@ -12,7 +12,7 @@ This document records the architecture decisions and the boundaries they establi
 - Store queued jobs in the configured relational database with `dereuromark/cakephp-queue`, avoiding a separate queue service. Run `bin/cake queue run` in the web container under a process supervisor.
 - Use `supervisord` to manage the web and queue-worker processes in the container.
 - Run database migrations once at container startup before starting web/worker processes; abort startup and report an error if migrations fail.
-- Queue only explicit Spansh lookups and pending upload identity resolution initially; keep plugin uploads/sharing and account deletion synchronous.
+- Queue one Spansh system-resolution task when an upload needs missing identity data; keep plugin uploads/sharing and account deletion synchronous.
 - Use a relational database. SQLite is the initial/default database, stored on a host bind mount when deployed in Docker.
 - Bind-mount a host data directory for the SQLite file and other persistent application data.
 - Supply configuration parameters through environment variables; do not add a separate application configuration file initially. Keep the application image replaceable without losing database or other persistent state.

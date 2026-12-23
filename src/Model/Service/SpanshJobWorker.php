@@ -6,10 +6,12 @@ namespace App\Model\Service;
 use App\Model\Entity\PendingSourceDeposit;
 use App\Model\Integration\SpanshBodyMetadataExtractor;
 use App\Model\Integration\SpanshProvider;
-use App\Model\Integration\SpanshSystemIdentityExtractor;
+use App\Model\Integration\SpanshSystemMetadata;
 use App\Model\Table\AccountsTable;
 use App\Model\Table\BodiesTable;
 use App\Model\Table\PendingSourceDepositsTable;
+use App\Model\Table\SystemsTable;
+use Cake\Chronos\Chronos;
 use Cake\ORM\TableRegistry;
 use RuntimeException;
 use Throwable;
@@ -23,6 +25,8 @@ final class SpanshJobWorker
 
     private PendingSourceDepositsTable $pending;
 
+    private SystemsTable $systems;
+
     /**
      * @param \App\Model\Integration\SpanshProvider $provider Spansh provider.
      */
@@ -35,9 +39,12 @@ final class SpanshJobWorker
         $bodies = $locator->get('Bodies');
         /** @var \App\Model\Table\PendingSourceDepositsTable $pending */
         $pending = $locator->get('PendingSourceDeposits');
+        /** @var \App\Model\Table\SystemsTable $systems */
+        $systems = $locator->get('Systems');
         $this->accounts = $accounts;
         $this->bodies = $bodies;
         $this->pending = $pending;
+        $this->systems = $systems;
     }
 
     /**
@@ -49,61 +56,146 @@ final class SpanshJobWorker
     }
 
     /**
-     * @param array<string, mixed> $payload Job payload.
+     * Resolve one system and all pending uploads that need it.
+     *
+     * @param array<string, mixed> $payload System job payload.
      * @return void
      */
-    public function bodyMetadata(array $payload): void
+    public function resolveSystem(array $payload): void
     {
         $this->requireEnabled();
-        $systemAddress = $this->integer($payload, 'system_address');
-        $bodyId = $this->integer($payload, 'body_id');
-        /** @var \App\Model\Entity\Body|null $body */
-        $body = $this->bodies->find()
-            ->where([
-                'system_address' => $systemAddress,
-                'body_id' => $bodyId,
-            ])
-            ->first();
-        if ($body === null) {
-            throw new UnexpectedValueException(
-                'The body for this Spansh lookup no longer exists.',
-            );
-        }
-        $metadata = (new SpanshBodyMetadataExtractor())->extract(
-            $this->provider->systemByAddress($systemAddress),
-            $systemAddress,
-            $bodyId,
-            (string)$body->body,
+        $systemAddress = $this->optionalInteger(
+            $payload,
+            'system_address',
         );
-        if ($metadata === null) {
-            throw new UnexpectedValueException(
-                'Spansh did not return complete body metadata.',
+        $systemName = $this->string($payload, 'system_name');
+
+        try {
+            $dump = $systemAddress === null
+                ? $this->provider->systemByName($systemName)
+                : $this->provider->systemByAddress($systemAddress);
+            $metadata = (new SpanshBodyMetadataExtractor())->extractSystem(
+                $dump,
+                $systemAddress,
+                $systemName,
             );
+            if ($metadata === null) {
+                throw new UnexpectedValueException(
+                    'Spansh did not return complete system data.',
+                );
+            }
+            $this->storeSystem($metadata);
+            $this->processPendingUploads($metadata);
+        } catch (Throwable $exception) {
+            $this->failMatchingPending(
+                $systemAddress,
+                $systemName,
+                $this->failureMessage($exception),
+            );
+
+            throw $exception;
         }
-        $this->bodies->storeSpanshMetadata($body, $metadata);
     }
 
     /**
-     * @param array<string, mixed> $payload Job payload.
+     * Store the system and every complete landable body from the dump.
+     *
+     * @param \App\Model\Integration\SpanshSystemMetadata $metadata System metadata.
      * @return void
      */
-    public function pendingIdentity(array $payload): void
+    private function storeSystem(SpanshSystemMetadata $metadata): void
     {
-        $this->requireEnabled();
-        $pendingId = $this->integer(
-            $payload,
-            'pending_source_deposit_id',
+        $this->bodies->getConnection()->transactional(
+            function () use ($metadata): void {
+                $system = $this->systems->findOrCreateIdentity(
+                    $metadata->systemAddress,
+                    $metadata->systemName,
+                );
+                $this->systems->patchEntity($system, [
+                    'coordinate_x' => $metadata->systemX,
+                    'coordinate_y' => $metadata->systemY,
+                    'coordinate_z' => $metadata->systemZ,
+                    'spansh_checked_at' => Chronos::now(),
+                ]);
+                $this->systems->saveOrFail($system);
+                foreach ($metadata->bodies as $body) {
+                    $this->bodies->storeSpanshBody($body);
+                }
+            },
         );
-        /** @var \App\Model\Entity\PendingSourceDeposit|null $pending */
-        $pending = $this->pending->find()
-            ->where(['id' => $pendingId])
-            ->first();
-        if ($pending === null || $pending->status !== 'pending') {
-            return;
-        }
+    }
 
+    /**
+     * Process every pending upload resolved by the stored system.
+     *
+     * @param \App\Model\Integration\SpanshSystemMetadata $metadata System metadata.
+     * @return void
+     */
+    private function processPendingUploads(
+        SpanshSystemMetadata $metadata,
+    ): void {
+        $pendingUploads = $this->pending->find()
+            ->where([
+                'status' => 'pending',
+                'OR' => [
+                    ['system_address' => $metadata->systemAddress],
+                    [
+                        'system_address IS' => null,
+                        'system_name' => $metadata->systemName,
+                    ],
+                ],
+            ])
+            ->all();
+        foreach ($pendingUploads as $pending) {
+            $this->processPendingUpload($pending, $metadata);
+        }
+    }
+
+    /**
+     * @param \App\Model\Entity\PendingSourceDeposit $pending Pending upload.
+     * @param \App\Model\Integration\SpanshSystemMetadata $metadata System metadata.
+     * @return void
+     */
+    private function processPendingUpload(
+        PendingSourceDeposit $pending,
+        SpanshSystemMetadata $metadata,
+    ): void {
         try {
-            $this->resolvePendingIdentity($pending);
+            $body = null;
+            foreach ($metadata->bodies as $candidate) {
+                if (
+                    $candidate->bodyName === $pending->body_name
+                    && (
+                        $pending->body_id === null
+                        || (int)$pending->body_id === $candidate->bodyId
+                    )
+                ) {
+                    $body = $candidate;
+                    break;
+                }
+            }
+            if ($body === null) {
+                throw new UnexpectedValueException(
+                    'Spansh did not resolve the pending bookmark body.',
+                );
+            }
+            $deposit = json_decode(
+                (string)$pending->payload_snapshot,
+                true,
+                512,
+                JSON_THROW_ON_ERROR,
+            );
+            if (!is_array($deposit)) {
+                throw new UnexpectedValueException(
+                    'The pending bookmark payload is invalid.',
+                );
+            }
+            $deposit['system_address'] = $metadata->systemAddress;
+            $deposit['body_id'] = $body->bodyId;
+            $deposit['planet_radius'] = $body->radius;
+            /** @var \App\Model\Entity\Account $account */
+            $account = $this->accounts->get((int)$pending->account_id);
+            (new RhinoSpotterUploadService())->upload($account, [$deposit]);
         } catch (Throwable $exception) {
             $this->pending->patchEntity($pending, [
                 'status' => 'failed',
@@ -112,60 +204,46 @@ final class SpanshJobWorker
                     (int)$pending->resolution_attempts + 1,
             ]);
             $this->pending->saveOrFail($pending);
-
-            throw $exception;
         }
     }
 
     /**
-     * @param \App\Model\Entity\PendingSourceDeposit $pending Pending upload.
+     * Mark all pending rows selected by one failed system task.
+     *
+     * @param int|null $systemAddress Known system address.
+     * @param string $systemName Known system name.
+     * @param string $message Failure reason.
      * @return void
      */
-    private function resolvePendingIdentity(
-        PendingSourceDeposit $pending,
+    private function failMatchingPending(
+        ?int $systemAddress,
+        string $systemName,
+        string $message,
     ): void {
-        $systemAddress = $pending->system_address === null
-            ? null
-            : (int)$pending->system_address;
-        $dump = $systemAddress === null
-            ? $this->provider->systemByName((string)$pending->system_name)
-            : $this->provider->systemByAddress($systemAddress);
-        $identity = (new SpanshSystemIdentityExtractor())->extract(
-            $dump,
-            $systemAddress,
-            (string)$pending->body_name,
-        );
-        if ($identity === null) {
-            throw new UnexpectedValueException(
-                'Spansh did not resolve the pending bookmark identity.',
-            );
+        $conditions = ['status' => 'pending'];
+        if ($systemAddress === null) {
+            $conditions['system_name'] = $systemName;
+        } else {
+            $conditions['OR'] = [
+                ['system_address' => $systemAddress],
+                [
+                    'system_address IS' => null,
+                    'system_name' => $systemName,
+                ],
+            ];
         }
-        if (
-            $pending->body_id !== null
-            && (int)$pending->body_id !== $identity->bodyId
-        ) {
-            throw new UnexpectedValueException(
-                'Spansh returned a different body identity.',
-            );
+        $pendingUploads = $this->pending->find()
+            ->where($conditions)
+            ->all();
+        foreach ($pendingUploads as $pending) {
+            $this->pending->patchEntity($pending, [
+                'status' => 'failed',
+                'last_error' => $message,
+                'resolution_attempts' =>
+                    (int)$pending->resolution_attempts + 1,
+            ]);
+            $this->pending->saveOrFail($pending);
         }
-
-        $deposit = json_decode(
-            (string)$pending->payload_snapshot,
-            true,
-            512,
-            JSON_THROW_ON_ERROR,
-        );
-        if (!is_array($deposit)) {
-            throw new UnexpectedValueException(
-                'The pending bookmark payload is invalid.',
-            );
-        }
-        $deposit['system_address'] = $identity->systemAddress;
-        $deposit['body_id'] = $identity->bodyId;
-        $deposit['planet_radius'] = $identity->radius;
-        /** @var \App\Model\Entity\Account $account */
-        $account = $this->accounts->get((int)$pending->account_id);
-        (new RhinoSpotterUploadService())->upload($account, [$deposit]);
     }
 
     /**
@@ -184,12 +262,17 @@ final class SpanshJobWorker
 
     /**
      * @param array<string, mixed> $payload Job payload.
-     * @param string $field Integer field.
-     * @return int
+     * @param string $field Optional integer field.
+     * @return int|null
      */
-    private function integer(array $payload, string $field): int
-    {
-        $value = $payload[$field] ?? null;
+    private function optionalInteger(
+        array $payload,
+        string $field,
+    ): ?int {
+        if (!array_key_exists($field, $payload)) {
+            return null;
+        }
+        $value = $payload[$field];
         if (!is_int($value) || $value <= 0) {
             throw new UnexpectedValueException(
                 sprintf('The queue job field %s is invalid.', $field),
@@ -197,6 +280,23 @@ final class SpanshJobWorker
         }
 
         return $value;
+    }
+
+    /**
+     * @param array<string, mixed> $payload Job payload.
+     * @param string $field String field.
+     * @return string
+     */
+    private function string(array $payload, string $field): string
+    {
+        $value = $payload[$field] ?? null;
+        if (!is_string($value) || trim($value) === '') {
+            throw new UnexpectedValueException(
+                sprintf('The queue job field %s is invalid.', $field),
+            );
+        }
+
+        return trim($value);
     }
 
     /**

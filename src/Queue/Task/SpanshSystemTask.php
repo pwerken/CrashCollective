@@ -7,7 +7,7 @@ use App\Model\Service\SpanshJobWorker;
 use Queue\Queue\ServicesTrait;
 use Queue\Queue\Task;
 
-final class SpanshBodyMetadataTask extends Task
+final class SpanshSystemTask extends Task
 {
     use ServicesTrait;
 
@@ -20,6 +20,6 @@ final class SpanshBodyMetadataTask extends Task
      */
     public function run(array $data, int $jobId): void
     {
-        $this->getService(SpanshJobWorker::class)->bodyMetadata($data);
+        $this->getService(SpanshJobWorker::class)->resolveSystem($data);
     }
 }

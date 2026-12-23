@@ -5,6 +5,7 @@ namespace App\Model\Table;
 
 use App\Model\Entity\Body;
 use App\Model\Integration\SpanshBodyMetadata;
+use App\Model\Integration\SpanshSystemBody;
 use App\Model\Integration\UploadedBodyIdentity;
 use Cake\Chronos\Chronos;
 use Cake\ORM\Table;
@@ -160,6 +161,53 @@ class BodiesTable extends Table
             'spansh_checked_at' => Chronos::now(),
         ]);
         $systems->saveOrFail($system);
+
+        return $this->saveOrFail($body);
+    }
+
+    /**
+     * Create or update a body from a complete Spansh result.
+     *
+     * @param \App\Model\Integration\SpanshSystemBody $metadata Spansh result.
+     * @return \App\Model\Entity\Body
+     */
+    public function storeSpanshBody(
+        SpanshSystemBody $metadata,
+    ): Body {
+        $identityKey = $this->identityKey(
+            $metadata->systemAddress,
+            $metadata->bodyId,
+        );
+        $body = $this->find()
+            ->where(['identity_key' => $identityKey])
+            ->first();
+        $values = [
+            'identity_key' => $identityKey,
+            'body_id' => $metadata->bodyId,
+            'body' => $metadata->bodyName,
+            'system_address' => $metadata->systemAddress,
+            'radius' => $metadata->radius,
+        ];
+        if ($metadata->hasCompleteMetadata()) {
+            $values += [
+                'planet_type' => $metadata->planetType,
+                'location_count' => $metadata->locationCount,
+                'spansh_checked_at' => Chronos::now(),
+                'gravity' => $metadata->gravity,
+                'surface_temperature' => $metadata->surfaceTemperature,
+                'volcanism' => $metadata->volcanism,
+            ];
+        } elseif (
+            $body !== null
+            && $body->spansh_checked_at !== null
+        ) {
+            unset($values['radius']);
+        }
+        if ($body === null) {
+            $body = $this->newEntity($values);
+        } else {
+            $body = $this->patchEntity($body, $values);
+        }
 
         return $this->saveOrFail($body);
     }

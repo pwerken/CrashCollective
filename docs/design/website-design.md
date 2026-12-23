@@ -145,7 +145,7 @@ For a numbered location, the list and map shall use the same authorized bookmark
 
 The location view shall also show:
 
-- Known location count and explicit Spansh lookup status.
+- Known location count and pending Spansh system-job status.
 - Body planet type and relevant physical metadata.
 - Private commodity record and supported crash commodity data.
 - A scouting summary that distinguishes mapped deposits, known locations, and commodity reports.

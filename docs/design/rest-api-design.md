@@ -154,10 +154,9 @@ The overview response shall include `pending_deposit_count` only when the count 
 | `GET /api/v1/bodies` | List bodies, optionally filtered by system identity. |
 | `GET /api/v1/bodies/{bodyId}` | Read a body and its known location metadata. |
 | `GET /api/v1/bodies/{bodyId}/locations` | List numbered locations and their known bookmark and commodity data. |
-| `POST /api/v1/bodies/{bodyId}/location-count-lookups` | Queue one explicit Spansh lookup for location count and planet type. |
-| `GET /api/v1/jobs/{jobId}` | Read the status and result of a lookup requested by the current player. |
+| `GET /api/v1/jobs/{jobId}` | Read the status and result of a pending-upload job owned by the current player. |
 
-Body metadata is read-only to clients. A successful explicit lookup replaces both stored values together. Return `202 Accepted` and a job resource from the lookup endpoint.
+Body metadata is read-only to clients. Spansh jobs start only when an upload has missing identity data or when the owner retries a failed pending upload. A successful system job stores the system and every complete landable body from one dump.
 
 Apply the metadata completeness and preservation rules in LC-001 through LC-004.
 

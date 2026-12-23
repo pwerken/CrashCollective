@@ -3,11 +3,8 @@ declare(strict_types=1);
 
 namespace App\Model\Service;
 
-use App\Model\Entity\Account;
-use App\Model\Entity\Body;
 use App\Model\Entity\PendingSourceDeposit;
-use App\Queue\Task\SpanshBodyMetadataTask;
-use App\Queue\Task\SpanshPendingIdentityTask;
+use App\Queue\Task\SpanshSystemTask;
 use Cake\ORM\TableRegistry;
 use Queue\Model\Entity\QueuedJob;
 use Queue\Model\Table\QueuedJobsTable;
@@ -27,50 +24,28 @@ final class SpanshJobQueue
     }
 
     /**
-     * Queue one explicit metadata lookup for a stored body.
-     *
-     * @param \App\Model\Entity\Account $account Requesting account.
-     * @param \App\Model\Entity\Body $body Stored body.
-     * @return \Queue\Model\Entity\QueuedJob
-     */
-    public function bodyMetadata(Account $account, Body $body): QueuedJob
-    {
-        return $this->jobs->createJob(
-            SpanshBodyMetadataTask::class,
-            [
-                'account_id' => (int)$account->id,
-                'system_address' => (int)$body->system_address,
-                'body_id' => (int)$body->body_id,
-            ],
-            [
-                'reference' => sprintf(
-                    'spansh-body:%d:%d:%d',
-                    $account->id,
-                    $body->system_address,
-                    $body->body_id,
-                ),
-                'unique' => true,
-                'group' => 'spansh',
-            ],
-        );
-    }
-
-    /**
-     * Queue one identity-resolution attempt for a pending upload.
+     * Queue one system-resolution job for a pending upload.
      *
      * @param \App\Model\Entity\PendingSourceDeposit $pending Pending upload.
      * @return \Queue\Model\Entity\QueuedJob
      */
-    public function pendingIdentity(PendingSourceDeposit $pending): QueuedJob
+    public function pendingSystem(PendingSourceDeposit $pending): QueuedJob
     {
+        $systemAddress = $pending->system_address === null
+            ? null
+            : (int)$pending->system_address;
+        $systemName = (string)$pending->system_name;
+        $reference = 'spansh-system:name:' .
+            hash('sha256', mb_strtolower($systemName));
+
         return $this->jobs->createJob(
-            SpanshPendingIdentityTask::class,
-            ['pending_source_deposit_id' => (int)$pending->id],
+            SpanshSystemTask::class,
+            array_filter([
+                'system_address' => $systemAddress,
+                'system_name' => $systemName,
+            ], static fn(mixed $value): bool => $value !== null),
             [
-                'reference' => sprintf(
-                    'spansh-pending:%d',
-                    $pending->id,
-                ),
+                'reference' => $reference,
                 'unique' => true,
                 'group' => 'spansh',
             ],
@@ -93,7 +68,7 @@ final class SpanshJobQueue
             ->where(['status' => 'pending'])
             ->all();
         foreach ($pendingDeposits as $pendingDeposit) {
-            $this->pendingIdentity($pendingDeposit);
+            $this->pendingSystem($pendingDeposit);
         }
     }
 }
