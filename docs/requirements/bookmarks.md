@@ -15,6 +15,7 @@
 - **SR-004** The system shall apply include rules to bookmarks already present and to future uploads within the selected scope.
 - **SR-005** The system shall show each crash member the number of their source bookmarks currently shared with that crash and the latest uploaded update time among those bookmarks.
 - **SR-006** On the personal bookmark browser, the website shall let a player select a system, body, location, or source bookmark and add a matching sharing rule to one or more selected crashes.
+- **SR-007** The system shall not let a player create sharing rules with overlapping scopes for the same crash.
 
 ## 1.3 Crash collections
 

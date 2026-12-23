@@ -219,7 +219,7 @@ Return each accessible source or crash row as its own downloaded deposit; do not
 ### `share_include_rules`
 
 - Fields: `id`, `crash_id`, `account_id`, `target_type`, `system_address?`, `system_name?`, `body_record_id?`, `location_key?`, `source_deposit_id?`
-- Constraints: `target_type` is everything, system, body, location, or source deposit. There shall be at most one everything rule for an account and crash. A system target stores its address when available and uses its name only when no address is present; a body target uses `body_record_id`; a location target uses `(body_record_id, location_key)` without referencing `locations`; a source target uses `source_deposit_id`. A source is eligible when a matching rule exists. Keep an existing crash deposit when a rule stops allowing future updates.
+- Constraints: `target_type` is everything, system, body, location, or source deposit. There shall be at most one everything rule for an account and crash. Rules for one account and crash shall not overlap. A broader rule covers narrower scopes through the hierarchy everything, system, body, location, and source deposit. A system target stores its address when available and uses its name only when no address is present; a body target uses `body_record_id`; a location target uses `(body_record_id, location_key)` without referencing `locations`; a source target uses `source_deposit_id`. A source is eligible when a matching rule exists. Keep an existing crash deposit when a rule stops allowing future updates.
 
 ### `crash_deposit_shares`
 

@@ -276,6 +276,94 @@ class CrashSharingControllerTest extends TestCase
         $this->assertResponseCode(404);
     }
 
+    public function testSharingRulesCannotOverlap(): void
+    {
+        $source = $this->uploadDeposit(351, 'Monazite');
+        $sourceId = $source['deposits'][0]['id'];
+        $bodyRecordId = (int)$this->sourceRow($sourceId)['body_record_id'];
+
+        $this->postJson(
+            "/api/v1/crashes/{$this->crashId}/sharing/include-rules",
+            [
+                'target_type' => 'body',
+                'body_record_id' => $bodyRecordId,
+            ],
+        );
+        $this->assertResponseCode(201);
+        $bodyRuleId = $this->responseBody()['data']['id'];
+
+        $this->postJson(
+            "/api/v1/crashes/{$this->crashId}/sharing/include-rules",
+            [
+                'target_type' => 'location',
+                'body_record_id' => $bodyRecordId,
+                'location_key' => 3,
+            ],
+        );
+        $this->assertResponseCode(422);
+
+        $this->postJson(
+            "/api/v1/crashes/{$this->crashId}/sharing/include-rules",
+            [
+                'target_type' => 'source',
+                'source_deposit_id' => $sourceId,
+            ],
+        );
+        $this->assertResponseCode(422);
+
+        $this->putJson("/api/v1/crashes/{$this->crashId}/sharing", [
+            'share_everything' => true,
+        ]);
+        $this->assertResponseCode(422);
+        $this->assertSame(
+            1,
+            $this->ruleCount($this->crashId, $this->accountId),
+        );
+
+        $this->deleteJson(
+            "/api/v1/crashes/{$this->crashId}/sharing/include-rules/"
+            . $bodyRuleId,
+        );
+        $this->assertResponseCode(204);
+        $this->putJson("/api/v1/crashes/{$this->crashId}/sharing", [
+            'share_everything' => true,
+        ]);
+        $this->assertResponseOk();
+        $this->postJson(
+            "/api/v1/crashes/{$this->crashId}/sharing/include-rules",
+            [
+                'target_type' => 'source',
+                'source_deposit_id' => $sourceId,
+            ],
+        );
+        $this->assertResponseCode(422);
+    }
+
+    public function testSystemRulesCannotOverlapBodyRules(): void
+    {
+        $source = $this->uploadDeposit(352, 'Alexandrite');
+        $bodyRecordId = (int)$this->sourceRow(
+            $source['deposits'][0]['id'],
+        )['body_record_id'];
+        $this->postJson(
+            "/api/v1/crashes/{$this->crashId}/sharing/include-rules",
+            [
+                'target_type' => 'system',
+                'system_address' => 123456789,
+            ],
+        );
+        $this->assertResponseCode(201);
+
+        $this->postJson(
+            "/api/v1/crashes/{$this->crashId}/sharing/include-rules",
+            [
+                'target_type' => 'body',
+                'body_record_id' => $bodyRecordId,
+            ],
+        );
+        $this->assertResponseCode(422);
+    }
+
     public function testUploadedAttributionControlsCrashCopies(): void
     {
         $source = $this->uploadDeposit(501, 'Monazite');
@@ -723,6 +811,19 @@ class CrashSharingControllerTest extends TestCase
             ->where(['id' => $sourceId, 'deposit_type' => 'source'])
             ->execute()
             ->fetch('assoc');
+    }
+
+    private function ruleCount(int $crashId, int $accountId): int
+    {
+        return (int)ConnectionManager::get('test')->selectQuery()
+            ->select(['count' => 'COUNT(*)'])
+            ->from('share_include_rules')
+            ->where([
+                'crash_id' => $crashId,
+                'account_id' => $accountId,
+            ])
+            ->execute()
+            ->fetch('assoc')['count'];
     }
 
     /**

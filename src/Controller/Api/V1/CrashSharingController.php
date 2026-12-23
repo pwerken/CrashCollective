@@ -84,6 +84,12 @@ class CrashSharingController extends AppController
             );
         } catch (CrashNotVisibleException $exception) {
             return $this->notFoundProblem($exception->getMessage());
+        } catch (InvalidCrashSharingException $exception) {
+            return $this->validationProblem([[
+                'field' => 'sharing',
+                'code' => 'overlap',
+                'message' => $exception->getMessage(),
+            ]]);
         }
 
         return $this->jsonResponse(200, ['data' => $data]);

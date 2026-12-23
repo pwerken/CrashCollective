@@ -146,6 +146,13 @@ type ShareRuleTarget =
 type BookmarkShareTarget = {
   label: string;
   rule: ShareRuleTarget;
+  scope: {
+    system_address: number | null;
+    system_name: string;
+    body_record_id: number | null;
+    location_key: number | null;
+    source_deposit_id: number | null;
+  };
 };
 
 type ShareIncludeRule = {
@@ -249,6 +256,7 @@ const selectedShareCrashIds = ref<number[]>([]);
 const savingBookmarkShare = ref(false);
 const bookmarkShareNotice = ref('');
 const bookmarkShareRules = ref<Record<number, ShareIncludeRule[]>>({});
+const bookmarkEverythingCrashIds = ref<number[]>([]);
 const loadingBookmarkShareRules = ref(false);
 const crashes = ref<Crash[]>([]);
 const selectedCrash = ref<Crash | null>(null);
@@ -1853,10 +1861,11 @@ async function toggleLocation(location: LocationSummary): Promise<void> {
 function openBookmarkShare(
   label: string,
   rule: ShareRuleTarget,
+  scope: BookmarkShareTarget['scope'],
 ): void {
-  bookmarkShareTarget.value = { label, rule };
+  bookmarkShareTarget.value = { label, rule, scope };
   selectedShareCrashIds.value = crashes.value
-    .filter(crash => matchingBookmarkRules(crash.id, rule).length > 0)
+    .filter(crash => bookmarkCrashIsShared(crash.id, scope))
     .map(crash => crash.id);
   bookmarkShareNotice.value = '';
   error.value = '';
@@ -1867,27 +1876,46 @@ function closeBookmarkShare(): void {
   selectedShareCrashIds.value = [];
 }
 
-function ruleMatchesTarget(
+function ruleCoversScope(
   rule: ShareIncludeRule,
-  target: ShareRuleTarget,
+  scope: BookmarkShareTarget['scope'],
 ): boolean {
-  return Object.entries(target).every(
-    ([field, value]) => rule[field as keyof ShareIncludeRule] === value,
-  );
+  if (rule.target_type === 'system') {
+    return rule.system_address !== null
+      ? rule.system_address === scope.system_address
+      : rule.system_name === scope.system_name;
+  }
+  if (rule.target_type === 'body') {
+    return rule.body_record_id === scope.body_record_id;
+  }
+  if (rule.target_type === 'location') {
+    return rule.body_record_id === scope.body_record_id
+      && rule.location_key === scope.location_key;
+  }
+
+  return rule.source_deposit_id === scope.source_deposit_id;
 }
 
-function matchingBookmarkRules(
+function coveringBookmarkRules(
   crashId: number,
-  target: ShareRuleTarget,
+  scope: BookmarkShareTarget['scope'],
 ): ShareIncludeRule[] {
   return (bookmarkShareRules.value[crashId] ?? []).filter(
-    rule => ruleMatchesTarget(rule, target),
+    rule => ruleCoversScope(rule, scope),
   );
 }
 
-function bookmarkHasShareRule(target: ShareRuleTarget): boolean {
-  return crashes.value.some(
-    crash => matchingBookmarkRules(crash.id, target).length > 0,
+function bookmarkCrashIsShared(
+  crashId: number,
+  scope: BookmarkShareTarget['scope'],
+): boolean {
+  return bookmarkEverythingCrashIds.value.includes(crashId)
+    || coveringBookmarkRules(crashId, scope).length > 0;
+}
+
+function bookmarkHasShareRule(scope: BookmarkShareTarget['scope']): boolean {
+  return crashes.value.some(crash =>
+    bookmarkCrashIsShared(crash.id, scope)
   );
 }
 
@@ -1895,13 +1923,27 @@ async function loadBookmarkShareRules(): Promise<void> {
   loadingBookmarkShareRules.value = true;
   try {
     const entries = await Promise.all(crashes.value.map(async crash => {
-      const result = await fetchJson<CursorCollection<ShareIncludeRule>>(
+      const [rulesResult, settings] = await Promise.all([
+        fetchJson<CursorCollection<ShareIncludeRule>>(
         `/api/v1/crashes/${crash.id}/sharing/include-rules`,
-      );
+        ),
+        fetchJson<{ data: CrashSharing }>(
+          `/api/v1/crashes/${crash.id}/sharing`,
+        ),
+      ]);
 
-      return [crash.id, result.data] as const;
+      return [
+        crash.id,
+        rulesResult.data,
+        settings.data.share_everything,
+      ] as const;
     }));
-    bookmarkShareRules.value = Object.fromEntries(entries);
+    bookmarkShareRules.value = Object.fromEntries(
+      entries.map(([id, rules]) => [id, rules]),
+    );
+    bookmarkEverythingCrashIds.value = entries
+      .filter(([, , everything]) => everything)
+      .map(([id]) => id);
   } catch (cause) {
     reportError(cause);
   } finally {
@@ -1922,12 +1964,15 @@ async function updateBookmarkSharing(): Promise<void> {
   let removedCount = 0;
   try {
     for (const crash of crashes.value) {
-      const existing = matchingBookmarkRules(crash.id, target.rule);
+      const existing = coveringBookmarkRules(crash.id, target.scope);
       const selected = selectedShareCrashIds.value.includes(crash.id);
-      if (!selected && existing.length === 0) {
+      const sharesEverything = bookmarkEverythingCrashIds.value.includes(
+        crash.id,
+      );
+      if (!selected && existing.length === 0 && !sharesEverything) {
         continue;
       }
-      if (selected && existing.length === 0) {
+      if (selected && existing.length === 0 && !sharesEverything) {
         const response = await fetch(
           `/api/v1/crashes/${crash.id}/sharing/include-rules`,
           {
@@ -1958,6 +2003,24 @@ async function updateBookmarkSharing(): Promise<void> {
           }
           removedCount++;
         }
+        if (sharesEverything) {
+          const response = await fetch(
+            `/api/v1/crashes/${crash.id}/sharing`,
+            {
+              method: 'PUT',
+              headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+                'X-CSRF-Token': csrfToken(),
+              },
+              body: JSON.stringify({ share_everything: false }),
+            },
+          );
+          if (!response.ok) {
+            throw await responseProblem(response);
+          }
+          removedCount++;
+        }
       }
     }
     await loadBookmarkShareRules();
@@ -1973,13 +2036,18 @@ async function updateBookmarkSharing(): Promise<void> {
 }
 
 function shareSystem(system: SystemSummary): void {
-  const rule: ShareRuleTarget = system.system_address === null
-    ? { target_type: 'system', system_name: system.system_name }
-    : {
-        target_type: 'system',
-        system_address: system.system_address,
-      };
-  openBookmarkShare(system.system_name, rule);
+  const rule = systemShareRule(system);
+  openBookmarkShare(
+    system.system_name,
+    rule,
+    {
+      system_address: system.system_address,
+      system_name: system.system_name,
+      body_record_id: null,
+      location_key: null,
+      source_deposit_id: null,
+    },
+  );
 }
 
 function systemShareRule(system: SystemSummary): ShareRuleTarget {
@@ -1991,47 +2059,80 @@ function systemShareRule(system: SystemSummary): ShareRuleTarget {
       };
 }
 
-function bodyShareRule(body: BodySummary): ShareRuleTarget {
+function systemShareScope(
+  system: SystemSummary,
+): BookmarkShareTarget['scope'] {
   return {
-    target_type: 'body',
+    system_address: system.system_address,
+    system_name: system.system_name,
+    body_record_id: null,
+    location_key: null,
+    source_deposit_id: null,
+  };
+}
+
+function bodyShareScope(body: BodySummary): BookmarkShareTarget['scope'] {
+  return {
+    system_address: openSystem.value?.system_address ?? null,
+    system_name: openSystem.value?.system_name ?? '',
     body_record_id: body.body_record_id,
+    location_key: null,
+    source_deposit_id: null,
   };
 }
 
-function locationShareRule(location: LocationSummary): ShareRuleTarget | null {
-  if (openBody.value === null) {
-    return null;
-  }
-
+function bookmarkShareScope(
+  bookmark: Bookmark,
+): BookmarkShareTarget['scope'] {
   return {
-    target_type: 'location',
-    body_record_id: openBody.value.body_record_id,
-    location_key: location.location_key,
-  };
-}
-
-function bookmarkShareRule(bookmark: Bookmark): ShareRuleTarget {
-  return {
-    target_type: 'source',
+    system_address: bookmark.system_address,
+    system_name: bookmark.system_name,
+    body_record_id: bookmark.body_record_id,
+    location_key: bookmark.location_key,
     source_deposit_id: bookmark.id,
   };
 }
 
 function locationHasShareRule(location: LocationSummary): boolean {
-  const rule = locationShareRule(location);
+  const scope = locationShareScope(location);
 
-  return rule !== null && bookmarkHasShareRule(rule);
+  return scope !== null && bookmarkHasShareRule(scope);
+}
+
+function locationShareScope(
+  location: LocationSummary,
+): BookmarkShareTarget['scope'] | null {
+  if (openSystem.value === null || openBody.value === null) {
+    return null;
+  }
+
+  return {
+    system_address: openSystem.value.system_address,
+    system_name: openSystem.value.system_name,
+    body_record_id: openBody.value.body_record_id,
+    location_key: location.location_key,
+    source_deposit_id: null,
+  };
 }
 
 function shareBody(body: BodySummary): void {
+  if (openSystem.value === null) {
+    return;
+  }
   openBookmarkShare(body.body_name, {
     target_type: 'body',
     body_record_id: body.body_record_id,
+  }, {
+    system_address: openSystem.value.system_address,
+    system_name: openSystem.value.system_name,
+    body_record_id: body.body_record_id,
+    location_key: null,
+    source_deposit_id: null,
   });
 }
 
 function shareLocation(location: LocationSummary): void {
-  if (openBody.value === null) {
+  if (openSystem.value === null || openBody.value === null) {
     return;
   }
   openBookmarkShare(
@@ -2041,12 +2142,25 @@ function shareLocation(location: LocationSummary): void {
       body_record_id: openBody.value.body_record_id,
       location_key: location.location_key,
     },
+    {
+      system_address: openSystem.value.system_address,
+      system_name: openSystem.value.system_name,
+      body_record_id: openBody.value.body_record_id,
+      location_key: location.location_key,
+      source_deposit_id: null,
+    },
   );
 }
 
 function shareBookmark(bookmark: Bookmark): void {
   openBookmarkShare(bookmark.material || 'Bookmark', {
     target_type: 'source',
+    source_deposit_id: bookmark.id,
+  }, {
+    system_address: bookmark.system_address,
+    system_name: bookmark.system_name,
+    body_record_id: bookmark.body_record_id,
+    location_key: bookmark.location_key,
     source_deposit_id: bookmark.id,
   });
 }
@@ -3757,9 +3871,17 @@ onUnmounted(() => clearTimeout(refreshTimer));
               {{ crash.name }}
               <span
                 v-if="
-                  matchingBookmarkRules(
+                  bookmarkEverythingCrashIds.includes(crash.id)
+                "
+                class="share-rule-status"
+              >
+                Share everything
+              </span>
+              <span
+                v-else-if="
+                  coveringBookmarkRules(
                     crash.id,
-                    bookmarkShareTarget.rule,
+                    bookmarkShareTarget.scope,
                   ).length > 0
                 "
                 class="share-rule-status"
@@ -3822,14 +3944,14 @@ onUnmounted(() => clearTimeout(refreshTimer));
                 v-if="filters.collection === 'personal'"
                 type="button"
                 class="secondary icon-button tree-share-button"
-                :class="{ shared: bookmarkHasShareRule(systemShareRule(system)) }"
+                :class="{ shared: bookmarkHasShareRule(systemShareScope(system)) }"
                 :aria-pressed="
-                  bookmarkHasShareRule(systemShareRule(system))
+                  bookmarkHasShareRule(systemShareScope(system))
                 "
                 :aria-label="`Share all personal bookmarks in ${system.system_name}`"
                 :disabled="loadingBookmarkShareRules"
                 :title="
-                  bookmarkHasShareRule(systemShareRule(system))
+                  bookmarkHasShareRule(systemShareScope(system))
                     ? 'Manage system sharing'
                     : 'Share system'
                 "
@@ -3877,12 +3999,12 @@ onUnmounted(() => clearTimeout(refreshTimer));
                       v-if="filters.collection === 'personal'"
                       type="button"
                       class="secondary icon-button tree-share-button"
-                      :class="{ shared: bookmarkHasShareRule(bodyShareRule(body)) }"
-                      :aria-pressed="bookmarkHasShareRule(bodyShareRule(body))"
+                      :class="{ shared: bookmarkHasShareRule(bodyShareScope(body)) }"
+                      :aria-pressed="bookmarkHasShareRule(bodyShareScope(body))"
                       :aria-label="`Share all personal bookmarks on ${body.body_name}`"
                       :disabled="loadingBookmarkShareRules"
                       :title="
-                        bookmarkHasShareRule(bodyShareRule(body))
+                        bookmarkHasShareRule(bodyShareScope(body))
                           ? 'Manage body sharing'
                           : 'Share body'
                       "
@@ -4001,12 +4123,12 @@ onUnmounted(() => clearTimeout(refreshTimer));
                                         class="secondary icon-button"
                                         :class="{
                                           shared: bookmarkHasShareRule(
-                                            bookmarkShareRule(bookmark),
+                                            bookmarkShareScope(bookmark),
                                           ),
                                         }"
                                         :aria-pressed="
                                           bookmarkHasShareRule(
-                                            bookmarkShareRule(bookmark),
+                                            bookmarkShareScope(bookmark),
                                           )
                                         "
                                         :aria-label="
@@ -4015,7 +4137,7 @@ onUnmounted(() => clearTimeout(refreshTimer));
                                         :disabled="loadingBookmarkShareRules"
                                         :title="
                                           bookmarkHasShareRule(
-                                            bookmarkShareRule(bookmark),
+                                            bookmarkShareScope(bookmark),
                                           )
                                             ? 'Manage bookmark sharing'
                                             : 'Share bookmark'

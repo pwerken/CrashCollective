@@ -68,6 +68,11 @@ final class CrashSharingService
                     ])
                     ->first();
                 if ($shareEverything && $rule === null) {
+                    $this->requireNoOverlap(
+                        $account,
+                        $crashId,
+                        ['target_type' => 'everything'],
+                    );
                     $rule = $rules->newEntity([
                         'crash_id' => $crashId,
                         'account_id' => $account->id,
@@ -137,6 +142,7 @@ final class CrashSharingService
             ): array {
                 $this->requireMember($account, $crashId);
                 $this->validateRuleTarget($account, $values);
+                $this->requireNoOverlap($account, $crashId, $values);
                 $entity = $rules->newEntity([
                     'crash_id' => $crashId,
                     'account_id' => $account->id,
@@ -224,6 +230,170 @@ final class CrashSharingService
                 throw new InvalidCrashSharingException('The body target does not exist.');
             }
         }
+    }
+
+    /**
+     * Reject a sharing rule whose scope overlaps an existing rule.
+     *
+     * @param \App\Model\Entity\Account $account Current member.
+     * @param int $crashId Crash ID.
+     * @param array<string, int|string> $values Rule values.
+     * @return void
+     */
+    private function requireNoOverlap(
+        Account $account,
+        int $crashId,
+        array $values,
+    ): void {
+        /** @var \App\Model\Table\ShareIncludeRulesTable $rules */
+        $rules = TableRegistry::getTableLocator()->get('ShareIncludeRules');
+        $candidate = $this->ruleScope($values);
+        $rows = $rules->find()
+            ->where([
+                'crash_id' => $crashId,
+                'account_id' => $account->id,
+            ])
+            ->all();
+        foreach ($rows as $rule) {
+            if ($this->scopesOverlap($candidate, $this->ruleScope($rule))) {
+                throw new InvalidCrashSharingException(
+                    'The sharing rule overlaps an existing rule.',
+                );
+            }
+        }
+    }
+
+    /**
+     * @param \App\Model\Entity\ShareIncludeRule|array<string, int|string> $rule Rule.
+     * @return array{
+     *   type: string,
+     *   system_address: int|null,
+     *   system_name: string|null,
+     *   body_record_id: int|null,
+     *   location_key: int|null,
+     *   source_deposit_id: int|null
+     * }
+     */
+    private function ruleScope(ShareIncludeRule|array $rule): array
+    {
+        $value = static fn(string $field): mixed => is_array($rule)
+            ? ($rule[$field] ?? null)
+            : $rule->get($field);
+        $type = (string)$value('target_type');
+        $scope = [
+            'type' => $type,
+            'system_address' => null,
+            'system_name' => is_string($value('system_name'))
+                ? $value('system_name')
+                : null,
+            'body_record_id' => is_int($value('body_record_id'))
+                ? $value('body_record_id')
+                : null,
+            'location_key' => is_int($value('location_key'))
+                ? $value('location_key')
+                : null,
+            'source_deposit_id' => is_int($value('source_deposit_id'))
+                ? $value('source_deposit_id')
+                : null,
+        ];
+        $systemAddress = $value('system_address');
+        if (is_int($systemAddress)) {
+            $scope['system_address'] = $systemAddress;
+        }
+        if ($type === 'source' && $scope['source_deposit_id'] !== null) {
+            /** @var \App\Model\Table\DepositsTable $deposits */
+            $deposits = TableRegistry::getTableLocator()->get('Deposits');
+            $source = $deposits->get($scope['source_deposit_id']);
+            $scope['body_record_id'] = (int)$source->body_record_id;
+            $scope['location_key'] = (int)$source->location;
+            /** @var \App\Model\Table\BodiesTable $bodies */
+            $bodies = TableRegistry::getTableLocator()->get('Bodies');
+            $scope = $this->addBodySystem(
+                $scope,
+                $bodies->get((int)$source->body_record_id, contain: ['Systems']),
+            );
+        } elseif (
+            in_array($type, ['body', 'location'], true)
+            && $scope['body_record_id'] !== null
+        ) {
+            /** @var \App\Model\Table\BodiesTable $bodies */
+            $bodies = TableRegistry::getTableLocator()->get('Bodies');
+            $body = $bodies->get(
+                $scope['body_record_id'],
+                contain: ['Systems'],
+            );
+            $scope = $this->addBodySystem($scope, $body);
+        }
+
+        return $scope;
+    }
+
+    /**
+     * @param array<string, int|string|null> $scope Rule scope.
+     * @param mixed $body Body entity.
+     * @return array<string, int|string|null>
+     */
+    private function addBodySystem(array $scope, mixed $body): array
+    {
+        $system = $body->get('system_record');
+        if ($system === null) {
+            return $scope;
+        }
+        $scope['system_address'] = (int)$system->system_address;
+        $scope['system_name'] = $system->name;
+
+        return $scope;
+    }
+
+    /**
+     * @param array<string, int|string|null> $left Rule scope.
+     * @param array<string, int|string|null> $right Rule scope.
+     * @return bool
+     */
+    private function scopesOverlap(array $left, array $right): bool
+    {
+        if ($left['type'] === 'everything' || $right['type'] === 'everything') {
+            return true;
+        }
+        if ($this->sameSystem($left, $right)) {
+            if ($left['type'] === 'system' || $right['type'] === 'system') {
+                return true;
+            }
+        } else {
+            return false;
+        }
+        if ($left['body_record_id'] !== $right['body_record_id']) {
+            return false;
+        }
+        if ($left['type'] === 'body' || $right['type'] === 'body') {
+            return true;
+        }
+        if ($left['location_key'] !== $right['location_key']) {
+            return false;
+        }
+        if ($left['type'] === 'location' || $right['type'] === 'location') {
+            return true;
+        }
+
+        return $left['source_deposit_id'] === $right['source_deposit_id'];
+    }
+
+    /**
+     * @param array<string, int|string|null> $left Rule scope.
+     * @param array<string, int|string|null> $right Rule scope.
+     * @return bool
+     */
+    private function sameSystem(array $left, array $right): bool
+    {
+        if (
+            $left['system_address'] !== null
+            && $right['system_address'] !== null
+        ) {
+            return $left['system_address'] === $right['system_address'];
+        }
+
+        return $left['system_name'] !== null
+            && $left['system_name'] === $right['system_name'];
     }
 
     /**

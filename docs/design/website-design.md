@@ -210,7 +210,7 @@ An include rule shall display the selected scope, not only an internal ID. Remov
 
 When the bookmark browser shows the personal collection, it shall let the player share a system, body, numbered location, or individual source bookmark. The player shall select one or more current crashes. The browser shall add the matching include rule to each selected crash without leaving the bookmark hierarchy.
 
-When an exact sharing rule exists for a bookmark hierarchy item, its Share control shall show an active state. The share selector shall show existing rules and let the player remove them from selected crashes.
+When a direct or broader sharing rule covers a bookmark hierarchy item, its Share control shall show an active state. The share selector shall show the covering rule and let the player remove it from selected crashes. It shall not offer a narrower overlapping rule.
 
 ## 7 Account area
 
