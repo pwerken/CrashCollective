@@ -1,10 +1,6 @@
 # CrashCollective
 
-<img
-  src="webroot/branding/crash-collective.svg"
-  alt="CrashCollective logo"
-  width="200"
->
+<img src="./webroot/branding/crash-collective.svg" alt="CrashCollective logo" width="200">
 
 CrashCollective is a website and API for Elite Dangerous players to manage and share bookmarks from the EDRhinoSpotter EDMC plugin.
 
