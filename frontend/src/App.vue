@@ -180,6 +180,7 @@ const activeCrashPage = ref<
 const overview = ref<Overview | null>(null);
 const loadingOverview = ref(false);
 const savingPreferences = ref(false);
+const savingPluginDownloads = ref(false);
 const loadingPluginKey = ref(false);
 const changingPluginKey = ref(false);
 const pluginKey = ref<PluginAccessKey | null>(null);
@@ -891,6 +892,9 @@ async function saveCrashJoinSettings(): Promise<void> {
     crash.is_public = selectedJoinSettings.value.public_join_enabled;
   } catch (cause) {
     reportError(cause);
+    if (selectedCrash.value === crash) {
+      await loadCrashJoinSettings(crash);
+    }
   } finally {
     savingJoinSettings.value = false;
   }
@@ -1279,12 +1283,7 @@ async function savePreferences(): Promise<void> {
     error.value = 'The commander display name cannot be blank.';
     return;
   }
-  const update: {
-    commander_display_name?: string;
-    plugin_downloads_enabled: boolean;
-  } = {
-    plugin_downloads_enabled: pluginDownloadsEnabled.value,
-  };
+  const update: { commander_display_name?: string } = {};
   if (nextName !== '') {
     update.commander_display_name = nextName;
   }
@@ -1315,6 +1314,34 @@ async function savePreferences(): Promise<void> {
     reportError(cause);
   } finally {
     savingPreferences.value = false;
+  }
+}
+
+async function savePluginDownloads(): Promise<void> {
+  savingPluginDownloads.value = true;
+  error.value = '';
+  try {
+    const response = await fetch('/api/v1/account', {
+      method: 'PATCH',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': csrfToken(),
+      },
+      body: JSON.stringify({
+        plugin_downloads_enabled: pluginDownloadsEnabled.value,
+      }),
+    });
+    if (!response.ok) {
+      throw await responseProblem(response);
+    }
+    account.value = (await response.json() as { data: Account }).data;
+  } catch (cause) {
+    pluginDownloadsEnabled.value =
+      account.value?.plugin_downloads_enabled ?? true;
+    reportError(cause);
+  } finally {
+    savingPluginDownloads.value = false;
   }
 }
 
@@ -2447,10 +2474,9 @@ onUnmounted(() => {
               <p v-if="loadingJoinSettings" class="muted">
                 Loading join settings...
               </p>
-              <form
+              <div
                 v-else-if="selectedJoinSettings"
                 class="join-settings-form"
-                @submit.prevent="saveCrashJoinSettings"
               >
                 <div class="settings-group">
                   <h4>Public discovery</h4>
@@ -2458,6 +2484,8 @@ onUnmounted(() => {
                     <input
                       v-model="selectedJoinSettings.public_join_enabled"
                       type="checkbox"
+                      :disabled="savingJoinSettings"
+                      @change="saveCrashJoinSettings"
                     >
                     Show this crash in public discovery
                   </label>
@@ -2467,7 +2495,11 @@ onUnmounted(() => {
                         selectedJoinSettings.public_join_requires_approval
                       "
                       type="checkbox"
-                      :disabled="!selectedJoinSettings.public_join_enabled"
+                      :disabled="
+                        savingJoinSettings
+                        || !selectedJoinSettings.public_join_enabled
+                      "
+                      @change="saveCrashJoinSettings"
                     >
                     Require moderator approval
                   </label>
@@ -2478,6 +2510,8 @@ onUnmounted(() => {
                     <input
                       v-model="selectedJoinSettings.link_enabled"
                       type="checkbox"
+                      :disabled="savingJoinSettings"
+                      @change="saveCrashJoinSettings"
                     >
                     Enable join codes
                   </label>
@@ -2485,19 +2519,16 @@ onUnmounted(() => {
                     <input
                       v-model="selectedJoinSettings.link_requires_approval"
                       type="checkbox"
-                      :disabled="!selectedJoinSettings.link_enabled"
+                      :disabled="
+                        savingJoinSettings
+                        || !selectedJoinSettings.link_enabled
+                      "
+                      @change="saveCrashJoinSettings"
                     >
                     Require moderator approval
                   </label>
                 </div>
-                <div class="settings-actions">
-                  <button type="submit" :disabled="savingJoinSettings">
-                    {{
-                      savingJoinSettings ? 'Saving...' : 'Save join settings'
-                    }}
-                  </button>
-                </div>
-              </form>
+              </div>
             </section>
 
             <section
@@ -3009,21 +3040,18 @@ onUnmounted(() => {
               <h2 id="rhinospotter-settings-heading">Settings</h2>
             </div>
           </div>
-          <form class="settings-group" @submit.prevent="savePreferences">
+          <div class="settings-group">
             <h4>Downloads</h4>
             <label class="checkbox-label">
               <input
                 v-model="pluginDownloadsEnabled"
                 type="checkbox"
+                :disabled="savingPluginDownloads"
+                @change="savePluginDownloads"
               >
               Download synchronized data to RhinoSpotter
             </label>
-            <div class="settings-actions">
-              <button type="submit" :disabled="savingPreferences">
-                {{ savingPreferences ? 'Saving...' : 'Save downloads setting' }}
-              </button>
-            </div>
-          </form>
+          </div>
 
           <div class="settings-group">
             <div class="settings-heading plugin-key-heading">
