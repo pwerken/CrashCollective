@@ -64,18 +64,22 @@ class CrashSharingControllerTest extends TestCase
             self::OTHER_SUBJECT,
             self::OUTSIDER_SUBJECT,
         ]]);
-        $systemIds = array_column(
+        $systemAddresses = array_column(
             $connection->selectQuery()
-                ->select(['id'])
+                ->select(['system_address'])
                 ->from('systems')
                 ->where(['name' => 'Sharing Test System'])
                 ->execute()
                 ->fetchAll('assoc'),
-            'id',
+            'system_address',
         );
-        if ($systemIds !== []) {
-            $connection->delete('bodies', ['system_id IN' => $systemIds]);
-            $connection->delete('systems', ['id IN' => $systemIds]);
+        if ($systemAddresses !== []) {
+            $connection->delete('bodies', [
+                'system_address IN' => $systemAddresses,
+            ]);
+            $connection->delete('systems', [
+                'system_address IN' => $systemAddresses,
+            ]);
         }
 
         parent::tearDown();

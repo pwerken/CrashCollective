@@ -7,7 +7,7 @@ use Cake\ORM\Entity;
 
 /**
  * @property int $id
- * @property int $system_id
+ * @property int $system_address
  * @property string $identity_key
  * @property int $body_id
  * @property string $body
@@ -27,7 +27,7 @@ class Body extends Entity
     protected array $_accessible = [
         '*' => false,
         'id' => false,
-        'system_id' => true,
+        'system_address' => true,
         'identity_key' => true,
         'body_id' => true,
         'body' => true,

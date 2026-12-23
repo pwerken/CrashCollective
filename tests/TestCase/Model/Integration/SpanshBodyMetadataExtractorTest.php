@@ -137,12 +137,12 @@ class SpanshBodyMetadataExtractorTest extends TestCase
             'system_address' => 123456,
             'name' => 'Metadata System',
         ]);
-        $systemId = (int)$connection->selectQuery()
-            ->select(['id'])
+        $systemAddress = (int)$connection->selectQuery()
+            ->select(['system_address'])
             ->from('systems')
             ->where(['system_address' => 123456])
             ->execute()
-            ->fetch('assoc')['id'];
+            ->fetch('assoc')['system_address'];
         $connection->insert('bodies', [
             'identity_key' => hash(
                 'sha256',
@@ -154,7 +154,7 @@ class SpanshBodyMetadataExtractorTest extends TestCase
             'body_id' => 8,
             'body' => 'Metadata Body',
             'radius' => 1500000.0,
-            'system_id' => $systemId,
+            'system_address' => $systemAddress,
         ]);
         $body = $bodies->find()
             ->innerJoinWith('Systems')
@@ -189,7 +189,7 @@ class SpanshBodyMetadataExtractorTest extends TestCase
         $this->assertNull($saved->volcanism);
         $this->assertSame(1500000.0, $saved->radius);
         $savedSystem = $this->getTableLocator()->get('Systems')
-            ->get((int)$saved->system_id);
+            ->get((int)$saved->system_address);
         $this->assertSame(1.25, $savedSystem->coordinate_x);
         $this->assertSame(-2.5, $savedSystem->coordinate_y);
         $this->assertSame(3.75, $savedSystem->coordinate_z);

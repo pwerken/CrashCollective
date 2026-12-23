@@ -29,7 +29,8 @@ class BodiesTable extends Table
             'fields' => ['spansh_checked_at'],
         ]);
         $this->belongsTo('Systems', [
-            'foreignKey' => 'system_id',
+            'foreignKey' => 'system_address',
+            'bindingKey' => 'system_address',
             'propertyName' => 'system_record',
         ]);
     }
@@ -50,7 +51,8 @@ class BodiesTable extends Table
             ->decimal('radius')
             ->greaterThan('radius', 0)
             ->requirePresence('radius', 'create')
-            ->integer('system_id');
+            ->integer('system_address')
+            ->requirePresence('system_address', 'create');
 
         return $validator;
     }
@@ -82,7 +84,7 @@ class BodiesTable extends Table
                 'radius',
                 'planet_type',
                 'spansh_checked_at',
-                'system_id',
+                'system_address',
             ])
             ->where(['identity_key' => $identityKey])
             ->first();
@@ -91,7 +93,7 @@ class BodiesTable extends Table
             'body_id' => $uploadedBody->bodyId,
             'body' => $uploadedBody->bodyName,
             'radius' => $uploadedBody->radius,
-            'system_id' => $system->id,
+            'system_address' => $system->system_address,
         ];
         if (
             ($values['radius'] ?? null) === null
@@ -145,7 +147,7 @@ class BodiesTable extends Table
         ]);
         /** @var \App\Model\Table\SystemsTable $systems */
         $systems = TableRegistry::getTableLocator()->get('Systems');
-        $system = $systems->get((int)$body->system_id);
+        $system = $systems->get((int)$body->system_address);
         if ((int)$system->system_address !== $metadata->systemAddress) {
             throw new InvalidArgumentException(
                 'The Spansh metadata does not identify the stored system.',

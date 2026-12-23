@@ -185,13 +185,13 @@ Each deposit belongs to either an account as a source deposit or a crash as a cr
 
 ### `bodies`
 
-- Fields: `id`, `system_id`, `body_id`, `body`, `planet_type?`, `location_count?`, `gravity?`, `surface_temperature?`, `volcanism?`, `radius`, `spansh_checked_at?`
+- Fields: `id`, `system_address`, `body_id`, `body`, `planet_type?`, `location_count?`, `gravity?`, `surface_temperature?`, `volcanism?`, `radius`, `spansh_checked_at?`
 - Constraints: a body exists only after its system address, body ID, and radius are resolved. Match bodies by `(system_address, body_id)`. `spansh_checked_at` records the latest complete explicit Spansh result. Save planet type and location count together only when the same response contains a landable matching body, a non-empty subtype, and a non-negative integer mining-location signal. Missing or failed Spansh data is not a zero count, but an explicit integer zero is valid. There is no manual metadata entry. Gravity is stored in g, surface temperature in kelvin, and radius in metres. An upload may initially supply radius, while an explicit Spansh result stores the canonical complete physical metadata.
 
 ### `systems`
 
-- Fields: `id`, `system_address`, `name`, `coordinate_x?`, `coordinate_y?`, `coordinate_z?`, `spansh_checked_at?`
-- Constraints: system address is required and unique. Coordinates are galactic light-year values from the Spansh `system.coords` object. The system record is canonical for coordinates; bodies retain their uploaded system identity snapshot for protocol compatibility and reference the system record through `system_id`.
+- Primary key: `system_address`. Fields: `system_address`, `name`, `coordinate_x?`, `coordinate_y?`, `coordinate_z?`, `spansh_checked_at?`
+- Constraints: the system address is a natural primary key. Coordinates are galactic light-year values from the Spansh `system.coords` object. The system record is canonical for system identity and coordinates; bodies reference it through `system_address`.
 
 ### `deposits`
 

@@ -63,18 +63,22 @@ class SubmitControllerTest extends TestCase
             'accounts',
             ['frontier_subject' => self::SECOND_ACCOUNT_SUBJECT],
         );
-        $systemIds = array_column(
+        $systemAddresses = array_column(
             $connection->selectQuery()
-                ->select(['id'])
+                ->select(['system_address'])
                 ->from('systems')
                 ->where(['name' => 'Test System'])
                 ->execute()
                 ->fetchAll('assoc'),
-            'id',
+            'system_address',
         );
-        if ($systemIds !== []) {
-            $connection->delete('bodies', ['system_id IN' => $systemIds]);
-            $connection->delete('systems', ['id IN' => $systemIds]);
+        if ($systemAddresses !== []) {
+            $connection->delete('bodies', [
+                'system_address IN' => $systemAddresses,
+            ]);
+            $connection->delete('systems', [
+                'system_address IN' => $systemAddresses,
+            ]);
         }
         Chronos::setTestNow($this->testNow);
         Log::drop('submit_test');
@@ -166,7 +170,7 @@ class SubmitControllerTest extends TestCase
             ->from('bodies')
             ->innerJoin(
                 ['systems' => 'systems'],
-                ['systems.id = bodies.system_id'],
+                ['systems.system_address = bodies.system_address'],
             )
             ->where(['systems.name' => 'Test System'])
             ->execute()
@@ -1296,7 +1300,7 @@ class SubmitControllerTest extends TestCase
             ->from('bodies')
             ->innerJoin(
                 ['systems' => 'systems'],
-                ['systems.id = bodies.system_id'],
+                ['systems.system_address = bodies.system_address'],
             )
             ->where(['bodies.id' => $stored['body_record_id']])
             ->execute()
@@ -1350,7 +1354,7 @@ class SubmitControllerTest extends TestCase
             ->from('bodies')
             ->innerJoin(
                 ['systems' => 'systems'],
-                ['systems.id = bodies.system_id'],
+                ['systems.system_address = bodies.system_address'],
             )
             ->execute()
             ->fetchAll('assoc');
@@ -1395,7 +1399,7 @@ class SubmitControllerTest extends TestCase
             ->from('bodies')
             ->innerJoin(
                 ['systems' => 'systems'],
-                ['systems.id = bodies.system_id'],
+                ['systems.system_address = bodies.system_address'],
             )
             ->orderBy(['bodies.id' => 'ASC'])
             ->execute()

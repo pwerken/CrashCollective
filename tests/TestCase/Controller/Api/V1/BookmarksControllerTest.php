@@ -856,7 +856,7 @@ class BookmarksControllerTest extends TestCase
         $connection = ConnectionManager::get('test');
         if (
             $connection->selectQuery()
-                ->select(['id'])
+                ->select(['system_address'])
                 ->from('systems')
                 ->where(['system_address' => 123456])
                 ->execute()
@@ -867,18 +867,18 @@ class BookmarksControllerTest extends TestCase
                 'name' => 'Browser System',
             ]);
         }
-        $systemId = (int)$connection->selectQuery()
-            ->select(['id'])
+        $systemAddress = (int)$connection->selectQuery()
+            ->select(['system_address'])
             ->from('systems')
             ->where(['system_address' => 123456])
             ->execute()
-            ->fetch('assoc')['id'];
+            ->fetch('assoc')['system_address'];
         $connection->insert('bodies', [
             'identity_key' => 'browser-body',
             'body_id' => 7,
             'body' => 'Browser Body 3',
             'radius' => 500000.0,
-            'system_id' => $systemId,
+            'system_address' => $systemAddress,
         ]);
 
         $row = $connection->selectQuery()
@@ -908,7 +908,7 @@ class BookmarksControllerTest extends TestCase
     ): int {
         $connection = ConnectionManager::get('test');
         $system = $connection->selectQuery()
-            ->select(['id'])
+            ->select(['system_address'])
             ->from('systems')
             ->where(['system_address' => $systemAddress])
             ->execute()
@@ -919,7 +919,7 @@ class BookmarksControllerTest extends TestCase
                 'name' => $systemName,
             ]);
             $system = $connection->selectQuery()
-                ->select(['id'])
+                ->select(['system_address'])
                 ->from('systems')
                 ->where(['system_address' => $systemAddress])
                 ->execute()
@@ -930,7 +930,7 @@ class BookmarksControllerTest extends TestCase
             'body_id' => $bodyId,
             'body' => $bodyName,
             'radius' => 500000.0,
-            'system_id' => (int)$system['id'],
+            'system_address' => (int)$system['system_address'],
         ]);
 
         $row = $connection->selectQuery()

@@ -390,7 +390,7 @@ class CrashMembershipsControllerTest extends TestCase
         $timestamp = date('Y-m-d H:i:s');
         if (
             $connection->selectQuery()
-                ->select(['id'])
+                ->select(['system_address'])
                 ->from('systems')
                 ->where(['system_address' => 987654])
                 ->execute()
@@ -401,18 +401,18 @@ class CrashMembershipsControllerTest extends TestCase
                 'name' => 'Membership Overlap System',
             ]);
         }
-        $systemId = (int)$connection->selectQuery()
-            ->select(['id'])
+        $systemAddress = (int)$connection->selectQuery()
+            ->select(['system_address'])
             ->from('systems')
             ->where(['system_address' => 987654])
             ->execute()
-            ->fetch('assoc')['id'];
+            ->fetch('assoc')['system_address'];
         $connection->insert('bodies', [
             'identity_key' => 'membership-overlap-body',
             'body_id' => 4,
             'body' => 'Membership Overlap Body',
             'radius' => 500000.0,
-            'system_id' => $systemId,
+            'system_address' => $systemAddress,
         ]);
         $bodyId = (int)$connection->selectQuery()
             ->select(['id'])

@@ -4,7 +4,6 @@ declare(strict_types=1);
 namespace App\Model\Table;
 
 use App\Model\Entity\System;
-use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
 
@@ -20,12 +19,13 @@ class SystemsTable extends Table
 
         $this->setTable('systems');
         $this->setDisplayField('name');
-        $this->setPrimaryKey('id');
+        $this->setPrimaryKey('system_address');
         $this->addBehavior('StrictDateTime', [
             'fields' => ['spansh_checked_at'],
         ]);
         $this->hasMany('Bodies', [
-            'foreignKey' => 'system_id',
+            'foreignKey' => 'system_address',
+            'bindingKey' => 'system_address',
         ]);
     }
 
@@ -47,19 +47,6 @@ class SystemsTable extends Table
      * @param \Cake\ORM\RulesChecker $rules Rules.
      * @return \Cake\ORM\RulesChecker
      */
-    public function buildRules(RulesChecker $rules): RulesChecker
-    {
-        $rules->add(
-            $rules->isUnique(
-                ['system_address'],
-                'The system address is already in use.',
-            ),
-            'unique_system_address',
-        );
-
-        return $rules;
-    }
-
     /**
      * Find or create a system identity from an uploaded body.
      *

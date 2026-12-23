@@ -12,6 +12,7 @@ class System extends Entity
      */
     protected array $_accessible = [
         '*' => false,
+        'id' => false,
         'system_address' => true,
         'name' => true,
         'coordinate_x' => true,

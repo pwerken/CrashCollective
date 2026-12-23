@@ -487,7 +487,7 @@ class CrashJoinControllerTest extends TestCase
         $timestamp = date('Y-m-d H:i:s');
         if (
             $connection->selectQuery()
-                ->select(['id'])
+                ->select(['system_address'])
                 ->from('systems')
                 ->where(['system_address' => 987654321])
                 ->execute()
@@ -498,18 +498,18 @@ class CrashJoinControllerTest extends TestCase
                 'name' => 'Join Download System',
             ]);
         }
-        $systemId = (int)$connection->selectQuery()
-            ->select(['id'])
+        $systemAddress = (int)$connection->selectQuery()
+            ->select(['system_address'])
             ->from('systems')
             ->where(['system_address' => 987654321])
             ->execute()
-            ->fetch('assoc')['id'];
+            ->fetch('assoc')['system_address'];
         $connection->insert('bodies', [
             'identity_key' => 'join-download-body',
             'body_id' => 3,
             'body' => 'Join Download Body',
             'radius' => 500000.0,
-            'system_id' => $systemId,
+            'system_address' => $systemAddress,
         ]);
         $bodyId = (int)$connection->selectQuery()
             ->select(['id'])

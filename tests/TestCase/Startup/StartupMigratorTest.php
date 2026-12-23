@@ -85,7 +85,7 @@ class StartupMigratorTest extends TestCase
                 'body_id' => 2,
                 'body' => 'Retained body',
                 'radius' => 1500000.0,
-                'system_id' => 1,
+                'system_address' => 1,
             ]);
             $connection->insert('deposits', [
                 'deposit_type' => 'source',
