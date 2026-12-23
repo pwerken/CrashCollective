@@ -2225,7 +2225,22 @@ onUnmounted(() => clearTimeout(refreshTimer));
             </button>
           </div>
 
-          <div class="join-divider"></div>
+        </section>
+
+        <section
+          v-else-if="activeCrashPage === 'requests'"
+          class="settings-card"
+          aria-labelledby="account-join-requests-heading"
+        >
+          <div class="settings-heading">
+            <div>
+              <p class="section-kicker">Membership</p>
+              <h2 id="account-join-requests-heading">My join requests</h2>
+            </div>
+            <button type="button" class="secondary" @click="openCrashList">
+              Back to your crashes
+            </button>
+          </div>
           <h3>Join with a code</h3>
           <p>
             Enter the crash ID and join code. A shared URL fills these fields
@@ -2258,22 +2273,8 @@ onUnmounted(() => clearTimeout(refreshTimer));
               </button>
             </div>
           </form>
-        </section>
-
-        <section
-          v-else-if="activeCrashPage === 'requests'"
-          class="settings-card"
-          aria-labelledby="account-join-requests-heading"
-        >
-          <div class="settings-heading">
-            <div>
-              <p class="section-kicker">Membership</p>
-              <h2 id="account-join-requests-heading">My join requests</h2>
-            </div>
-            <button type="button" class="secondary" @click="openCrashList">
-              Back to your crashes
-            </button>
-          </div>
+          <div class="join-divider"></div>
+          <h3>Request history</h3>
           <p v-if="loadingAccountJoinRequests" class="muted">
             Loading join requests...
           </p>
