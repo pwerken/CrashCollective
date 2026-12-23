@@ -630,6 +630,50 @@
         }
       }
     },
+    "/crashes/{crashId}/recent-bookmarks": {
+      "get": {
+        "tags": [
+          "Bookmarks"
+        ],
+        "summary": "List recent bookmarks for a crash",
+        "operationId": "listRecentCrashBookmarks",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CrashId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The five latest authorized crash bookmarks.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Bookmark"
+                      },
+                      "maxItems": 5
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationProblem"
+          }
+        }
+      }
+    },
     "/bookmark-facets": {
       "get": {
         "tags": [

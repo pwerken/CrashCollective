@@ -18,6 +18,40 @@ use Cake\Http\Response;
 class BookmarksController extends AppController
 {
     /**
+     * Return the latest bookmarks visible in one crash.
+     *
+     * @param string $crashId Crash ID.
+     * @return \Cake\Http\Response
+     */
+    public function recentCrash(string $crashId): Response
+    {
+        $account = $this->currentAccount();
+        if ($account === null) {
+            return $this->problemResponse(
+                401,
+                'https://crashcollective.invalid/problems/authentication-required',
+                'Authentication required',
+                'The browser API requires an authenticated account.',
+            );
+        }
+        if (preg_match('/\A[1-9][0-9]*\z/', $crashId) !== 1) {
+            return $this->validationProblem([[
+                'field' => 'crash_id',
+                'code' => 'invalid',
+                'message' => 'The crash ID shall be a positive integer.',
+            ]]);
+        }
+
+        return $this->jsonResponse(200, [
+            'data' => (new BookmarkBrowser())->recentCrashBookmarks(
+                $account,
+                (int)$crashId,
+                5,
+            ),
+        ]);
+    }
+
+    /**
      * Return the authenticated synchronization list.
      *
      * @return \Cake\Http\Response

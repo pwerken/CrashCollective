@@ -168,6 +168,35 @@ final class BookmarkBrowser
     }
 
     /**
+     * Return the latest accessible bookmarks in one crash.
+     *
+     * @param \App\Model\Entity\Account $account Authorized account.
+     * @param int $crashId Crash ID.
+     * @param int $limit Maximum bookmark count.
+     * @return list<array<string, bool|float|int|string|null>>
+     */
+    public function recentCrashBookmarks(
+        Account $account,
+        int $crashId,
+        int $limit,
+    ): array {
+        $rows = $this->browserQuery($account, [
+            'scope' => 'crash',
+            'crash_id' => $crashId,
+        ])
+            ->contain(['Bodies' => ['Systems']])
+            ->orderBy([
+                'Deposits.received_at' => 'DESC',
+                'Deposits.id' => 'DESC',
+            ])
+            ->limit($limit)
+            ->all()
+            ->toList();
+
+        return array_values(array_map($this->bookmarkData(...), $rows));
+    }
+
+    /**
      * Read a cursor page of accessible systems.
      *
      * @param \App\Model\Entity\Account $account Authorized account.

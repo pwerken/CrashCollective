@@ -118,6 +118,7 @@ The crash-scoped join-request route accepts `{"method": "public"}` or `{"method"
 | Method and path | Purpose |
 |---|---|
 | `GET /api/v1/bookmarks` | List accessible source and crash bookmarks as separate records. |
+| `GET /api/v1/crashes/{crashId}/recent-bookmarks` | List up to five latest bookmarks in a crash the current player belongs to. |
 | `GET /api/v1/bookmarks/{depositId}` | Read one accessible bookmark. |
 | `DELETE /api/v1/bookmarks/{depositId}` | Remove the current player's source bookmark. Do not allow this method on crash bookmarks. |
 | `GET /api/v1/bookmark-facets` | List contextual values for bookmark filter controls. |

@@ -28,6 +28,10 @@ return function (RouteBuilder $routes): void {
                 'controller' => 'Bookmarks',
                 'action' => 'facets',
             ]);
+            $v1->get('/crashes/{crashId}/recent-bookmarks', [
+                'controller' => 'Bookmarks',
+                'action' => 'recentCrash',
+            ])->setPass(['crashId']);
             $v1->get('/systems', [
                 'controller' => 'Bookmarks',
                 'action' => 'systems',

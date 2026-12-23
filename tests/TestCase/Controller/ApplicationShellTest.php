@@ -172,6 +172,7 @@ class ApplicationShellTest extends TestCase
             'DELETE /crashes/{crashId}/members/current',
             'GET /overview',
             'GET /bookmarks',
+            'GET /crashes/{crashId}/recent-bookmarks',
             'GET /bookmark-facets',
             'GET /systems',
             'GET /bodies',

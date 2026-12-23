@@ -219,6 +219,7 @@ const crashes = ref<Crash[]>([]);
 const selectedCrash = ref<Crash | null>(null);
 const selectedCrashBookmarkCount = ref(0);
 const selectedCrashSystemCount = ref(0);
+const selectedCrashRecentBookmarks = ref<Bookmark[]>([]);
 const crashMembers = ref<CrashMembership[]>([]);
 const loadingCrashes = ref(false);
 const loadingCrashMembers = ref(false);
@@ -647,17 +648,21 @@ async function selectCrash(crash: Crash): Promise<void> {
 
 async function loadCrashOverviewStats(crash: Crash): Promise<void> {
   try {
-    const [bookmarks, systems] = await Promise.all([
+    const [bookmarks, systems, recent] = await Promise.all([
       fetchJson<CursorCollection<Bookmark>>(
         `/api/v1/bookmarks?scope=crash&crash_id=${crash.id}&limit=1`,
       ),
       fetchJson<CursorCollection<SystemSummary>>(
         `/api/v1/systems?scope=crash&crash_id=${crash.id}&limit=1`,
       ),
+      fetchJson<{ data: Bookmark[] }>(
+        `/api/v1/crashes/${crash.id}/recent-bookmarks`,
+      ),
     ]);
     if (selectedCrash.value?.id === crash.id) {
       selectedCrashBookmarkCount.value = bookmarks.meta.total_count;
       selectedCrashSystemCount.value = systems.meta.total_count;
+      selectedCrashRecentBookmarks.value = recent.data;
     }
   } catch (cause) {
     reportError(cause);
@@ -2729,10 +2734,6 @@ onUnmounted(() => {
           <p v-if="selectedCrash.description">
             {{ selectedCrash.description }}
           </p>
-          <p>
-            All current and future personal bookmarks from every member are
-            shared with this crash automatically.
-          </p>
           <div class="summary-grid compact">
             <article class="summary-card">
               <span>Bookmarks</span>
@@ -2753,6 +2754,46 @@ onUnmounted(() => {
               </strong>
             </article>
           </div>
+          <section class="recent-section" aria-labelledby="crash-recent-heading">
+            <div class="results-heading">
+              <div>
+                <p class="section-kicker">Activity</p>
+                <h3 id="crash-recent-heading">Recently updated bookmarks</h3>
+              </div>
+            </div>
+            <p v-if="selectedCrashRecentBookmarks.length === 0" class="muted">
+              No bookmarks have been shared with this crash yet.
+            </p>
+            <div v-else class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>System</th>
+                    <th>Body</th>
+                    <th>Location</th>
+                    <th>Material</th>
+                    <th>Density</th>
+                    <th>Rigs</th>
+                    <th>Updated</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    v-for="bookmark in selectedCrashRecentBookmarks"
+                    :key="bookmark.id"
+                  >
+                    <td>{{ bookmark.system_name }}</td>
+                    <td>{{ bookmark.body_name }}</td>
+                    <td>{{ formatLocation(bookmark.location_key) }}</td>
+                    <td>{{ bookmark.material || 'Unknown' }}</td>
+                    <td>{{ bookmark.density || 'Unknown' }}</td>
+                    <td>{{ bookmark.rigs ?? 'Unknown' }}</td>
+                    <td>{{ formatDate(bookmark.received_at) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
         </section>
 
         <section

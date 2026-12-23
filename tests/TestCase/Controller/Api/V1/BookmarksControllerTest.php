@@ -542,8 +542,20 @@ class BookmarksControllerTest extends TestCase
             $bookmark['crash_id'],
         );
 
+        $this->get(
+            "/api/v1/crashes/{$crashIds['Browser Accessible Crash']}/recent-bookmarks",
+        );
+        $this->assertResponseOk();
+        $this->assertCount(1, $this->responseBody()['data']);
+        $this->assertSame($accessibleId, $this->responseBody()['data'][0]['id']);
+
         $this->get('/api/v1/bookmarks?scope=crash&crash_id='
             . $crashIds['Browser Hidden Crash']);
+        $this->assertResponseOk();
+        $this->assertSame([], $this->responseBody()['data']);
+        $this->get(
+            "/api/v1/crashes/{$crashIds['Browser Hidden Crash']}/recent-bookmarks",
+        );
         $this->assertResponseOk();
         $this->assertSame([], $this->responseBody()['data']);
 
