@@ -779,6 +779,10 @@ button:disabled {
   font-weight: 700;
 }
 
+.settings-card[aria-labelledby='plugin-key-heading'] > p {
+  max-width: none;
+}
+
 .settings-card input {
   min-width: 0;
   padding: 0.65rem 0.75rem;
