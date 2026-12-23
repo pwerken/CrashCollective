@@ -29,6 +29,19 @@ use DateTimeInterface;
  */
 final class CrashJoinService
 {
+    private CrashMembershipsTable $memberships;
+
+    /**
+     * Resolve the membership table used by join workflows.
+     */
+    public function __construct()
+    {
+        /** @var \App\Model\Table\CrashMembershipsTable $memberships */
+        $memberships = TableRegistry::getTableLocator()
+            ->get('CrashMemberships');
+        $this->memberships = $memberships;
+    }
+
     /**
      * @param int $limit Page size.
      * @param string $query Name filter.
@@ -378,12 +391,8 @@ final class CrashJoinService
                 $secret,
                 $requests,
             ): array {
-                /** @var \App\Model\Table\CrashMembershipsTable $memberships */
-                $memberships = TableRegistry::getTableLocator()
-                    ->get('CrashMemberships');
                 if (
                     $this->hasMembership(
-                        $memberships,
                         $crashId,
                         (int)$account->id,
                     )
@@ -424,7 +433,6 @@ final class CrashJoinService
                 $saved = $requests->saveOrFail($request);
                 if (!$requiresApproval) {
                     $this->createMembership(
-                        $memberships,
                         $crashId,
                         (int)$account->id,
                     );
@@ -546,18 +554,13 @@ final class CrashJoinService
                 ]);
                 $saved = $requests->saveOrFail($request);
                 if ($status === 'approved') {
-                    /** @var \App\Model\Table\CrashMembershipsTable $memberships */
-                    $memberships = TableRegistry::getTableLocator()
-                        ->get('CrashMemberships');
                     if (
                         !$this->hasMembership(
-                            $memberships,
                             $crashId,
                             (int)$request->account_id,
                         )
                     ) {
                         $this->createMembership(
-                            $memberships,
                             $crashId,
                             (int)$request->account_id,
                         );
@@ -760,10 +763,8 @@ final class CrashJoinService
         Account $account,
         int $crashId,
     ): CrashMembership {
-        /** @var \App\Model\Table\CrashMembershipsTable $memberships */
-        $memberships = TableRegistry::getTableLocator()->get('CrashMemberships');
         /** @var \App\Model\Entity\CrashMembership|null $membership */
-        $membership = $memberships->find()
+        $membership = $this->memberships->find()
             ->where([
                 'crash_id' => $crashId,
                 'account_id' => $account->id,
@@ -801,41 +802,37 @@ final class CrashJoinService
     }
 
     /**
-     * @param \App\Model\Table\CrashMembershipsTable $memberships Membership table.
      * @param int $crashId Crash ID.
      * @param int $accountId Account ID.
      * @return bool
      */
     private function hasMembership(
-        CrashMembershipsTable $memberships,
         int $crashId,
         int $accountId,
     ): bool {
-        return $memberships->exists([
+        return $this->memberships->exists([
             'crash_id' => $crashId,
             'account_id' => $accountId,
         ]);
     }
 
     /**
-     * @param \App\Model\Table\CrashMembershipsTable $memberships Membership table.
      * @param int $crashId Crash ID.
      * @param int $accountId Account ID.
      * @return void
      */
     private function createMembership(
-        CrashMembershipsTable $memberships,
         int $crashId,
         int $accountId,
     ): void {
-        $membership = $memberships->newEntity([
+        $membership = $this->memberships->newEntity([
             'crash_id' => $crashId,
             'account_id' => $accountId,
             'role' => 'member',
         ]);
-        $memberships->saveOrFail($membership);
+        $this->memberships->saveOrFail($membership);
         /** @var \App\Model\Entity\Account $joinedAccount */
-        $joinedAccount = $memberships->Accounts->get($accountId);
+        $joinedAccount = $this->memberships->Accounts->get($accountId);
         (new CrashBookmarkSynchronizer())
             ->synchronizeAccountCrash($joinedAccount, $crashId);
         (new CrashBookmarkAccessService())->publishCrashCopiesForMember(

@@ -6,7 +6,6 @@ namespace App\Model\Service;
 use App\Model\Entity\Account;
 use App\Model\Integration\FrontierIdentityClaims;
 use App\Model\Integration\FrontierIdentityProvider;
-use App\Model\Table\AccountsTable;
 use Cake\ORM\TableRegistry;
 
 /**
@@ -61,25 +60,22 @@ final class FrontierIdentityLinker
         $accounts = TableRegistry::getTableLocator()->get('Accounts');
 
         return $accounts->getConnection()->transactional(
-            fn(): Account => $this->linkInTransaction(
-                $accounts,
-                $claims,
-            ),
+            fn(): Account => $this->linkInTransaction($claims),
         );
     }
 
     /**
      * Perform identity lookup and account selection inside the transaction.
      *
-     * @param \App\Model\Table\AccountsTable $accounts Account table.
      * @param \App\Model\Integration\FrontierIdentityClaims $claims Provider
      *        claims.
      * @return \App\Model\Entity\Account
      */
     private function linkInTransaction(
-        AccountsTable $accounts,
         FrontierIdentityClaims $claims,
     ): Account {
+        /** @var \App\Model\Table\AccountsTable $accounts */
+        $accounts = TableRegistry::getTableLocator()->get('Accounts');
         $account = $accounts->find()
             ->where(['frontier_subject' => $claims->subject])
             ->first();

@@ -26,6 +26,34 @@ use LogicException;
  */
 final class RhinoSpotterUploadService
 {
+    private BodiesTable $bodies;
+
+    private DepositsTable $deposits;
+
+    private PendingSourceDepositsTable $pending;
+
+    private PluginFeedEventsTable $feedEvents;
+
+    /**
+     * Resolve tables once for the upload transaction workflow.
+     */
+    public function __construct()
+    {
+        $locator = TableRegistry::getTableLocator();
+        /** @var \App\Model\Table\BodiesTable $bodies */
+        $bodies = $locator->get('Bodies');
+        /** @var \App\Model\Table\DepositsTable $deposits */
+        $deposits = $locator->get('Deposits');
+        /** @var \App\Model\Table\PendingSourceDepositsTable $pending */
+        $pending = $locator->get('PendingSourceDeposits');
+        /** @var \App\Model\Table\PluginFeedEventsTable $feedEvents */
+        $feedEvents = $locator->get('PluginFeedEvents');
+        $this->bodies = $bodies;
+        $this->deposits = $deposits;
+        $this->pending = $pending;
+        $this->feedEvents = $feedEvents;
+    }
+
     /**
      * Store one upload batch and return its RhinoSpotter response.
      *
@@ -35,24 +63,11 @@ final class RhinoSpotterUploadService
      */
     public function upload(Account $account, array $deposits): array
     {
-        /** @var \App\Model\Table\BodiesTable $bodies */
-        $bodies = TableRegistry::getTableLocator()->get('Bodies');
-        /** @var \App\Model\Table\DepositsTable $depositTable */
-        $depositTable = TableRegistry::getTableLocator()->get('Deposits');
-        /** @var \App\Model\Table\PluginFeedEventsTable $feedEvents */
-        $feedEvents = TableRegistry::getTableLocator()->get('PluginFeedEvents');
-        $uploads = $this->depositEntities($account, $deposits, $bodies, $depositTable);
-        $storedSources = $this->storeUploads(
-            $account,
-            $uploads,
-            $bodies,
-            $depositTable,
-            $feedEvents,
-            TableRegistry::getTableLocator()->get('PendingSourceDeposits'),
-        );
+        $uploads = $this->depositEntities($account, $deposits);
+        $storedSources = $this->storeUploads($account, $uploads);
 
         return [
-            'rev' => $feedEvents->currentRevision((int)$account->id),
+            'rev' => $this->feedEvents->currentRevision((int)$account->id),
             'deposits' => array_values(array_map(
                 $this->downloadPayload(...),
                 $storedSources,
@@ -64,8 +79,6 @@ final class RhinoSpotterUploadService
     /**
      * @param \App\Model\Entity\Account $account Authenticated account.
      * @param array<mixed> $deposits Uploaded deposits.
-     * @param \App\Model\Table\BodiesTable $bodies Bodies Table.
-     * @param \App\Model\Table\DepositsTable $depositTable Deposits Table.
      * @return list<array{
      *   pending: bool,
      *   body: \App\Model\Integration\UploadedBodyIdentity|null,
@@ -75,8 +88,6 @@ final class RhinoSpotterUploadService
     private function depositEntities(
         Account $account,
         array $deposits,
-        BodiesTable $bodies,
-        DepositsTable $depositTable,
     ): array {
         $receivedAt = Chronos::now();
         $entities = [];
@@ -126,7 +137,7 @@ final class RhinoSpotterUploadService
                     'The system and body fields shall not be empty.',
                 );
             }
-            $bodyValues = $this->resolveKnownIdentity($bodyValues, $bodies);
+            $bodyValues = $this->resolveKnownIdentity($bodyValues);
             $complete = $bodyValues['system_address'] !== null
                 && $bodyValues['body_id'] !== null
                 && $bodyValues['radius'] !== null;
@@ -147,7 +158,7 @@ final class RhinoSpotterUploadService
                 );
                 $sourceValues['location'] ??= 0;
                 $sourceValues['commander'] ??= 'anonymous';
-                $source = $depositTable->newEntity($sourceValues + [
+                $source = $this->deposits->newEntity($sourceValues + [
                     'deposit_type' => 'source',
                     'account_id' => $account->id,
                     'plugin_deposit_id' => $deposit['id'] ?? null,
@@ -192,12 +203,10 @@ final class RhinoSpotterUploadService
      * Fill upload identity from an already resolved body.
      *
      * @param array<string, mixed> $values Uploaded body values.
-     * @param \App\Model\Table\BodiesTable $bodies Bodies table.
      * @return array<string, mixed>
      */
     private function resolveKnownIdentity(
         array $values,
-        BodiesTable $bodies,
     ): array {
         if (
             !is_string($values['system'] ?? null)
@@ -205,7 +214,7 @@ final class RhinoSpotterUploadService
         ) {
             return $values;
         }
-        $query = $bodies->find()
+        $query = $this->bodies->find()
             ->innerJoinWith('Systems')
             ->where(['Bodies.body' => $values['body']]);
         if ($values['system_address'] !== null) {
@@ -241,10 +250,8 @@ final class RhinoSpotterUploadService
         array $bodyValues,
         Chronos $receivedAt,
     ): PendingSourceDeposit {
-        /** @var \App\Model\Table\PendingSourceDepositsTable $pending */
-        $pending = TableRegistry::getTableLocator()->get('PendingSourceDeposits');
         /** @var \App\Model\Entity\PendingSourceDeposit $entity */
-        $entity = $pending->newEntity([
+        $entity = $this->pending->newEntity([
             'account_id' => $account->id,
             'plugin_deposit_id' => $deposit['id'],
             'system_address' => $bodyValues['system_address'],
@@ -267,34 +274,23 @@ final class RhinoSpotterUploadService
 
     /**
      * @param list<array{body: \App\Model\Entity\Body, deposit: \App\Model\Entity\Deposit}> $uploads
-     * @param \App\Model\Table\BodiesTable $bodies Bodies Table.
-     * @param \App\Model\Table\DepositsTable $deposits Deposits Table.
-     * @param \App\Model\Table\PluginFeedEventsTable $feedEvents Feed events Table.
      * @return list<\App\Model\Entity\Deposit>
      */
     private function storeUploads(
         Account $account,
         array $uploads,
-        BodiesTable $bodies,
-        DepositsTable $deposits,
-        PluginFeedEventsTable $feedEvents,
-        PendingSourceDepositsTable $pending,
     ): array {
         $storedSources = [];
-        $deposits->getConnection()->transactional(
+        $this->deposits->getConnection()->transactional(
             function () use (
                 $account,
                 $uploads,
-                $bodies,
-                $deposits,
-                $feedEvents,
-                $pending,
                 &$storedSources,
             ): void {
                 foreach ($uploads as $upload) {
                     $uploadedDeposit = $upload['deposit'];
                     if ($upload['pending']) {
-                        $storedPending = $pending->find()
+                        $storedPending = $this->pending->find()
                             ->where([
                                 'account_id' => $uploadedDeposit->account_id,
                                 'plugin_deposit_id' =>
@@ -313,20 +309,20 @@ final class RhinoSpotterUploadService
                         if ($storedPending === null) {
                             $storedPending = $uploadedDeposit;
                         } else {
-                            $pending->patchEntity(
+                            $this->pending->patchEntity(
                                 $storedPending,
                                 $uploadedDeposit->toArray(),
                             );
                         }
-                        $pending->saveOrFail($storedPending);
+                        $this->pending->saveOrFail($storedPending);
                         continue;
                     }
-                    $pending->deleteAll([
+                    $this->pending->deleteAll([
                         'account_id' => $uploadedDeposit->account_id,
                         'plugin_deposit_id' =>
                             $uploadedDeposit->plugin_deposit_id,
                     ]);
-                    $storedDeposit = $deposits->findSource(
+                    $storedDeposit = $this->deposits->findSource(
                         (int)$uploadedDeposit->account_id,
                         (int)$uploadedDeposit->plugin_deposit_id,
                     );
@@ -336,7 +332,9 @@ final class RhinoSpotterUploadService
                         continue;
                     }
 
-                    $storedBody = $bodies->storeUploadIdentity($upload['body']);
+                    $storedBody = $this->bodies->storeUploadIdentity(
+                        $upload['body'],
+                    );
                     if ($storedDeposit === null) {
                         $storedDeposit = $uploadedDeposit;
                         $changed = true;
@@ -344,18 +342,18 @@ final class RhinoSpotterUploadService
                         $changed = $storedDeposit->payload_snapshot
                             !== $uploadedDeposit->payload_snapshot
                             || (int)$storedDeposit->body_record_id !== (int)$storedBody->id;
-                        $storedDeposit = $deposits->patchEntity(
+                        $storedDeposit = $this->deposits->patchEntity(
                             $storedDeposit,
                             $uploadedDeposit->toArray(),
                         );
                     }
 
                     $storedDeposit->body_record_id = $storedBody->id;
-                    $saved = $deposits->saveOrFail($storedDeposit);
+                    $saved = $this->deposits->saveOrFail($storedDeposit);
                     (new CrashBookmarkSynchronizer())
                         ->synchronizeSource($account, $saved);
                     if ($changed) {
-                        $feedEvents->upsert(
+                        $this->feedEvents->upsert(
                             (int)$saved->account_id,
                             (int)$saved->id,
                             $this->downloadPayload($saved),

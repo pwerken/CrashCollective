@@ -20,6 +20,19 @@ use Cake\ORM\TableRegistry;
  */
 final class CrashMembershipManager
 {
+    private CrashMembershipsTable $memberships;
+
+    /**
+     * Resolve the membership table used by the management workflow.
+     */
+    public function __construct()
+    {
+        /** @var \App\Model\Table\CrashMembershipsTable $memberships */
+        $memberships = TableRegistry::getTableLocator()
+            ->get('CrashMemberships');
+        $this->memberships = $memberships;
+    }
+
     /**
      * Create a crash and its owner membership in one transaction.
      *
@@ -40,21 +53,19 @@ final class CrashMembershipManager
 
         /** @var \App\Model\Table\CrashesTable $crashes */
         $crashes = TableRegistry::getTableLocator()->get('Crashes');
-        /** @var \App\Model\Table\CrashMembershipsTable $memberships */
-        $memberships = TableRegistry::getTableLocator()->get('CrashMemberships');
 
         return $crashes->getConnection()->transactional(
-            function () use ($owner, $values, $crashes, $memberships): Crash {
+            function () use ($owner, $values, $crashes): Crash {
                 $crash = $crashes->newEntity($values, [
                     'fields' => ['name', 'description'],
                 ]);
                 $savedCrash = $crashes->saveOrFail($crash);
-                $membership = $memberships->newEntity([
+                $membership = $this->memberships->newEntity([
                     'crash_id' => $savedCrash->id,
                     'account_id' => $owner->id,
                     'role' => 'owner',
                 ]);
-                $memberships->saveOrFail($membership);
+                $this->memberships->saveOrFail($membership);
                 (new CrashBookmarkSynchronizer())
                     ->synchronizeAccountCrash($owner, (int)$savedCrash->id);
 
@@ -71,9 +82,7 @@ final class CrashMembershipManager
      */
     public function crashesFor(Account $account): array
     {
-        /** @var \App\Model\Table\CrashMembershipsTable $memberships */
-        $memberships = TableRegistry::getTableLocator()->get('CrashMemberships');
-        $rows = $memberships->find()
+        $rows = $this->memberships->find()
             ->contain(['Crashes'])
             ->where(['CrashMemberships.account_id' => $account->id])
             ->orderBy(['Crashes.name' => 'ASC', 'Crashes.id' => 'ASC'])
@@ -98,15 +107,13 @@ final class CrashMembershipManager
      */
     public function members(Account $account, int $crashId): array
     {
-        /** @var \App\Model\Table\CrashMembershipsTable $memberships */
-        $memberships = TableRegistry::getTableLocator()->get('CrashMemberships');
-        if (!$this->isMember($memberships, $crashId, (int)$account->id)) {
+        if (!$this->isMember($crashId, (int)$account->id)) {
             throw new CrashNotVisibleException(
                 'The crash does not exist or is not visible to this account.',
             );
         }
 
-        $rows = $memberships->find()
+        $rows = $this->memberships->find()
             ->select(['account_id', 'role', 'created_at'])
             ->contain(['Accounts' => ['fields' => [
                 'id',
@@ -145,25 +152,19 @@ final class CrashMembershipManager
         int $accountId,
         string $role,
     ): array {
-        /** @var \App\Model\Table\CrashMembershipsTable $memberships */
-        $memberships = TableRegistry::getTableLocator()->get('CrashMemberships');
-
-        return $memberships->getConnection()->transactional(
+        return $this->memberships->getConnection()->transactional(
             function () use (
                 $account,
                 $crashId,
                 $accountId,
                 $role,
-                $memberships,
             ): array {
                 $actor = $this->memberOrFail(
-                    $memberships,
                     $crashId,
                     (int)$account->id,
                 );
                 $this->requireModerator($actor);
                 $target = $this->memberOrFail(
-                    $memberships,
                     $crashId,
                     $accountId,
                     'The target account is not a crash member.',
@@ -174,12 +175,12 @@ final class CrashMembershipManager
                     );
                 }
 
-                $memberships->patchEntity($target, ['role' => $role], [
+                $this->memberships->patchEntity($target, ['role' => $role], [
                     'fields' => ['role'],
                 ]);
-                $saved = $memberships->saveOrFail($target);
+                $saved = $this->memberships->saveOrFail($target);
 
-                $saved->account = $memberships->Accounts
+                $saved->account = $this->memberships->Accounts
                     ->get((int)$saved->account_id, fields: [
                         'id',
                         'commander_display_name',
@@ -210,18 +211,14 @@ final class CrashMembershipManager
         int $crashId,
         int $accountId,
     ): void {
-        /** @var \App\Model\Table\CrashMembershipsTable $memberships */
-        $memberships = TableRegistry::getTableLocator()->get('CrashMemberships');
-        $memberships->getConnection()->transactional(
-            function () use ($account, $crashId, $accountId, $memberships): void {
+        $this->memberships->getConnection()->transactional(
+            function () use ($account, $crashId, $accountId): void {
                 $actor = $this->memberOrFail(
-                    $memberships,
                     $crashId,
                     (int)$account->id,
                 );
                 $this->requireModerator($actor);
                 $target = $this->memberOrFail(
-                    $memberships,
                     $crashId,
                     $accountId,
                     'The target account is not a crash member.',
@@ -237,7 +234,7 @@ final class CrashMembershipManager
                     );
                 }
 
-                $memberships->deleteOrFail($target);
+                $this->memberships->deleteOrFail($target);
                 /** @var \App\Model\Table\CrashDepositSharesTable $shares */
                 $shares = TableRegistry::getTableLocator()
                     ->get('CrashDepositShares');
@@ -256,12 +253,9 @@ final class CrashMembershipManager
      */
     public function leave(Account $account, int $crashId): void
     {
-        /** @var \App\Model\Table\CrashMembershipsTable $memberships */
-        $memberships = TableRegistry::getTableLocator()->get('CrashMemberships');
-        $memberships->getConnection()->transactional(
-            function () use ($account, $crashId, $memberships): void {
+        $this->memberships->getConnection()->transactional(
+            function () use ($account, $crashId): void {
                 $membership = $this->memberOrFail(
-                    $memberships,
                     $crashId,
                     (int)$account->id,
                 );
@@ -271,7 +265,7 @@ final class CrashMembershipManager
                     );
                 }
 
-                $memberships->deleteOrFail($membership);
+                $this->memberships->deleteOrFail($membership);
                 /** @var \App\Model\Table\CrashDepositSharesTable $shares */
                 $shares = TableRegistry::getTableLocator()
                     ->get('CrashDepositShares');
@@ -322,17 +316,15 @@ final class CrashMembershipManager
     }
 
     /**
-     * @param \App\Model\Table\CrashMembershipsTable $memberships Membership table.
      * @param int $crashId Crash ID.
      * @param int $accountId Account ID.
      * @return bool
      */
     private function isMember(
-        CrashMembershipsTable $memberships,
         int $crashId,
         int $accountId,
     ): bool {
-        return $memberships->find()
+        return $this->memberships->find()
             ->select(['crash_id'])
             ->where([
                 'crash_id' => $crashId,
@@ -342,20 +334,18 @@ final class CrashMembershipManager
     }
 
     /**
-     * @param \App\Model\Table\CrashMembershipsTable $memberships Membership table.
      * @param int $crashId Crash ID.
      * @param int $accountId Account ID.
      * @param string $message Failure message.
      * @return \App\Model\Entity\CrashMembership
      */
     private function memberOrFail(
-        CrashMembershipsTable $memberships,
         int $crashId,
         int $accountId,
         string $message = 'The crash does not exist or is not visible to this account.',
     ): CrashMembership {
         /** @var \App\Model\Entity\CrashMembership|null $membership */
-        $membership = $memberships->find()
+        $membership = $this->memberships->find()
             ->where([
                 'crash_id' => $crashId,
                 'account_id' => $accountId,
