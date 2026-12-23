@@ -53,11 +53,13 @@
         "frontend:build": "npm run build",
         "frontend:check": "npm run check",
         "start": [
+            "Composer\\Config::disableProcessTimeout",
             "@php bin/cake.php startup",
             "@frontend:build",
             "@php bin/cake.php server"
         ],
         "start:dev": [
+            "Composer\\Config::disableProcessTimeout",
             "@php bin/cake.php startup",
             "@php bin/cake.php seeds run DevelopmentData --yes --force",
             "@frontend:build",
