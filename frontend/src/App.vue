@@ -2319,13 +2319,6 @@ onUnmounted(() => {
                 autocomplete="off"
               >
             </label>
-            <label class="checkbox-label">
-              <input
-                v-model="pluginDownloadsEnabled"
-                type="checkbox"
-              >
-              Download synchronized data to RhinoSpotter
-            </label>
             <div class="settings-actions">
               <button type="submit" :disabled="joiningCrashId !== null">
                 Join with code
@@ -3005,6 +2998,27 @@ onUnmounted(() => {
           <div class="settings-actions">
             <button type="submit" :disabled="savingPreferences">
               {{ savingPreferences ? 'Saving...' : 'Save preferences' }}
+            </button>
+          </div>
+        </form>
+
+        <form class="settings-card" @submit.prevent="savePreferences">
+          <div class="settings-heading">
+            <div>
+              <p class="section-kicker">RhinoSpotter</p>
+              <h2>Downloads</h2>
+            </div>
+          </div>
+          <label class="checkbox-label">
+            <input
+              v-model="pluginDownloadsEnabled"
+              type="checkbox"
+            >
+            Download synchronized data to RhinoSpotter
+          </label>
+          <div class="settings-actions">
+            <button type="submit" :disabled="savingPreferences">
+              {{ savingPreferences ? 'Saving...' : 'Save downloads setting' }}
             </button>
           </div>
         </form>
