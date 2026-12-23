@@ -179,11 +179,11 @@ final class CrashJoinService
                 ? false
                 : (bool)$setting->link_enabled,
             'link_requires_approval' => $setting === null
-                ? false
+                ? true
                 : (bool)$setting->link_requires_approval,
             'public_join_enabled' => (bool)$crash->is_public,
             'public_join_requires_approval' => $setting === null
-                ? false
+                ? true
                 : (bool)$setting->public_join_requires_approval,
         ];
     }
@@ -645,7 +645,7 @@ final class CrashJoinService
 
             return [
                 'public',
-                $setting?->public_join_requires_approval ?? false,
+                $setting?->public_join_requires_approval ?? true,
                 null,
             ];
         }

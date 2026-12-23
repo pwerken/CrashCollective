@@ -137,6 +137,10 @@ class CrashJoinControllerTest extends TestCase
         $this->get("/api/v1/crashes/{$this->crashId}/join-settings");
 
         $this->assertResponseOk();
+        $this->assertTrue($this->responseBody()['data']['link_requires_approval']);
+        $this->assertTrue(
+            $this->responseBody()['data']['public_join_requires_approval'],
+        );
         $settings = [
             'link_enabled' => true,
             'link_requires_approval' => false,
