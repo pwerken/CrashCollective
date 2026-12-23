@@ -90,6 +90,14 @@ return [
         ],
     ],
 
+    'Queue' => [
+        'defaultJobRetries' => 0,
+        'workerLifetime' => 120,
+        'sleeptime' => 10,
+        'cleanuptimeout' => 2592000,
+        'exitwhennothingtodo' => false,
+    ],
+
     'Migrations' => [
         'startup' => [
             'connection' => env('MIGRATIONS_CONNECTION', 'default'),

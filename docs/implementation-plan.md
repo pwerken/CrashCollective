@@ -11,7 +11,7 @@ The container deployment in milestone 11 is the first public release. Milestone 
 ## Implementation progress
 
 - Current milestone: 7. Body metadata and scouting data.
-- Next target: 7.2 Spansh jobs. Add a database-backed queue worker and explicit Spansh lookup jobs. Keep the job disabled until the integration is configured.
+- Next target: 7.3 Lookup rules. Apply the documented source, incomplete-response, and failure rules for job results.
 - [x] Publish the browser API contract as an OpenAPI document before implementing real account behavior in milestone 5. Define request and response schemas, validation errors, authentication, and status codes from the [REST API design](design/rest-api-design.md).
 
 Mark a target complete only after its check passes. Mark a milestone complete only after its exit check passes. Update the current milestone and next target as work progresses.
@@ -112,7 +112,7 @@ This milestone delivers a demoable upload and download loop for one test account
 
 1. [x] **Spansh body metadata contract:** Define the supported system coordinates, planet type, location count, gravity, temperature, volcanism, and radius. Persist the lookup result and test extraction from a Spansh system dump. Do not add manual entry.
    **Check:** Contract tests extract complete metadata, reject incomplete data, and accept an explicit zero count.
-2. [ ] **Spansh jobs:** Add a database-backed queue worker and explicit Spansh lookup jobs. Keep the job disabled until the integration is configured. Add pending source-deposit staging with `pending` and `failed` states.
+2. [x] **Spansh jobs:** Add a database-backed queue worker and explicit Spansh lookup jobs with `dereuromark/cakephp-queue`. Keep the job disabled until the integration is configured. Add pending source-deposit staging with `pending` and `failed` states.
    **Check:** A queued substitute-provider job completes and records its status. Failed pending deposits are not retried automatically.
 3. [ ] **Lookup rules:** Apply the documented source, incomplete-response, and failure rules for job results.
    **Check:** Tests cover successful, incomplete, and failed cases without changing a previous complete result.

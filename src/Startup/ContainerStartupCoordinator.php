@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Startup;
 
 use App\Model\Service\CrashBookmarkSynchronizer;
+use App\Model\Service\SpanshJobQueue;
 
 /**
  * Coordinates migration completion before container processes start.
@@ -36,5 +37,6 @@ final class ContainerStartupCoordinator
 
         (new StartupMigrator())->run();
         (new CrashBookmarkSynchronizer())->synchronizeAllMemberships();
+        (new SpanshJobQueue())->restorePendingIdentities();
     }
 }

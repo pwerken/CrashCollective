@@ -34,6 +34,8 @@ final class RhinoSpotterUploadService
 
     private PluginFeedEventsTable $feedEvents;
 
+    private SpanshJobQueue $spanshJobs;
+
     /**
      * Resolve tables once for the upload transaction workflow.
      */
@@ -52,6 +54,7 @@ final class RhinoSpotterUploadService
         $this->deposits = $deposits;
         $this->pending = $pending;
         $this->feedEvents = $feedEvents;
+        $this->spanshJobs = new SpanshJobQueue();
     }
 
     /**
@@ -307,14 +310,21 @@ final class RhinoSpotterUploadService
                             continue;
                         }
                         if ($storedPending === null) {
+                            $queueIdentityJob = true;
                             $storedPending = $uploadedDeposit;
                         } else {
+                            $queueIdentityJob = $storedPending->status === 'failed';
                             $this->pending->patchEntity(
                                 $storedPending,
                                 $uploadedDeposit->toArray(),
                             );
                         }
-                        $this->pending->saveOrFail($storedPending);
+                        $storedPending = $this->pending->saveOrFail(
+                            $storedPending,
+                        );
+                        if ($queueIdentityJob) {
+                            $this->spanshJobs->pendingIdentity($storedPending);
+                        }
                         continue;
                     }
                     $this->pending->deleteAll([

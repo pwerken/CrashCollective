@@ -38,6 +38,17 @@ class StartupMigrator
         if (!$migrations->migrate()) {
             throw new RuntimeException('Database migration failed. The application cannot start.');
         }
+        if ($this->migrations === null) {
+            $queueMigrations = new Migrations([
+                'connection' => $connection,
+                'plugin' => 'Queue',
+            ]);
+            if (!$queueMigrations->migrate()) {
+                throw new RuntimeException(
+                    'Queue migration failed. The application cannot start.',
+                );
+            }
+        }
 
         Cache::clear('_cake_model_');
     }

@@ -19,6 +19,9 @@ namespace App;
 use App\Middleware\HostHeaderMiddleware;
 use App\Model\Integration\FrontierIdentityProvider;
 use App\Model\Integration\FrontierOAuthProvider;
+use App\Model\Integration\HttpSpanshProvider;
+use App\Model\Integration\SpanshProvider;
+use App\Model\Service\SpanshJobWorker;
 use Authentication\AuthenticationService;
 use Authentication\AuthenticationServiceInterface;
 use Authentication\AuthenticationServiceProviderInterface;
@@ -186,6 +189,11 @@ class Application extends BaseApplication implements
             FrontierIdentityProvider::class,
             static fn(): FrontierIdentityProvider => FrontierOAuthProvider::fromConfig(),
         );
+        $container->add(
+            SpanshProvider::class,
+            static fn(): SpanshProvider => HttpSpanshProvider::fromConfig(),
+        );
+        $container->add(SpanshJobWorker::class);
     }
 
     /**

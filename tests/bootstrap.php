@@ -58,5 +58,8 @@ ConnectionHelper::addTestAliases();
 // use Cake\TestSuite\Fixture\SchemaLoader;
 // (new SchemaLoader())->loadSqlFiles('./tests/schema.sql', 'test');
 
-(new Migrator())->run();
+(new Migrator())->runMany([
+    [],
+    ['plugin' => 'Queue'],
+]);
 Cache::clear('_cake_model_');

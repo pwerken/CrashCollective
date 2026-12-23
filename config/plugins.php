@@ -31,6 +31,7 @@ return [
     'DebugKit' => ['onlyDebug' => true],
     'Bake' => ['onlyCli' => true, 'optional' => true],
     'Migrations' => ['onlyCli' => true],
+    'Queue' => ['routes' => false],
 
     // Additional plugins here
 ];
