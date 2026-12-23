@@ -1659,6 +1659,9 @@ async function toggleSystem(system: SystemSummary): Promise<void> {
   openSystem.value = system;
   closeBodies();
   await loadBodyPage();
+  if (bodies.value.length === 1) {
+    await toggleBody(bodies.value[0]);
+  }
 }
 
 async function toggleBody(body: BodySummary): Promise<void> {
@@ -1670,6 +1673,9 @@ async function toggleBody(body: BodySummary): Promise<void> {
   openBody.value = body;
   closeLocations();
   await loadLocationPage();
+  if (locations.value.length === 1) {
+    await toggleLocation(locations.value[0]);
+  }
 }
 
 async function toggleLocation(location: LocationSummary): Promise<void> {
