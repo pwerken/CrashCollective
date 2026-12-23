@@ -128,43 +128,6 @@ type CrashJoinRequest = {
   decided_by: number | null;
 };
 
-type CrashSharing = {
-  share_everything: boolean;
-};
-
-type ShareRuleTarget =
-  | { target_type: 'system'; system_address: number }
-  | { target_type: 'system'; system_name: string }
-  | { target_type: 'body'; body_record_id: number }
-  | {
-      target_type: 'location';
-      body_record_id: number;
-      location_key: number;
-    }
-  | { target_type: 'source'; source_deposit_id: number };
-
-type BookmarkShareTarget = {
-  label: string;
-  rule: ShareRuleTarget;
-  scope: {
-    system_address: number | null;
-    system_name: string;
-    body_record_id: number | null;
-    location_key: number | null;
-    source_deposit_id: number | null;
-  };
-};
-
-type ShareIncludeRule = {
-  id: number;
-  target_type: 'system' | 'body' | 'location' | 'source';
-  system_address: number | null;
-  system_name: string | null;
-  body_record_id: number | null;
-  location_key: number | null;
-  source_deposit_id: number | null;
-};
-
 type SessionResponse = {
   data: {
     authenticated: boolean;
@@ -206,7 +169,6 @@ const activeCrashPage = ref<
   | 'create'
   | 'details'
   | 'members'
-  | 'sharing'
   | 'access'
   | 'discover'
   | 'requests'
@@ -251,13 +213,6 @@ const loadingLocations = ref(false);
 const loadingBookmarks = ref(false);
 const loadingFacets = ref(false);
 const removingId = ref<number | null>(null);
-const bookmarkShareTarget = ref<BookmarkShareTarget | null>(null);
-const selectedShareCrashIds = ref<number[]>([]);
-const savingBookmarkShare = ref(false);
-const bookmarkShareNotice = ref('');
-const bookmarkShareRules = ref<Record<number, ShareIncludeRule[]>>({});
-const bookmarkEverythingCrashIds = ref<number[]>([]);
-const loadingBookmarkShareRules = ref(false);
 const crashes = ref<Crash[]>([]);
 const selectedCrash = ref<Crash | null>(null);
 const selectedCrashBookmarkCount = ref(0);
@@ -301,21 +256,6 @@ const joinTokenExpiryTime = ref('');
 const crashJoinRequests = ref<CrashJoinRequest[]>([]);
 const loadingCrashJoinRequests = ref(false);
 const decidingJoinRequestId = ref<number | null>(null);
-const crashSharing = ref<CrashSharing | null>(null);
-const loadingCrashSharing = ref(false);
-const savingCrashSharing = ref(false);
-const shareIncludeRules = ref<ShareIncludeRule[]>([]);
-const loadingShareIncludeRules = ref(false);
-const addingShareIncludeRule = ref(false);
-const removingShareIncludeRuleId = ref<number | null>(null);
-const includeTargetType = ref<'system' | 'body' | 'location' | 'source'>(
-  'source',
-);
-const includeSystemAddress = ref('');
-const includeSystemName = ref('');
-const includeBodyRecordId = ref('');
-const includeLocationKey = ref('');
-const includeSourceDepositId = ref('');
 const error = ref('');
 let refreshTimer: ReturnType<typeof setTimeout> | undefined;
 let systemRequestId = 0;
@@ -475,12 +415,7 @@ async function openSearch(): Promise<void> {
   showPluginKey.value = false;
   error.value = '';
   closeHierarchy();
-  await loadCrashes();
-  await Promise.all([
-    loadBookmarkShareRules(),
-    loadSystemPage(),
-    loadFacets(),
-  ]);
+  await Promise.all([loadCrashes(), loadSystemPage(), loadFacets()]);
 }
 
 async function openCrashes(): Promise<void> {
@@ -693,11 +628,7 @@ async function selectCrash(crash: Crash): Promise<void> {
   activeCrashPage.value = 'details';
   createdJoinToken.value = null;
   await loadCrashMembers(crash);
-  await Promise.all([
-    loadCrashOverviewStats(crash),
-    loadCrashSharing(crash),
-    loadShareIncludeRules(crash),
-  ]);
+  await loadCrashOverviewStats(crash);
   if (canManageCrash()) {
     await Promise.all([
       loadCrashJoinSettings(crash),
@@ -727,7 +658,7 @@ async function loadCrashOverviewStats(crash: Crash): Promise<void> {
 }
 
 function openCrashAction(
-  page: 'members' | 'sharing' | 'access',
+  page: 'members' | 'access',
 ): void {
   activeCrashPage.value = page;
 }
@@ -749,188 +680,6 @@ async function loadCrashMembers(crash: Crash): Promise<void> {
       loadingCrashMembers.value = false;
     }
   }
-}
-
-async function loadCrashSharing(crash: Crash): Promise<void> {
-  loadingCrashSharing.value = true;
-  try {
-    crashSharing.value = (
-      await fetchJson<{ data: CrashSharing }>(
-        `/api/v1/crashes/${crash.id}/sharing`,
-      )
-    ).data;
-  } catch (cause) {
-    reportError(cause);
-  } finally {
-    loadingCrashSharing.value = false;
-  }
-}
-
-async function saveCrashSharing(): Promise<void> {
-  const crash = selectedCrash.value;
-  if (crash === null || crashSharing.value === null) {
-    return;
-  }
-  savingCrashSharing.value = true;
-  error.value = '';
-  try {
-    const response = await fetch(`/api/v1/crashes/${crash.id}/sharing`, {
-      method: 'PUT',
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-        'X-CSRF-Token': csrfToken(),
-      },
-      body: JSON.stringify(crashSharing.value),
-    });
-    if (!response.ok) {
-      throw await responseProblem(response);
-    }
-    crashSharing.value = (await response.json() as { data: CrashSharing }).data;
-  } catch (cause) {
-    reportError(cause);
-  } finally {
-    savingCrashSharing.value = false;
-  }
-}
-
-async function loadShareIncludeRules(crash: Crash): Promise<void> {
-  loadingShareIncludeRules.value = true;
-  try {
-    shareIncludeRules.value = (
-      await fetchJson<CursorCollection<ShareIncludeRule>>(
-        `/api/v1/crashes/${crash.id}/sharing/include-rules`,
-      )
-    ).data;
-  } catch (cause) {
-    reportError(cause);
-  } finally {
-    loadingShareIncludeRules.value = false;
-  }
-}
-
-async function addShareIncludeRule(): Promise<void> {
-  const crash = selectedCrash.value;
-  if (crash === null) {
-    return;
-  }
-  const body: Record<string, string | number> = {
-    target_type: includeTargetType.value,
-  };
-  if (includeTargetType.value === 'system') {
-    if (includeSystemAddress.value.trim() !== '') {
-      const address = Number(includeSystemAddress.value);
-      if (!Number.isInteger(address) || address < 0) {
-        error.value = 'Enter a non-negative system address.';
-        return;
-      }
-      body.system_address = address;
-    } else if (includeSystemName.value.trim() !== '') {
-      body.system_name = includeSystemName.value.trim();
-    } else {
-      error.value = 'Enter a system address or name.';
-      return;
-    }
-  } else if (includeTargetType.value === 'body') {
-    const bodyId = Number(includeBodyRecordId.value);
-    if (!Number.isInteger(bodyId) || bodyId < 1) {
-      error.value = 'Enter a valid body record ID.';
-      return;
-    }
-    body.body_record_id = bodyId;
-  } else if (includeTargetType.value === 'location') {
-    const bodyId = Number(includeBodyRecordId.value);
-    const location = Number(includeLocationKey.value);
-    if (
-      !Number.isInteger(bodyId)
-      || bodyId < 1
-      || !Number.isInteger(location)
-      || location < 1
-    ) {
-      error.value = 'Enter a valid body record ID and location.';
-      return;
-    }
-    body.body_record_id = bodyId;
-    body.location_key = location;
-  } else {
-    const sourceId = Number(includeSourceDepositId.value);
-    if (!Number.isInteger(sourceId) || sourceId < 1) {
-      error.value = 'Enter a valid source bookmark ID.';
-      return;
-    }
-    body.source_deposit_id = sourceId;
-  }
-
-  addingShareIncludeRule.value = true;
-  error.value = '';
-  try {
-    const response = await fetch(
-      `/api/v1/crashes/${crash.id}/sharing/include-rules`,
-      {
-        method: 'POST',
-        headers: {
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-          'X-CSRF-Token': csrfToken(),
-        },
-        body: JSON.stringify(body),
-      },
-    );
-    if (!response.ok) {
-      throw await responseProblem(response);
-    }
-    shareIncludeRules.value.push(
-      (await response.json() as { data: ShareIncludeRule }).data,
-    );
-  } catch (cause) {
-    reportError(cause);
-  } finally {
-    addingShareIncludeRule.value = false;
-  }
-}
-
-async function removeShareIncludeRule(rule: ShareIncludeRule): Promise<void> {
-  const crash = selectedCrash.value;
-  if (crash === null || !window.confirm('Remove this include rule?')) {
-    return;
-  }
-  removingShareIncludeRuleId.value = rule.id;
-  error.value = '';
-  try {
-    const response = await fetch(
-      `/api/v1/crashes/${crash.id}/sharing/include-rules/${rule.id}`,
-      {
-        method: 'DELETE',
-        headers: { 'X-CSRF-Token': csrfToken() },
-      },
-    );
-    if (!response.ok) {
-      throw await responseProblem(response);
-    }
-    shareIncludeRules.value = shareIncludeRules.value.filter(
-      current => current.id !== rule.id,
-    );
-  } catch (cause) {
-    reportError(cause);
-  } finally {
-    removingShareIncludeRuleId.value = null;
-  }
-}
-
-function includeRuleSummary(rule: ShareIncludeRule): string {
-  if (rule.target_type === 'system') {
-    return rule.system_address === null
-      ? `System ${rule.system_name}`
-      : `System address ${rule.system_address}`;
-  }
-  if (rule.target_type === 'body') {
-    return `Body record ${rule.body_record_id}`;
-  }
-  if (rule.target_type === 'location') {
-    return `Body record ${rule.body_record_id}, location ${rule.location_key}`;
-  }
-
-  return `Bookmark ${rule.source_deposit_id}`;
 }
 
 async function submitPublicJoin(crash: PublicCrash): Promise<void> {
@@ -1858,313 +1607,6 @@ async function toggleLocation(location: LocationSummary): Promise<void> {
   await loadBookmarkPage();
 }
 
-function openBookmarkShare(
-  label: string,
-  rule: ShareRuleTarget,
-  scope: BookmarkShareTarget['scope'],
-): void {
-  bookmarkShareTarget.value = { label, rule, scope };
-  selectedShareCrashIds.value = crashes.value
-    .filter(crash => bookmarkCrashIsShared(crash.id, scope))
-    .map(crash => crash.id);
-  bookmarkShareNotice.value = '';
-  error.value = '';
-}
-
-function closeBookmarkShare(): void {
-  bookmarkShareTarget.value = null;
-  selectedShareCrashIds.value = [];
-}
-
-function ruleCoversScope(
-  rule: ShareIncludeRule,
-  scope: BookmarkShareTarget['scope'],
-): boolean {
-  if (rule.target_type === 'system') {
-    return rule.system_address !== null
-      ? rule.system_address === scope.system_address
-      : rule.system_name === scope.system_name;
-  }
-  if (rule.target_type === 'body') {
-    return rule.body_record_id === scope.body_record_id;
-  }
-  if (rule.target_type === 'location') {
-    return rule.body_record_id === scope.body_record_id
-      && rule.location_key === scope.location_key;
-  }
-
-  return rule.source_deposit_id === scope.source_deposit_id;
-}
-
-function coveringBookmarkRules(
-  crashId: number,
-  scope: BookmarkShareTarget['scope'],
-): ShareIncludeRule[] {
-  return (bookmarkShareRules.value[crashId] ?? []).filter(
-    rule => ruleCoversScope(rule, scope),
-  );
-}
-
-function bookmarkCrashIsShared(
-  crashId: number,
-  scope: BookmarkShareTarget['scope'],
-): boolean {
-  return bookmarkEverythingCrashIds.value.includes(crashId)
-    || coveringBookmarkRules(crashId, scope).length > 0;
-}
-
-function bookmarkHasShareRule(scope: BookmarkShareTarget['scope']): boolean {
-  return crashes.value.some(crash =>
-    bookmarkCrashIsShared(crash.id, scope)
-  );
-}
-
-async function loadBookmarkShareRules(): Promise<void> {
-  loadingBookmarkShareRules.value = true;
-  try {
-    const entries = await Promise.all(crashes.value.map(async crash => {
-      const [rulesResult, settings] = await Promise.all([
-        fetchJson<CursorCollection<ShareIncludeRule>>(
-        `/api/v1/crashes/${crash.id}/sharing/include-rules`,
-        ),
-        fetchJson<{ data: CrashSharing }>(
-          `/api/v1/crashes/${crash.id}/sharing`,
-        ),
-      ]);
-
-      return [
-        crash.id,
-        rulesResult.data,
-        settings.data.share_everything,
-      ] as const;
-    }));
-    bookmarkShareRules.value = Object.fromEntries(
-      entries.map(([id, rules]) => [id, rules]),
-    );
-    bookmarkEverythingCrashIds.value = entries
-      .filter(([, , everything]) => everything)
-      .map(([id]) => id);
-  } catch (cause) {
-    reportError(cause);
-  } finally {
-    loadingBookmarkShareRules.value = false;
-  }
-}
-
-async function updateBookmarkSharing(): Promise<void> {
-  const target = bookmarkShareTarget.value;
-  if (target === null) {
-    return;
-  }
-
-  savingBookmarkShare.value = true;
-  error.value = '';
-  bookmarkShareNotice.value = '';
-  let addedCount = 0;
-  let removedCount = 0;
-  try {
-    for (const crash of crashes.value) {
-      const existing = coveringBookmarkRules(crash.id, target.scope);
-      const selected = selectedShareCrashIds.value.includes(crash.id);
-      const sharesEverything = bookmarkEverythingCrashIds.value.includes(
-        crash.id,
-      );
-      if (!selected && existing.length === 0 && !sharesEverything) {
-        continue;
-      }
-      if (selected && existing.length === 0 && !sharesEverything) {
-        const response = await fetch(
-          `/api/v1/crashes/${crash.id}/sharing/include-rules`,
-          {
-            method: 'POST',
-            headers: {
-              Accept: 'application/json',
-              'Content-Type': 'application/json',
-              'X-CSRF-Token': csrfToken(),
-            },
-            body: JSON.stringify(target.rule),
-          },
-        );
-        if (!response.ok) {
-          throw await responseProblem(response);
-        }
-        addedCount++;
-      } else if (!selected) {
-        for (const rule of existing) {
-          const response = await fetch(
-            `/api/v1/crashes/${crash.id}/sharing/include-rules/${rule.id}`,
-            {
-              method: 'DELETE',
-              headers: { 'X-CSRF-Token': csrfToken() },
-            },
-          );
-          if (!response.ok) {
-            throw await responseProblem(response);
-          }
-          removedCount++;
-        }
-        if (sharesEverything) {
-          const response = await fetch(
-            `/api/v1/crashes/${crash.id}/sharing`,
-            {
-              method: 'PUT',
-              headers: {
-                Accept: 'application/json',
-                'Content-Type': 'application/json',
-                'X-CSRF-Token': csrfToken(),
-              },
-              body: JSON.stringify({ share_everything: false }),
-            },
-          );
-          if (!response.ok) {
-            throw await responseProblem(response);
-          }
-          removedCount++;
-        }
-      }
-    }
-    await loadBookmarkShareRules();
-    bookmarkShareNotice.value = addedCount === 0 && removedCount === 0
-      ? 'No sharing changes were needed.'
-      : 'Sharing rules updated.';
-    closeBookmarkShare();
-  } catch (cause) {
-    reportError(cause);
-  } finally {
-    savingBookmarkShare.value = false;
-  }
-}
-
-function shareSystem(system: SystemSummary): void {
-  const rule = systemShareRule(system);
-  openBookmarkShare(
-    system.system_name,
-    rule,
-    {
-      system_address: system.system_address,
-      system_name: system.system_name,
-      body_record_id: null,
-      location_key: null,
-      source_deposit_id: null,
-    },
-  );
-}
-
-function systemShareRule(system: SystemSummary): ShareRuleTarget {
-  return system.system_address === null
-    ? { target_type: 'system', system_name: system.system_name }
-    : {
-        target_type: 'system',
-        system_address: system.system_address,
-      };
-}
-
-function systemShareScope(
-  system: SystemSummary,
-): BookmarkShareTarget['scope'] {
-  return {
-    system_address: system.system_address,
-    system_name: system.system_name,
-    body_record_id: null,
-    location_key: null,
-    source_deposit_id: null,
-  };
-}
-
-function bodyShareScope(body: BodySummary): BookmarkShareTarget['scope'] {
-  return {
-    system_address: openSystem.value?.system_address ?? null,
-    system_name: openSystem.value?.system_name ?? '',
-    body_record_id: body.body_record_id,
-    location_key: null,
-    source_deposit_id: null,
-  };
-}
-
-function bookmarkShareScope(
-  bookmark: Bookmark,
-): BookmarkShareTarget['scope'] {
-  return {
-    system_address: bookmark.system_address,
-    system_name: bookmark.system_name,
-    body_record_id: bookmark.body_record_id,
-    location_key: bookmark.location_key,
-    source_deposit_id: bookmark.id,
-  };
-}
-
-function locationHasShareRule(location: LocationSummary): boolean {
-  const scope = locationShareScope(location);
-
-  return scope !== null && bookmarkHasShareRule(scope);
-}
-
-function locationShareScope(
-  location: LocationSummary,
-): BookmarkShareTarget['scope'] | null {
-  if (openSystem.value === null || openBody.value === null) {
-    return null;
-  }
-
-  return {
-    system_address: openSystem.value.system_address,
-    system_name: openSystem.value.system_name,
-    body_record_id: openBody.value.body_record_id,
-    location_key: location.location_key,
-    source_deposit_id: null,
-  };
-}
-
-function shareBody(body: BodySummary): void {
-  if (openSystem.value === null) {
-    return;
-  }
-  openBookmarkShare(body.body_name, {
-    target_type: 'body',
-    body_record_id: body.body_record_id,
-  }, {
-    system_address: openSystem.value.system_address,
-    system_name: openSystem.value.system_name,
-    body_record_id: body.body_record_id,
-    location_key: null,
-    source_deposit_id: null,
-  });
-}
-
-function shareLocation(location: LocationSummary): void {
-  if (openSystem.value === null || openBody.value === null) {
-    return;
-  }
-  openBookmarkShare(
-    `${openBody.value.body_name}, ${formatLocation(location.location_key)}`,
-    {
-      target_type: 'location',
-      body_record_id: openBody.value.body_record_id,
-      location_key: location.location_key,
-    },
-    {
-      system_address: openSystem.value.system_address,
-      system_name: openSystem.value.system_name,
-      body_record_id: openBody.value.body_record_id,
-      location_key: location.location_key,
-      source_deposit_id: null,
-    },
-  );
-}
-
-function shareBookmark(bookmark: Bookmark): void {
-  openBookmarkShare(bookmark.material || 'Bookmark', {
-    target_type: 'source',
-    source_deposit_id: bookmark.id,
-  }, {
-    system_address: bookmark.system_address,
-    system_name: bookmark.system_name,
-    body_record_id: bookmark.body_record_id,
-    location_key: bookmark.location_key,
-    source_deposit_id: bookmark.id,
-  });
-}
-
 function nextPage(
   page: { value: number },
   history: { value: Array<string | null> },
@@ -2361,12 +1803,7 @@ onMounted(async () => {
       joinToken.value = directJoin.token;
       await Promise.all([loadCrashes(), loadAccountJoinRequests()]);
     } else if (activeView.value === 'search') {
-      await loadCrashes();
-      await Promise.all([
-        loadBookmarkShareRules(),
-        loadSystemPage(),
-        loadFacets(),
-      ]);
+      await Promise.all([loadCrashes(), loadSystemPage(), loadFacets()]);
     } else if (activeView.value === 'crashes') {
       await Promise.all([loadCrashes(), loadAccountJoinRequests()]);
       const page = routeString('view');
@@ -2384,7 +1821,6 @@ onMounted(async () => {
           await selectCrash(crash);
           if (
             page === 'members'
-            || page === 'sharing'
             || page === 'access'
           ) {
             activeCrashPage.value = page;
@@ -2436,7 +1872,7 @@ watch(
     const query: Record<string, string> = {};
     if (
       crashId !== undefined
-      && ['details', 'members', 'sharing', 'access'].includes(page)
+      && ['details', 'members', 'access'].includes(page)
     ) {
       query.id = String(crashId);
       if (page !== 'details') {
@@ -2469,7 +1905,6 @@ watch(
       }
       if (
         view === 'members'
-        || view === 'sharing'
         || view === 'access'
       ) {
         activeCrashPage.value = view;
@@ -3182,6 +2617,10 @@ onUnmounted(() => clearTimeout(refreshTimer));
           <p v-if="selectedCrash.description">
             {{ selectedCrash.description }}
           </p>
+          <p>
+            All current and future personal bookmarks from every member are
+            shared with this crash automatically.
+          </p>
           <div class="summary-grid compact">
             <article class="summary-card">
               <span>Bookmarks</span>
@@ -3203,10 +2642,6 @@ onUnmounted(() => clearTimeout(refreshTimer));
             </article>
           </div>
           <div class="crash-action-grid">
-            <button type="button" @click="openCrashAction('sharing')">
-              <strong>Sharing</strong>
-              <span>Choose which bookmarks this crash receives.</span>
-            </button>
             <button type="button" @click="openCrashAction('members')">
               <strong>Members</strong>
               <span>Review roles and membership.</span>
@@ -3343,177 +2778,6 @@ onUnmounted(() => clearTimeout(refreshTimer));
           </div>
         </section>
 
-        <section
-          v-if="activeCrashPage === 'sharing' && selectedCrash"
-          class="settings-card crash-details"
-          aria-labelledby="crash-sharing-heading"
-        >
-          <div class="settings-heading">
-            <div>
-              <p class="section-kicker">{{ selectedCrash.name }}</p>
-              <h2 id="crash-sharing-page-heading">Bookmark sharing</h2>
-            </div>
-            <button
-              type="button"
-              class="secondary"
-              @click="selectCrash(selectedCrash)"
-            >
-              Back to crash
-            </button>
-          </div>
-          <section aria-labelledby="crash-sharing-heading">
-            <div class="settings-heading">
-              <div>
-                <p class="section-kicker">Your bookmarks</p>
-                <h3 id="crash-sharing-heading">Share with this crash</h3>
-              </div>
-            </div>
-            <p>
-              Bookmarks stay private until you share everything or add an
-              include rule. Turning sharing off retains copies already shared.
-              RhinoSpotter controls whether each upload includes the commander
-              name or anonymous attribution.
-            </p>
-            <p v-if="loadingCrashSharing" class="muted">
-              Loading sharing settings...
-            </p>
-            <form
-              v-else-if="crashSharing"
-              class="join-settings-form"
-              @submit.prevent="saveCrashSharing"
-            >
-              <label class="checkbox-label">
-                <input
-                  v-model="crashSharing.share_everything"
-                  type="checkbox"
-                >
-                Share all my existing and future bookmarks
-              </label>
-              <div class="settings-actions">
-                <button type="submit" :disabled="savingCrashSharing">
-                  {{
-                    savingCrashSharing
-                      ? 'Saving...'
-                      : 'Save sharing settings'
-                  }}
-                </button>
-              </div>
-            </form>
-          </section>
-
-          <div class="join-divider"></div>
-          <section aria-labelledby="crash-include-rules-heading">
-            <div class="settings-heading">
-              <div>
-                <p class="section-kicker">Selected sharing</p>
-                <h3 id="crash-include-rules-heading">Include rules</h3>
-              </div>
-            </div>
-            <p>
-              Include a system, body, numbered location, or one source
-              bookmark. New matching bookmarks are shared automatically.
-            </p>
-            <form
-              class="share-rule-form"
-              @submit.prevent="addShareIncludeRule"
-            >
-              <label>
-                Target
-                <select v-model="includeTargetType">
-                  <option value="source">Source bookmark</option>
-                  <option value="system">System</option>
-                  <option value="body">Body</option>
-                  <option value="location">Numbered location</option>
-                </select>
-              </label>
-              <template v-if="includeTargetType === 'system'">
-                <label>
-                  System address
-                  <input
-                    v-model="includeSystemAddress"
-                    type="number"
-                    min="0"
-                    placeholder="Use address or name"
-                  >
-                </label>
-                <label>
-                  System name
-                  <input
-                    v-model="includeSystemName"
-                    type="text"
-                    maxlength="255"
-                    placeholder="Only without an address"
-                  >
-                </label>
-              </template>
-              <label
-                v-if="
-                  includeTargetType === 'body'
-                  || includeTargetType === 'location'
-                "
-              >
-                Body record ID
-                <input
-                  v-model="includeBodyRecordId"
-                  type="number"
-                  min="1"
-                  required
-                >
-              </label>
-              <label v-if="includeTargetType === 'location'">
-                Location
-                <input
-                  v-model="includeLocationKey"
-                  type="number"
-                  min="1"
-                  required
-                >
-              </label>
-              <label v-if="includeTargetType === 'source'">
-                Source bookmark ID
-                <input
-                  v-model="includeSourceDepositId"
-                  type="number"
-                  min="1"
-                  required
-                >
-              </label>
-              <div class="settings-actions">
-                <button type="submit" :disabled="addingShareIncludeRule">
-                  {{
-                    addingShareIncludeRule
-                      ? 'Adding...'
-                      : 'Add include rule'
-                  }}
-                </button>
-              </div>
-            </form>
-
-            <p v-if="loadingShareIncludeRules" class="muted">
-              Loading include rules...
-            </p>
-            <p v-else-if="shareIncludeRules.length === 0" class="muted">
-              No include rules.
-            </p>
-            <div v-else class="rule-list">
-              <article v-for="rule in shareIncludeRules" :key="rule.id">
-                <span>{{ includeRuleSummary(rule) }}</span>
-                <button
-                  type="button"
-                  class="remove"
-                  :disabled="removingShareIncludeRuleId !== null"
-                  @click="removeShareIncludeRule(rule)"
-                >
-                  {{
-                    removingShareIncludeRuleId === rule.id
-                      ? 'Removing...'
-                      : 'Remove'
-                  }}
-                </button>
-              </article>
-            </div>
-          </section>
-        </section>
       </div>
 
       <div v-else-if="activeView === 'settings'" class="settings">
@@ -3824,87 +3088,6 @@ onUnmounted(() => clearTimeout(refreshTimer));
         </div>
       </form>
 
-      <p v-if="bookmarkShareNotice" class="setup-notice" role="status">
-        {{ bookmarkShareNotice }}
-      </p>
-
-      <section
-        v-if="bookmarkShareTarget"
-        class="settings-card bookmark-share-picker"
-        aria-labelledby="bookmark-share-heading"
-      >
-        <div class="settings-heading">
-          <div>
-            <p class="section-kicker">Share personal bookmarks</p>
-            <h2 id="bookmark-share-heading">
-              {{ bookmarkShareTarget.label }}
-            </h2>
-          </div>
-          <button
-            type="button"
-            class="secondary"
-            :disabled="savingBookmarkShare"
-            @click="closeBookmarkShare"
-          >
-            Cancel
-          </button>
-        </div>
-        <p v-if="loadingCrashes" class="muted">Loading crashes...</p>
-        <p v-else-if="crashes.length === 0" class="muted">
-          Join a crash before sharing bookmarks.
-        </p>
-        <p v-else-if="loadingBookmarkShareRules" class="muted">
-          Loading sharing rules...
-        </p>
-        <form v-else @submit.prevent="updateBookmarkSharing">
-          <div class="bookmark-share-crashes">
-            <label
-              v-for="crash in crashes"
-              :key="crash.id"
-              class="checkbox-label"
-            >
-              <input
-                v-model="selectedShareCrashIds"
-                type="checkbox"
-                :value="crash.id"
-              >
-              {{ crash.name }}
-              <span
-                v-if="
-                  bookmarkEverythingCrashIds.includes(crash.id)
-                "
-                class="share-rule-status"
-              >
-                Share everything
-              </span>
-              <span
-                v-else-if="
-                  coveringBookmarkRules(
-                    crash.id,
-                    bookmarkShareTarget.scope,
-                  ).length > 0
-                "
-                class="share-rule-status"
-              >
-                Shared
-              </span>
-            </label>
-          </div>
-          <div class="settings-actions">
-            <button
-              type="submit"
-              :disabled="savingBookmarkShare"
-            >
-              {{
-                savingBookmarkShare
-                  ? 'Saving...'
-                  : 'Save sharing'
-              }}
-            </button>
-          </div>
-        </form>
-      </section>
-
       <section class="results" aria-labelledby="systems-heading">
         <div class="results-heading">
           <div>
@@ -3940,30 +3123,6 @@ onUnmounted(() => clearTimeout(refreshTimer));
                   {{ system.bookmark_count === 1 ? 'bookmark' : 'bookmarks' }}
                 </span>
               </button>
-              <button
-                v-if="filters.collection === 'personal'"
-                type="button"
-                class="secondary icon-button tree-share-button"
-                :class="{ shared: bookmarkHasShareRule(systemShareScope(system)) }"
-                :aria-pressed="
-                  bookmarkHasShareRule(systemShareScope(system))
-                "
-                :aria-label="`Share all personal bookmarks in ${system.system_name}`"
-                :disabled="loadingBookmarkShareRules"
-                :title="
-                  bookmarkHasShareRule(systemShareScope(system))
-                    ? 'Manage system sharing'
-                    : 'Share system'
-                "
-                @click="shareSystem(system)"
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <circle cx="18" cy="5" r="3"></circle>
-                  <circle cx="6" cy="12" r="3"></circle>
-                  <circle cx="18" cy="19" r="3"></circle>
-                  <path d="m8.7 10.7 6.6-4M8.7 13.3l6.6 4"></path>
-                </svg>
-              </button>
             </div>
 
             <div v-if="openSystem === system" class="tree-children">
@@ -3995,28 +3154,6 @@ onUnmounted(() => clearTimeout(refreshTimer));
                         {{ body.bookmark_count === 1 ? 'bookmark' : 'bookmarks' }}
                       </span>
                     </button>
-                    <button
-                      v-if="filters.collection === 'personal'"
-                      type="button"
-                      class="secondary icon-button tree-share-button"
-                      :class="{ shared: bookmarkHasShareRule(bodyShareScope(body)) }"
-                      :aria-pressed="bookmarkHasShareRule(bodyShareScope(body))"
-                      :aria-label="`Share all personal bookmarks on ${body.body_name}`"
-                      :disabled="loadingBookmarkShareRules"
-                      :title="
-                        bookmarkHasShareRule(bodyShareScope(body))
-                          ? 'Manage body sharing'
-                          : 'Share body'
-                      "
-                      @click="shareBody(body)"
-                    >
-                      <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <circle cx="18" cy="5" r="3"></circle>
-                        <circle cx="6" cy="12" r="3"></circle>
-                        <circle cx="18" cy="19" r="3"></circle>
-                        <path d="m8.7 10.7 6.6-4M8.7 13.3l6.6 4"></path>
-                      </svg>
-                    </button>
                   </div>
 
                   <div v-if="openBody === body" class="tree-children">
@@ -4047,34 +3184,6 @@ onUnmounted(() => clearTimeout(refreshTimer));
                               {{ location.bookmark_count }}
                               {{ location.bookmark_count === 1 ? 'bookmark' : 'bookmarks' }}
                             </span>
-                          </button>
-                          <button
-                            v-if="filters.collection === 'personal'"
-                            type="button"
-                            class="secondary icon-button tree-share-button"
-                            :class="{
-                              shared: locationHasShareRule(location),
-                            }"
-                            :aria-pressed="locationHasShareRule(location)"
-                            :aria-label="
-                              `Share personal bookmarks at ${
-                                formatLocation(location.location_key)
-                              }`
-                            "
-                            :disabled="loadingBookmarkShareRules"
-                            :title="
-                              locationHasShareRule(location)
-                                ? 'Manage location sharing'
-                                : 'Share location'
-                            "
-                            @click="shareLocation(location)"
-                          >
-                            <svg viewBox="0 0 24 24" aria-hidden="true">
-                              <circle cx="18" cy="5" r="3"></circle>
-                              <circle cx="6" cy="12" r="3"></circle>
-                              <circle cx="18" cy="19" r="3"></circle>
-                              <path d="m8.7 10.7 6.6-4M8.7 13.3l6.6 4"></path>
-                            </svg>
                           </button>
                         </div>
 
@@ -4114,43 +3223,6 @@ onUnmounted(() => clearTimeout(refreshTimer));
                                     </td>
                                     <td>{{ formatDate(bookmark.received_at) }}</td>
                                     <td>
-                                      <button
-                                        v-if="
-                                          filters.collection === 'personal'
-                                          && bookmark.deposit_type === 'source'
-                                        "
-                                        type="button"
-                                        class="secondary icon-button"
-                                        :class="{
-                                          shared: bookmarkHasShareRule(
-                                            bookmarkShareScope(bookmark),
-                                          ),
-                                        }"
-                                        :aria-pressed="
-                                          bookmarkHasShareRule(
-                                            bookmarkShareScope(bookmark),
-                                          )
-                                        "
-                                        :aria-label="
-                                          `Share ${bookmark.material || 'bookmark'}`
-                                        "
-                                        :disabled="loadingBookmarkShareRules"
-                                        :title="
-                                          bookmarkHasShareRule(
-                                            bookmarkShareScope(bookmark),
-                                          )
-                                            ? 'Manage bookmark sharing'
-                                            : 'Share bookmark'
-                                        "
-                                        @click="shareBookmark(bookmark)"
-                                      >
-                                        <svg viewBox="0 0 24 24" aria-hidden="true">
-                                          <circle cx="18" cy="5" r="3"></circle>
-                                          <circle cx="6" cy="12" r="3"></circle>
-                                          <circle cx="18" cy="19" r="3"></circle>
-                                          <path d="m8.7 10.7 6.6-4M8.7 13.3l6.6 4"></path>
-                                        </svg>
-                                      </button>
                                       <button
                                         v-if="bookmark.deposit_type === 'source'"
                                         type="button"

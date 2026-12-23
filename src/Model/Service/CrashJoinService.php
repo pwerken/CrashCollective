@@ -834,6 +834,10 @@ final class CrashJoinService
             'role' => 'member',
         ]);
         $memberships->saveOrFail($membership);
+        /** @var \App\Model\Entity\Account $joinedAccount */
+        $joinedAccount = $memberships->Accounts->get($accountId);
+        (new CrashBookmarkSynchronizer())
+            ->synchronizeAccountCrash($joinedAccount, $crashId);
         (new CrashBookmarkAccessService())->publishCrashCopiesForMember(
             $accountId,
             $crashId,

@@ -6,7 +6,7 @@ namespace App\Model\Entity;
 use Cake\ORM\Entity;
 
 /**
- * Links one source bookmark to the crash copy and rule that share it.
+ * Links one source bookmark to its crash copy.
  */
 class CrashDepositShare extends Entity
 {
@@ -18,6 +18,5 @@ class CrashDepositShare extends Entity
         'source_deposit_id' => true,
         'crash_id' => true,
         'crash_deposit_id' => true,
-        'share_include_rule_id' => true,
     ];
 }

@@ -7,15 +7,13 @@
 - **WB-001** The website shall not let players edit uploaded bookmark data. The plugin shall supply bookmark changes.
 - **WB-002** Because RhinoSpotter does not notify CrashCollective when a player deletes a bookmark in the plugin, the website shall let the player remove their own bookmarks from CrashCollective.
 
-## 1.2 Sharing rules
+## 1.2 Automatic crash sharing
 
-- **SR-001** For each crash, the system shall let players choose to share everything or add include rules at the system, body, location, or individual-bookmark level.
+- **SR-001** While a player belongs to a crash, the system shall share all of that player's existing and future source bookmarks with that crash.
 - **SR-002** The system shall use the attribution value uploaded by RhinoSpotter for each shared bookmark.
-- **SR-003** The system shall keep bookmarks private unless the player adds an include rule or enables share-everything for that crash.
-- **SR-004** The system shall apply include rules to bookmarks already present and to future uploads within the selected scope.
+- **SR-003** When a player joins a crash, the system shall process all existing source bookmarks for that player.
+- **SR-004** When a player leaves or is removed from a crash, the system shall stop linking future and existing source bookmarks to new crash contributions for that crash.
 - **SR-005** The system shall show each crash member the number of their source bookmarks currently shared with that crash and the latest uploaded update time among those bookmarks.
-- **SR-006** On the personal bookmark browser, the website shall let a player select a system, body, location, or source bookmark and add a matching sharing rule to one or more selected crashes.
-- **SR-007** The system shall not let a player create sharing rules with overlapping scopes for the same crash.
 
 ## 1.3 Crash collections
 
@@ -28,11 +26,9 @@
 
 ## 1.4 Sharing updates and removal
 
-- **UR-001** For each crash, the system shall evaluate each player's effective sharing rule for existing bookmarks and for each update.
-- **UR-002** If sharing is allowed, the system shall add the bookmark or update the matching crash deposit.
-- **UR-003** If sharing is no longer allowed for a crash, the system shall not propagate that player's updates. It shall keep any existing crash deposit.
-- **UR-004** If sharing rules later allow sharing again, the system shall process the existing bookmark as an add or update using the same crash matching rules.
-- **UR-005** When a player removes a bookmark from their own list, the system shall keep any crash deposit already shared with a crash.
+- **UR-001** For every current crash membership, the system shall add or update the matching crash deposit when a source bookmark is uploaded.
+- **UR-002** When a player leaves or is removed from a crash, the system shall not propagate later source updates to that crash.
+- **UR-003** When a player removes a bookmark from their own list, the system shall keep any crash deposit already shared with a crash.
 
 ## 1.5 Bookmark browsing
 

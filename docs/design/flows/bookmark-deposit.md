@@ -9,7 +9,7 @@
 
 ## Share a bookmark
 
-1. The crash synchronization service evaluates the effective sharing rules.
+1. The crash synchronization service finds every crash the source owner belongs to.
 2. It uses the RhinoSpotter matcher to create or update an independent crash deposit.
 3. The access service publishes the accepted crash row to current members.
 

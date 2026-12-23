@@ -55,6 +55,8 @@ final class CrashMembershipManager
                     'role' => 'owner',
                 ]);
                 $memberships->saveOrFail($membership);
+                (new CrashBookmarkSynchronizer())
+                    ->synchronizeAccountCrash($owner, (int)$savedCrash->id);
 
                 return $savedCrash;
             },
@@ -236,7 +238,10 @@ final class CrashMembershipManager
                 }
 
                 $memberships->deleteOrFail($target);
-                $this->deleteSharingRules($crashId, $accountId);
+                /** @var \App\Model\Table\CrashDepositSharesTable $shares */
+                $shares = TableRegistry::getTableLocator()
+                    ->get('CrashDepositShares');
+                $shares->deleteForMember($crashId, $accountId);
                 (new CrashBookmarkAccessService())->reconcileAccount($accountId);
             },
         );
@@ -267,7 +272,10 @@ final class CrashMembershipManager
                 }
 
                 $memberships->deleteOrFail($membership);
-                $this->deleteSharingRules($crashId, (int)$account->id);
+                /** @var \App\Model\Table\CrashDepositSharesTable $shares */
+                $shares = TableRegistry::getTableLocator()
+                    ->get('CrashDepositShares');
+                $shares->deleteForMember($crashId, (int)$account->id);
                 (new CrashBookmarkAccessService())->reconcileAccount(
                     (int)$account->id,
                 );
@@ -331,23 +339,6 @@ final class CrashMembershipManager
                 'account_id' => $accountId,
             ])
             ->first() !== null;
-    }
-
-    /**
-     * Remove a departing member's sharing rules and contribution links.
-     *
-     * @param int $crashId Crash ID.
-     * @param int $accountId Departing account ID.
-     * @return void
-     */
-    private function deleteSharingRules(int $crashId, int $accountId): void
-    {
-        TableRegistry::getTableLocator()
-            ->get('ShareIncludeRules')
-            ->deleteAll([
-                'crash_id' => $crashId,
-                'account_id' => $accountId,
-            ]);
     }
 
     /**

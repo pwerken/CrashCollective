@@ -37,10 +37,6 @@ class CrashDepositSharesTable extends Table
             'foreignKey' => 'crash_deposit_id',
             'joinType' => 'INNER',
         ]);
-        $this->belongsTo('ShareIncludeRules', [
-            'foreignKey' => 'share_include_rule_id',
-            'joinType' => 'INNER',
-        ]);
     }
 
     /**
@@ -55,9 +51,7 @@ class CrashDepositSharesTable extends Table
             ->integer('crash_id')
             ->requirePresence('crash_id', 'create')
             ->integer('crash_deposit_id')
-            ->requirePresence('crash_deposit_id', 'create')
-            ->integer('share_include_rule_id')
-            ->requirePresence('share_include_rule_id', 'create');
+            ->requirePresence('crash_deposit_id', 'create');
     }
 
     /**
@@ -79,13 +73,6 @@ class CrashDepositSharesTable extends Table
             'crash_deposit_exists',
         );
         $rules->add(
-            $rules->existsIn(
-                ['share_include_rule_id'],
-                'ShareIncludeRules',
-            ),
-            'share_rule_exists',
-        );
-        $rules->add(
             $rules->isUnique(
                 ['source_deposit_id', 'crash_id'],
                 'The source bookmark is already shared with this crash.',
@@ -102,25 +89,18 @@ class CrashDepositSharesTable extends Table
                     ->select(['crash_id', 'deposit_type'])
                     ->where(['id' => $share->crash_deposit_id])
                     ->first();
-                $rule = $this->ShareIncludeRules->find()
-                    ->select(['crash_id', 'account_id'])
-                    ->where(['id' => $share->share_include_rule_id])
-                    ->first();
-                if ($source === null || $copy === null || $rule === null) {
+                if ($source === null || $copy === null) {
                     return true;
                 }
 
                 return $source->deposit_type === 'source'
                     && $copy->deposit_type === 'crash'
-                    && (int)$copy->crash_id === (int)$share->crash_id
-                    && (int)$rule->crash_id === (int)$share->crash_id
-                    && (int)$rule->account_id === (int)$source->account_id;
+                    && (int)$copy->crash_id === (int)$share->crash_id;
             },
             'consistent_share_relationships',
             [
-                'errorField' => 'share_include_rule_id',
-                'message' => 'The share link shall use one source, rule, '
-                    . 'and crash copy from the same member contribution.',
+                'errorField' => 'crash_deposit_id',
+                'message' => 'The contribution shall reference a crash copy from the same crash.',
             ],
         );
 
@@ -183,5 +163,26 @@ class CrashDepositSharesTable extends Table
             'shared_bookmark_count' => 0,
             'last_shared_bookmark_updated_at' => null,
         ];
+    }
+
+    /**
+     * Remove one member's contribution links from a crash.
+     *
+     * @param int $crashId Crash ID.
+     * @param int $accountId Member account ID.
+     * @return void
+     */
+    public function deleteForMember(int $crashId, int $accountId): void
+    {
+        $sourceIds = $this->SourceDeposits->find()
+            ->select(['id'])
+            ->where([
+                'account_id' => $accountId,
+                'deposit_type' => 'source',
+            ]);
+        $this->deleteAll([
+            'crash_id' => $crashId,
+            'source_deposit_id IN' => $sourceIds,
+        ]);
     }
 }

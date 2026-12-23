@@ -120,11 +120,6 @@ Join requests accept `{"method": "public"}` or `{"method": "token", "token": "..
 | `GET /api/v1/bookmarks/{depositId}` | Read one accessible bookmark. |
 | `DELETE /api/v1/bookmarks/{depositId}` | Remove the current player's source bookmark. Do not allow this method on crash bookmarks. |
 | `GET /api/v1/bookmark-facets` | List contextual values for bookmark filter controls. |
-| `GET /api/v1/crashes/{crashId}/sharing` | Read the current player's sharing settings for that crash. |
-| `PUT /api/v1/crashes/{crashId}/sharing` | Create or remove the current player's everything sharing rule. |
-| `GET /api/v1/crashes/{crashId}/sharing/include-rules` | List the current player's include rules for that crash. |
-| `POST /api/v1/crashes/{crashId}/sharing/include-rules` | Add a system, body, location, or source-bookmark include rule. |
-| `DELETE /api/v1/crashes/{crashId}/sharing/include-rules/{ruleId}` | Remove an include rule. |
 
 `GET /api/v1/bookmarks` supports `scope=all|personal|crash`, `crash_id`, `system_address`, `system_name`, `body_id`, `body_record_id`, `location_key`, `commodity`, `density`, `amount`, and `rigs`. The `body_record_id` filter uses the stable body record ID returned by body summaries. The `density` values are `High`, `Medium`, and `Low`. The `amount` values are `High`, `Medium`, `Low`, and `Depleted`. A `rigs` value from 1 through 6 matches that count and higher counts. Only expose bookmarks the player can access. Combine selected filters with AND. Browsing and maps use the same accessible data; the API does not provide a galaxy-wide map.
 
@@ -132,9 +127,7 @@ Bookmark browsing paginates systems with cursor pages. `GET /api/v1/bodies` and 
 
 `GET /api/v1/bookmark-facets` returns distinct commodity, density, amount, and rig values that match the current scope and other selected filters. Each facet omits its own current filter so the control can offer another compatible value. Facet responses contain values, not bookmark rows.
 
-An include-rule request has `target_type` and the matching target field: system identity, `body_id`, `body_id` plus `location_key`, or `source_deposit_id`. The browser sharing setting maps to an everything rule. Crash member responses include the current number of shared source bookmarks and their latest uploaded update time.
-
-When an include rule is added or removed, apply the resulting sharing decision to existing source bookmarks as well as future uploads. If sharing stops, retain any crash deposit already created.
+Crash membership shares all current and future source bookmarks automatically. Crash member responses include the current number of shared source bookmarks and their latest uploaded update time. When membership ends, retain crash deposits already created and remove contribution links for that member and crash.
 
 Uploaded bookmark fields are read-only through this API. Players can remove only their own source bookmarks. Crash moderators cannot edit bookmark data.
 

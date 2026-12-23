@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace App\Startup;
 
+use App\Model\Service\CrashBookmarkSynchronizer;
+
 /**
  * Coordinates migration completion before container processes start.
  *
@@ -26,6 +28,13 @@ final class ContainerStartupCoordinator
      */
     public function run(): void
     {
-        ($this->migrator ?? new StartupMigrator())->run();
+        if ($this->migrator !== null) {
+            $this->migrator->run();
+
+            return;
+        }
+
+        (new StartupMigrator())->run();
+        (new CrashBookmarkSynchronizer())->synchronizeAllMemberships();
     }
 }

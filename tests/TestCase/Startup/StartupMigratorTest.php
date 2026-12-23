@@ -57,12 +57,23 @@ class StartupMigratorTest extends TestCase
                 $connection->execute(
                     "SELECT name FROM sqlite_master WHERE type = 'table' "
                     . "AND name IN ('crash_share_settings', "
-                    . "'crash_deposit_shares')",
+                    . "'share_include_rules', 'crash_deposit_shares')",
                 )->fetchAll('assoc'),
                 'name',
             );
             $this->assertNotContains('crash_share_settings', $sharingTables);
+            $this->assertNotContains('share_include_rules', $sharingTables);
             $this->assertContains('crash_deposit_shares', $sharingTables);
+            $contributionColumns = array_column(
+                $connection
+                    ->execute('PRAGMA table_info(crash_deposit_shares)')
+                    ->fetchAll('assoc'),
+                'name',
+            );
+            $this->assertNotContains(
+                'share_include_rule_id',
+                $contributionColumns,
+            );
             $depositColumns = array_column(
                 $connection->execute('PRAGMA table_info(deposits)')->fetchAll('assoc'),
                 'type',

@@ -174,7 +174,6 @@ Use a URL-backed detail route for a selected crash. The detail view shall use ro
 | Section | Member | Moderator | Owner |
 | --- | --- | --- | --- |
 | Summary and crash collection | Read | Read | Read |
-| Personal sharing rules | Change | Change | Change |
 | Members | Read | Manage allowed roles | Transfer ownership and manage roles |
 | Join settings and requests | Read only when allowed | Manage | Manage |
 | Shared location commodities | Read and contribute | Edit and remove | Edit and remove |
@@ -199,18 +198,10 @@ Do not add invitation or account-search controls.
 
 ### 6.4 Sharing
 
-Keep sharing controls inside the selected crash. Show the effective state in this order:
-
-1. Share everything switch.
-2. Include rules by system, body, location, or bookmark.
-3. A clear explanation of how future and existing bookmarks are handled and
-   that RhinoSpotter controls uploaded attribution.
-
-An include rule shall display the selected scope, not only an internal ID. Removal of a rule shall explain that existing crash deposits remain.
-
-When the bookmark browser shows the personal collection, it shall let the player share a system, body, numbered location, or individual source bookmark. The player shall select one or more current crashes. The browser shall add the matching include rule to each selected crash without leaving the bookmark hierarchy.
-
-When a direct or broader sharing rule covers a bookmark hierarchy item, its Share control shall show an active state. The share selector shall show the covering rule and let the player remove it from selected crashes. It shall not offer a narrower overlapping rule.
+Membership shall explain that all current and future personal bookmarks are
+shared with the crash. Do not show sharing controls or per-bookmark Share
+actions. RhinoSpotter controls whether an uploaded bookmark includes the
+commander name or anonymous attribution.
 
 ## 7 Account area
 

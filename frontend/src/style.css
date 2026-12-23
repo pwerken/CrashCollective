@@ -533,9 +533,7 @@ button:disabled {
   flex-wrap: wrap;
 }
 
-.join-settings-form select,
-.share-rule-form input,
-.share-rule-form select {
+.join-settings-form select {
   min-width: 0;
   padding: 0.65rem 0.75rem;
   border: 1px solid rgb(148 163 184 / 36%);
@@ -543,42 +541,6 @@ button:disabled {
   color: #f1f5f9;
   background: rgb(15 23 42 / 90%);
   font: inherit;
-}
-
-.share-rule-form {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(10rem, 1fr));
-  gap: 0.85rem;
-  align-items: end;
-}
-
-.share-rule-form label {
-  display: grid;
-  gap: 0.4rem;
-  color: #cbd5e1;
-  font-size: 0.85rem;
-  font-weight: 700;
-}
-
-.share-rule-form .settings-actions,
-.rule-list button {
-  margin-left: 0;
-}
-
-.rule-list {
-  display: grid;
-  gap: 0.5rem;
-}
-
-.rule-list article {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.75rem 1rem;
-  border: 1px solid rgb(148 163 184 / 20%);
-  border-radius: 0.5rem;
-  background: rgb(8 15 29 / 58%);
 }
 
 .crash-list {
@@ -928,11 +890,6 @@ button:disabled {
   flex: 1 1 auto;
 }
 
-.tree-share-button {
-  flex: 0 0 auto;
-  margin: 0 0.75rem 0 0;
-}
-
 .icon-button {
   display: inline-grid;
   width: 2.5rem;
@@ -950,16 +907,6 @@ button:disabled {
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 1.8;
-}
-
-.icon-button.shared {
-  border: 1px solid rgb(74 222 128 / 55%);
-  color: #bbf7d0;
-  background: rgb(22 163 74 / 22%);
-}
-
-.icon-button.shared svg circle {
-  fill: currentColor;
 }
 
 .tree-trigger:hover {
@@ -1011,25 +958,6 @@ button:disabled {
   display: flex;
   justify-content: flex-end;
   gap: 0.5rem;
-}
-
-.bookmark-share-picker {
-  margin-bottom: 1.25rem;
-}
-
-.bookmark-share-crashes {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-  gap: 0.75rem;
-  margin: 1.25rem 0;
-}
-
-.share-rule-status {
-  margin-left: auto;
-  color: #86efac;
-  font-size: 0.75rem;
-  font-weight: 700;
-  text-transform: uppercase;
 }
 
 .pagination {
@@ -1179,10 +1107,6 @@ th {
 
   .crash-search,
   .join-token-creator,
-  .share-rule-form {
-    grid-template-columns: 1fr;
-  }
-
   .crash-discovery-list article {
     align-items: flex-start;
     flex-direction: column;
@@ -1195,11 +1119,6 @@ th {
   .tree-node-row {
     align-items: stretch;
     flex-direction: column;
-  }
-
-  .tree-share-button {
-    align-self: flex-end;
-    margin: 0 0.75rem 0.75rem;
   }
 
   .node-count {

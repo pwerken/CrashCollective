@@ -4,20 +4,45 @@ declare(strict_types=1);
 namespace App\Model\Service;
 
 use App\Model\Entity\Account;
-use App\Model\Entity\Body;
 use App\Model\Entity\Deposit;
-use App\Model\Entity\ShareIncludeRule;
 use Cake\ORM\TableRegistry;
 
 /**
- * Synchronizes eligible source deposits into independent crash copies.
+ * Synchronizes source deposits into each crash collection the owner joined.
  *
  * The synchronizer owns copy creation, copy update ordering, and feed
  * publication for one affected crash. Matching is delegated to the matcher.
- * Membership and sharing-rule management stay outside this class.
+ * Membership management stays outside this class.
  */
 final class CrashBookmarkSynchronizer
 {
+    /**
+     * Backfill all current membership contributions after schema changes.
+     *
+     * @return int Number of synchronized crash copies.
+     */
+    public function synchronizeAllMemberships(): int
+    {
+        /** @var \App\Model\Table\CrashMembershipsTable $memberships */
+        $memberships = TableRegistry::getTableLocator()->get('CrashMemberships');
+        /** @var \App\Model\Table\AccountsTable $accounts */
+        $accounts = TableRegistry::getTableLocator()->get('Accounts');
+        $rows = $memberships->find()
+            ->select(['crash_id', 'account_id'])
+            ->orderBy(['crash_id' => 'ASC', 'account_id' => 'ASC'])
+            ->all();
+        $count = 0;
+        foreach ($rows as $membership) {
+            $account = $accounts->get((int)$membership->account_id);
+            $count += count($this->synchronizeAccountCrash(
+                $account,
+                (int)$membership->crash_id,
+            ));
+        }
+
+        return $count;
+    }
+
     /**
      * Apply one accepted source state to all eligible crash collections.
      *
@@ -36,17 +61,10 @@ final class CrashBookmarkSynchronizer
             ->all();
         $copies = [];
         foreach ($rows as $membership) {
-            $crashId = (int)$membership->crash_id;
-            $rule = $this->matchingRule($source, $crashId, $account);
-            if ($rule !== null) {
-                $copies[] = $this->synchronizeEligibleSource(
-                    $source,
-                    $crashId,
-                    $rule,
-                );
-            } else {
-                $this->removeShare((int)$source->id, $crashId);
-            }
+            $copies[] = $this->synchronizeEligibleSource(
+                $source,
+                (int)$membership->crash_id,
+            );
         }
 
         return $copies;
@@ -67,16 +85,7 @@ final class CrashBookmarkSynchronizer
         $deposits = TableRegistry::getTableLocator()->get('Deposits');
         $copies = [];
         foreach ($deposits->findActiveSourcesForAccount((int)$account->id) as $source) {
-            $rule = $this->matchingRule($source, $crashId, $account);
-            if ($rule !== null) {
-                $copies[] = $this->synchronizeEligibleSource(
-                    $source,
-                    $crashId,
-                    $rule,
-                );
-            } else {
-                $this->removeShare((int)$source->id, $crashId);
-            }
+            $copies[] = $this->synchronizeEligibleSource($source, $crashId);
         }
 
         return $copies;
@@ -85,13 +94,11 @@ final class CrashBookmarkSynchronizer
     /**
      * @param \App\Model\Entity\Deposit $source Source deposit.
      * @param int $crashId Crash ID.
-     * @param \App\Model\Entity\ShareIncludeRule $rule Matching share rule.
      * @return \App\Model\Entity\Deposit
      */
     private function synchronizeEligibleSource(
         Deposit $source,
         int $crashId,
-        ShareIncludeRule $rule,
     ): Deposit {
         /** @var \App\Model\Table\DepositsTable $deposits */
         $deposits = TableRegistry::getTableLocator()->get('Deposits');
@@ -114,7 +121,7 @@ final class CrashBookmarkSynchronizer
         );
         if ($copy !== null) {
             if ($this->isOlderOrEqual($source, $copy)) {
-                $this->saveShare($source, $crashId, $copy, $rule);
+                $this->saveShare($source, $crashId, $copy);
 
                 return $copy;
             }
@@ -151,7 +158,7 @@ final class CrashBookmarkSynchronizer
         ];
         $deposits->patchEntity($copy, $values);
         $saved = $deposits->saveOrFail($copy);
-        $this->saveShare($source, $crashId, $saved, $rule);
+        $this->saveShare($source, $crashId, $saved);
         (new CrashBookmarkAccessService())->publishCrashCopy($saved);
 
         return $saved;
@@ -181,99 +188,14 @@ final class CrashBookmarkSynchronizer
 
     /**
      * @param \App\Model\Entity\Deposit $source Source deposit.
-     * @param \App\Model\Entity\ShareIncludeRule $rule Include rule.
-     * @return bool
-     */
-    private function ruleMatches(
-        Deposit $source,
-        ShareIncludeRule $rule,
-    ): bool {
-        if ($rule->target_type === 'everything') {
-            return true;
-        }
-        if ($rule->target_type === 'source') {
-            return (int)$rule->source_deposit_id === (int)$source->id;
-        }
-        if (!in_array($rule->target_type, ['body', 'location', 'system'], true)) {
-            return false;
-        }
-        /** @var \App\Model\Table\BodiesTable $bodies */
-        $bodies = TableRegistry::getTableLocator()->get('Bodies');
-        /** @var \App\Model\Entity\Body $body */
-        $body = $bodies->get((int)$source->body_record_id);
-        if ($rule->target_type === 'system') {
-            return $this->systemMatches($body, $rule);
-        }
-        if ((int)$rule->body_record_id !== (int)$source->body_record_id) {
-            return false;
-        }
-
-        return $rule->target_type !== 'location'
-            || (int)$rule->location_key === (int)$source->location;
-    }
-
-    /**
-     * Select one matching rule. Specific rules win over broader rules.
-     *
-     * @param \App\Model\Entity\Deposit $source Source deposit.
-     * @param int $crashId Crash ID.
-     * @param \App\Model\Entity\Account $account Source owner.
-     * @return \App\Model\Entity\ShareIncludeRule|null
-     */
-    private function matchingRule(
-        Deposit $source,
-        int $crashId,
-        Account $account,
-    ): ?ShareIncludeRule {
-        /** @var \App\Model\Table\ShareIncludeRulesTable $rules */
-        $rules = TableRegistry::getTableLocator()->get('ShareIncludeRules');
-        $rows = $rules->find()
-            ->where([
-                'crash_id' => $crashId,
-                'account_id' => $account->id,
-            ])
-            ->orderBy(['id' => 'ASC'])
-            ->all()
-            ->toList();
-        $priority = [
-            'source' => 1,
-            'location' => 2,
-            'body' => 3,
-            'system' => 4,
-            'everything' => 5,
-        ];
-        $matching = array_values(array_filter(
-            $rows,
-            fn(ShareIncludeRule $rule): bool => $this->ruleMatches(
-                $source,
-                $rule,
-            ),
-        ));
-        usort(
-            $matching,
-            static fn(
-                ShareIncludeRule $left,
-                ShareIncludeRule $right,
-            ): int => $priority[$left->target_type]
-                    <=> $priority[$right->target_type]
-                ?: ((int)$left->id <=> (int)$right->id),
-        );
-
-        return $matching[0] ?? null;
-    }
-
-    /**
-     * @param \App\Model\Entity\Deposit $source Source deposit.
      * @param int $crashId Crash ID.
      * @param \App\Model\Entity\Deposit $copy Crash deposit.
-     * @param \App\Model\Entity\ShareIncludeRule $rule Matching rule.
      * @return void
      */
     private function saveShare(
         Deposit $source,
         int $crashId,
         Deposit $copy,
-        ShareIncludeRule $rule,
     ): void {
         /** @var \App\Model\Table\CrashDepositSharesTable $shares */
         $shares = TableRegistry::getTableLocator()->get('CrashDepositShares');
@@ -289,54 +211,14 @@ final class CrashBookmarkSynchronizer
                 'source_deposit_id' => $source->id,
                 'crash_id' => $crashId,
                 'crash_deposit_id' => $copy->id,
-                'share_include_rule_id' => $rule->id,
             ]);
         } else {
             $shares->patchEntity($share, [
                 'source_deposit_id' => $source->id,
                 'crash_id' => $crashId,
                 'crash_deposit_id' => $copy->id,
-                'share_include_rule_id' => $rule->id,
             ]);
         }
         $shares->saveOrFail($share);
-    }
-
-    /**
-     * @param int $sourceId Source deposit ID.
-     * @param int $crashId Crash ID.
-     * @return void
-     */
-    private function removeShare(int $sourceId, int $crashId): void
-    {
-        TableRegistry::getTableLocator()
-            ->get('CrashDepositShares')
-            ->deleteAll([
-                'source_deposit_id' => $sourceId,
-                'crash_id' => $crashId,
-            ]);
-    }
-
-    /**
-     * @param \App\Model\Entity\Body $body Source body.
-     * @param \App\Model\Entity\ShareIncludeRule $rule Include rule.
-     * @return bool
-     */
-    private function systemMatches(
-        Body $body,
-        ShareIncludeRule $rule,
-    ): bool {
-        $system = $body->get('system_record');
-        if ($system === null) {
-            return false;
-        }
-        if ($system->system_address !== null) {
-            return $rule->system_address !== null
-                && (int)$rule->system_address === (int)$system->system_address;
-        }
-
-        return $rule->system_name !== null
-            && $rule->system_address === null
-            && $rule->system_name === $system->name;
     }
 }
