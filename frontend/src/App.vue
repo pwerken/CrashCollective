@@ -2246,20 +2246,29 @@ onUnmounted(() => {
           <p v-else-if="crashes.length === 0" class="muted">
             You do not belong to a crash yet.
           </p>
-          <div v-else class="crash-list">
-            <button
-              v-for="crash in crashes"
-              :key="crash.id"
-              type="button"
-              class="crash-choice"
-              @click="selectCrash(crash)"
-            >
-              <span class="crash-choice-name">{{ crash.name }}</span>
-              <span class="role-badge">{{ crash.role }}</span>
-              <span v-if="crash.description" class="crash-choice-description">
-                {{ crash.description }}
-              </span>
-            </button>
+          <div v-else class="table-wrap">
+            <table class="bookmark-table crash-table">
+              <thead>
+                <tr>
+                  <th>Crash</th>
+                  <th>Description</th>
+                  <th>Role</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="crash in crashes" :key="crash.id">
+                  <td>{{ crash.name }}</td>
+                  <td>{{ crash.description || 'No description.' }}</td>
+                  <td><span class="role-badge">{{ crash.role }}</span></td>
+                  <td>
+                    <button type="button" @click="selectCrash(crash)">
+                      Open
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </template>
 
@@ -2291,21 +2300,35 @@ onUnmounted(() => {
           <p v-else-if="publicCrashes.length === 0" class="muted">
             No public crashes match this search.
           </p>
-          <div v-else class="crash-discovery-list">
-            <article v-for="crash in publicCrashes" :key="crash.id">
-              <div>
-                <h3>{{ crash.name }}</h3>
-                <p v-if="crash.description">{{ crash.description }}</p>
-                <p v-else class="muted">No description.</p>
-              </div>
-              <button
-                type="button"
-                :disabled="joiningCrashId !== null"
-                @click="submitPublicJoin(crash)"
-              >
-                {{ joiningCrashId === crash.id ? 'Joining...' : 'Request to join' }}
-              </button>
-            </article>
+          <div v-else class="table-wrap">
+            <table class="bookmark-table crash-table">
+              <thead>
+                <tr>
+                  <th>Crash</th>
+                  <th>Description</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="crash in publicCrashes" :key="crash.id">
+                  <td>{{ crash.name }}</td>
+                  <td>{{ crash.description || 'No description.' }}</td>
+                  <td>
+                    <button
+                      type="button"
+                      :disabled="joiningCrashId !== null"
+                      @click="submitPublicJoin(crash)"
+                    >
+                      {{
+                        joiningCrashId === crash.id
+                          ? 'Joining...'
+                          : 'Request to join'
+                      }}
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           </div>
           <div class="pagination">
             <button

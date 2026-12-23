@@ -637,45 +637,14 @@ button:disabled {
   font: inherit;
 }
 
-.crash-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: 0.75rem;
+.crash-table td:last-child {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
 }
 
-.crash-choice {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.35rem 0.75rem;
-  width: 100%;
-  margin: 0;
-  padding: 1rem;
-  border: 1px solid var(--ed-border);
-  border-radius: 0.75rem;
-  color: var(--ed-text);
-  background: rgb(12 12 12 / 72%);
-  text-align: left;
-}
-
-.crash-choice:hover,
-.crash-choice.active {
-  border-color: var(--ed-orange);
-  background: rgb(255 122 0 / 10%);
-}
-
-.crash-choice-name {
-  overflow: hidden;
-  font-size: 1rem;
-  font-weight: 700;
-  text-overflow: ellipsis;
-}
-
-.crash-choice-description {
-  grid-column: 1 / -1;
-  color: var(--ed-muted);
-  font-size: 0.85rem;
-  font-weight: 400;
-  line-height: 1.4;
+.crash-table td:last-child button {
+  margin-left: 0;
 }
 
 .role-badge {
