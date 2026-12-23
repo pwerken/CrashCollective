@@ -472,11 +472,6 @@ async function openAccountJoinRequests(): Promise<void> {
   await loadAccountJoinRequests();
 }
 
-async function closeSettings(): Promise<void> {
-  pendingCrashAction.value = null;
-  await openOverview();
-}
-
 async function loadOverview(): Promise<void> {
   loadingOverview.value = true;
   error.value = '';
@@ -2786,9 +2781,6 @@ onUnmounted(() => clearTimeout(refreshTimer));
             <p class="section-kicker">Account</p>
             <h2>Preferences</h2>
           </div>
-          <button type="button" class="secondary" @click="closeSettings">
-            Back to overview
-          </button>
         </div>
 
         <form class="settings-card" @submit.prevent="savePreferences">
@@ -2813,7 +2805,7 @@ onUnmounted(() => clearTimeout(refreshTimer));
         </form>
 
         <section class="settings-card" aria-labelledby="plugin-key-heading">
-          <div class="settings-heading">
+          <div class="settings-heading plugin-key-heading">
             <div>
               <p class="section-kicker">RhinoSpotter</p>
               <h2 id="plugin-key-heading">Plugin access key</h2>

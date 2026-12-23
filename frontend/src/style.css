@@ -826,6 +826,18 @@ button:disabled {
   margin: 0;
 }
 
+.plugin-key-heading > div {
+  min-width: 0;
+}
+
+.plugin-key-heading h2 {
+  white-space: nowrap;
+}
+
+.plugin-key-heading .key-status {
+  flex: 0 0 auto;
+}
+
 .settings-actions {
   display: flex;
   justify-content: flex-end;
