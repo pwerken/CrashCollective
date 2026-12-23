@@ -162,13 +162,16 @@ class DevelopmentDataSeed extends BaseSeed
             ],
         ];
         $this->table('systems')->insertOrSkip($systems)->save();
-        $systemIds = [];
         foreach ($systems as $system) {
             $row = $this->fetchRow(
-                'SELECT id FROM systems WHERE system_address = '
+                'SELECT system_address FROM systems WHERE system_address = '
                 . $system['system_address'],
             );
-            $systemIds[$system['system_address']] = (int)$row['id'];
+            if ($row === false) {
+                throw new RuntimeException(
+                    "Seed system {$system['name']} was not created.",
+                );
+            }
         }
         $bodies = [
             [
@@ -178,7 +181,7 @@ class DevelopmentDataSeed extends BaseSeed
                 'body_id' => 17,
                 'body' => 'HIP 104941 4',
                 'radius' => 1870000.0,
-                'system_id' => $systemIds[7500720955275],
+                'system_address' => 7500720955275,
             ],
             [
                 'identity_key' => 'seed-col-173-a1',
@@ -187,7 +190,7 @@ class DevelopmentDataSeed extends BaseSeed
                 'body_id' => 8,
                 'body' => 'Col 173 Sector LY-Q d5-13 A 1',
                 'radius' => 1870000.0,
-                'system_id' => $systemIds[10477373803],
+                'system_address' => 10477373803,
             ],
             [
                 'identity_key' => 'seed-eol-prou-ix-t-d3-1',
@@ -196,7 +199,7 @@ class DevelopmentDataSeed extends BaseSeed
                 'body_id' => 5,
                 'body' => 'Eol Prou RS-T d3-94 5',
                 'radius' => 1870000.0,
-                'system_id' => $systemIds[11236781129979],
+                'system_address' => 11236781129979,
             ],
         ];
         $this->table('bodies')->insertOrSkip($bodies)->save();
