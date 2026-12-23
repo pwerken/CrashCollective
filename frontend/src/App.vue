@@ -2207,9 +2207,6 @@ onUnmounted(() => {
               <p class="section-kicker">Public discovery</p>
               <h2 id="discover-crashes-heading">Discover and join a crash</h2>
             </div>
-            <button type="button" class="secondary" @click="openCrashList">
-              Back to your crashes
-            </button>
           </div>
 
           <form class="crash-search" @submit.prevent>
@@ -2278,9 +2275,6 @@ onUnmounted(() => {
               <p class="section-kicker">Membership</p>
               <h2 id="account-join-requests-heading">My join requests</h2>
             </div>
-            <button type="button" class="secondary" @click="openCrashList">
-              Back to your crashes
-            </button>
           </div>
           <h3>Join with a code</h3>
           <p>
