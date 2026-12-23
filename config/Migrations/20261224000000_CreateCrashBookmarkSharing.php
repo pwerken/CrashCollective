@@ -24,7 +24,6 @@ class CreateCrashBookmarkSharing extends BaseMigration
             ->addColumn('crash_id', 'integer')
             ->addColumn('account_id', 'integer')
             ->addColumn('share_everything', 'boolean', ['default' => false])
-            ->addColumn('attribution_override', 'boolean', ['null' => true])
             ->addForeignKey('crash_id', 'crashes', 'id', ['delete' => 'CASCADE'])
             ->addForeignKey('account_id', 'accounts', 'id', ['delete' => 'CASCADE'])
             ->create();

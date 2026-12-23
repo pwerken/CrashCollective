@@ -14,7 +14,6 @@ class CreateInitialSchema extends BaseMigration
     {
         $this->table('accounts')
             ->addColumn('frontier_subject', 'string', ['limit' => 255])
-            ->addColumn('attribution_enabled', 'boolean', ['default' => false])
             ->addColumn('commander_display_name', 'string', ['limit' => 255, 'null' => true])
             ->addColumn('plugin_key_ciphertext', 'text', ['null' => true])
             ->addColumn('plugin_key_digest', 'string', ['limit' => 255, 'null' => true])

@@ -62,7 +62,6 @@ type ProblemResponse = {
 type Account = {
   id: number;
   commander_display_name: string | null;
-  attribution_enabled: boolean;
 };
 
 type CrashRole = 'owner' | 'moderator' | 'member';
@@ -129,7 +128,6 @@ type CrashJoinRequest = {
 
 type CrashSharing = {
   share_everything: boolean;
-  attribution_override: boolean | null;
 };
 
 type ShareIncludeRule = {
@@ -196,7 +194,6 @@ const changingPluginKey = ref(false);
 const pluginKey = ref<PluginAccessKey | null>(null);
 const showPluginKey = ref(false);
 const commanderDisplayName = ref('');
-const attributionEnabled = ref(false);
 const pendingCrashAction = ref<PendingCrashAction | null>(null);
 const systemQuery = ref('');
 const filters = ref({
@@ -346,7 +343,6 @@ function csrfToken(): string {
 
 function resetSettings(accountData: Account | null, clearPluginKey = true): void {
   commanderDisplayName.value = accountData?.commander_display_name ?? '';
-  attributionEnabled.value = accountData?.attribution_enabled ?? false;
   if (clearPluginKey) {
     pluginKey.value = null;
     showPluginKey.value = false;
@@ -1448,15 +1444,10 @@ async function savePreferences(): Promise<void> {
     error.value = 'The commander display name cannot be blank.';
     return;
   }
-  const update: {
-    attribution_enabled: boolean;
-    commander_display_name?: string;
-  } = {
-    attribution_enabled: attributionEnabled.value,
-  };
-  if (nextName !== '') {
-    update.commander_display_name = nextName;
+  if (nextName === '') {
+    return;
   }
+  const update = { commander_display_name: nextName };
 
   savingPreferences.value = true;
   error.value = '';
@@ -3019,7 +3010,8 @@ onUnmounted(() => clearTimeout(refreshTimer));
             <p>
               Bookmarks stay private until you share everything or add an
               include rule. Turning sharing off retains copies already shared.
-              Attribution changes apply only to future shares.
+              RhinoSpotter controls whether each upload includes the commander
+              name or anonymous attribution.
             </p>
             <p v-if="loadingCrashSharing" class="muted">
               Loading sharing settings...
@@ -3035,14 +3027,6 @@ onUnmounted(() => clearTimeout(refreshTimer));
                   type="checkbox"
                 >
                 Share all my existing and future bookmarks
-              </label>
-              <label>
-                Attribution
-                <select v-model="crashSharing.attribution_override">
-                  <option :value="null">Use account preference</option>
-                  <option :value="false">Anonymous</option>
-                  <option :value="true">Commander name</option>
-                </select>
               </label>
               <div class="settings-actions">
                 <button type="submit" :disabled="savingCrashSharing">
@@ -3195,10 +3179,6 @@ onUnmounted(() => clearTimeout(refreshTimer));
               autocomplete="nickname"
               :required="pendingCrashAction !== null || account?.commander_display_name !== null"
             >
-          </label>
-          <label class="checkbox-label">
-            <input v-model="attributionEnabled" type="checkbox">
-            Include my commander name on future crash shares.
           </label>
           <div class="settings-actions">
             <button type="submit" :disabled="savingPreferences">

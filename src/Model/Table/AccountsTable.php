@@ -43,8 +43,7 @@ class AccountsTable extends Table
             ->maxLength('frontier_subject', 255)
             ->requirePresence('frontier_subject', 'create')
             ->allowEmptyString('commander_display_name')
-            ->maxLength('commander_display_name', 255)
-            ->boolean('attribution_enabled');
+            ->maxLength('commander_display_name', 255);
     }
 
     /**

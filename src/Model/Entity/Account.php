@@ -8,7 +8,6 @@ use Cake\ORM\Entity;
 /**
  * @property int $id
  * @property string $frontier_subject
- * @property bool $attribution_enabled
  * @property string|null $commander_display_name
  * @property string|null $plugin_key_ciphertext
  * @property string|null $plugin_key_digest

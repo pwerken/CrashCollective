@@ -2293,8 +2293,7 @@
         "type": "object",
         "required": [
           "id",
-          "commander_display_name",
-          "attribution_enabled"
+          "commander_display_name"
         ],
         "additionalProperties": false,
         "properties": {
@@ -2308,9 +2307,6 @@
               "null"
             ],
             "maxLength": 255
-          },
-          "attribution_enabled": {
-            "type": "boolean"
           }
         }
       },
@@ -2323,9 +2319,6 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 255
-          },
-          "attribution_enabled": {
-            "type": "boolean"
           }
         }
       },
@@ -3330,18 +3323,11 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "share_everything",
-          "attribution_override"
+          "share_everything"
         ],
         "properties": {
           "share_everything": {
             "type": "boolean"
-          },
-          "attribution_override": {
-            "type": [
-              "boolean",
-              "null"
-            ]
           }
         }
       },

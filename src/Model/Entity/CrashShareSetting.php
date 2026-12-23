@@ -6,7 +6,7 @@ namespace App\Model\Entity;
 use Cake\ORM\Entity;
 
 /**
- * Represents one account's share-all and attribution settings in one crash.
+ * Represents one account's sharing setting in one crash.
  *
  * Eligibility evaluation and crash copy updates belong to sharing workflows.
  */
@@ -20,6 +20,5 @@ class CrashShareSetting extends Entity
         'crash_id' => true,
         'account_id' => true,
         'share_everything' => true,
-        'attribution_override' => true,
     ];
 }

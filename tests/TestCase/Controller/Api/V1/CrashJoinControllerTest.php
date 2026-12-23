@@ -662,7 +662,6 @@ class CrashJoinControllerTest extends TestCase
         return [
             'frontier_subject' => $subject,
             'commander_display_name' => str_replace('-subject', '', $subject),
-            'attribution_enabled' => false,
             'plugin_feed_revision' => 0,
             'created_at' => $timestamp,
             'updated_at' => $timestamp,

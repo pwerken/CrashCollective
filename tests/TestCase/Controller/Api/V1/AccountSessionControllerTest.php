@@ -25,7 +25,6 @@ class AccountSessionControllerTest extends TestCase
         $connection = ConnectionManager::get('test');
         $connection->insert('accounts', [
             'frontier_subject' => self::SUBJECT,
-            'attribution_enabled' => false,
             'plugin_feed_revision' => 0,
             'created_at' => date('Y-m-d H:i:s'),
             'updated_at' => date('Y-m-d H:i:s'),
@@ -98,7 +97,6 @@ class AccountSessionControllerTest extends TestCase
         $this->enableCsrfToken();
         $update = [
             'commander_display_name' => 'Session Commander',
-            'attribution_enabled' => true,
         ];
         $this->contract->assertRequest($this, '/account', 'patch', $update);
         $this->jsonPatch('/api/v1/account', $update);
@@ -109,8 +107,6 @@ class AccountSessionControllerTest extends TestCase
             'Session Commander',
             $this->responseBody()['data']['commander_display_name'],
         );
-        $this->assertTrue($this->responseBody()['data']['attribution_enabled']);
-
         $this->jsonPatch('/api/v1/account', [
             'commander_display_name' => ' ',
         ]);
@@ -123,7 +119,7 @@ class AccountSessionControllerTest extends TestCase
         $this->assertSame('Session Commander', $account->commander_display_name);
 
         $invalidUpdate = [
-            'email' => 'replacement@example.test',
+            'attribution_enabled' => true,
         ];
         $this->contract->assertInvalidRequest(
             $this,

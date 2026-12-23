@@ -27,7 +27,7 @@ Successful single-resource responses use `{"data": ...}`. Cursor-paged collectio
 
 The main representations are:
 
-- **Account:** `id`, `commander_display_name`, and `attribution_enabled`. Never return Frontier subjects or stored plugin-key material.
+- **Account:** `id` and `commander_display_name`. Never return Frontier subjects or stored plugin-key material.
 - **Crash:** `id`, `name`, `description`, `is_public`, and the current player's role when authenticated.
 - **Membership:** `account_id`, `role`, and `created_at`.
 - **Bookmark:** stable `id`, `deposit_type`, optional `crash_id`, system and body identity, `location_key`, typed bookmark fields, and display attribution. Keep source and crash deposits separate.
@@ -51,7 +51,7 @@ The main representations are:
 | `DELETE /api/v1/session` | Sign out and invalidate the current session. |
 | `GET /api/v1/overview` | Return account bookmark counts, synchronization status, plugin-key status, and recent bookmarks. |
 | `GET /api/v1/account` | Return the current player's account profile and preferences. |
-| `PATCH /api/v1/account` | Update allowed profile fields, including the account-wide attribution preference. |
+| `PATCH /api/v1/account` | Update the commander display name. |
 | `DELETE /api/v1/account` | Delete the authenticated account and its data when the player owns no crashes. |
 | `GET /api/v1/account/plugin-access-key` | Return the current plugin access key. Return `404` when no key exists. |
 | `POST /api/v1/account/plugin-access-key` | Issue a key when none exists. Return `409 Conflict` when a key exists. Return the plaintext key only in this response. |
@@ -121,7 +121,7 @@ Join requests accept `{"method": "public"}` or `{"method": "token", "token": "..
 | `DELETE /api/v1/bookmarks/{depositId}` | Remove the current player's source bookmark. Do not allow this method on crash bookmarks. |
 | `GET /api/v1/bookmark-facets` | List contextual values for bookmark filter controls. |
 | `GET /api/v1/crashes/{crashId}/sharing` | Read the current player's sharing settings for that crash. |
-| `PUT /api/v1/crashes/{crashId}/sharing` | Replace the current player's `share_everything` and attribution override settings. |
+| `PUT /api/v1/crashes/{crashId}/sharing` | Replace the current player's `share_everything` setting. |
 | `GET /api/v1/crashes/{crashId}/sharing/include-rules` | List the current player's include rules for that crash. |
 | `POST /api/v1/crashes/{crashId}/sharing/include-rules` | Add a system, body, location, or source-bookmark include rule. |
 | `DELETE /api/v1/crashes/{crashId}/sharing/include-rules/{ruleId}` | Remove an include rule. |
@@ -132,7 +132,7 @@ Bookmark browsing paginates systems with cursor pages. `GET /api/v1/bodies` and 
 
 `GET /api/v1/bookmark-facets` returns distinct commodity, density, amount, and rig values that match the current scope and other selected filters. Each facet omits its own current filter so the control can offer another compatible value. Facet responses contain values, not bookmark rows.
 
-An include-rule request has `target_type` and the matching target field: system identity, `body_id`, `body_id` plus `location_key`, or `source_deposit_id`. Sharing settings accept `share_everything` and `attribution_override`.
+An include-rule request has `target_type` and the matching target field: system identity, `body_id`, `body_id` plus `location_key`, or `source_deposit_id`. Sharing settings accept `share_everything`.
 
 When an include rule is added or removed, apply the resulting sharing decision to existing source bookmarks as well as future uploads. If sharing stops, retain any crash deposit already created.
 

@@ -96,19 +96,38 @@ class CrashSharingControllerTest extends TestCase
         $this->assertContractResponse('/crashes/{crashId}/sharing', 'get', 200);
         $this->assertSame([
             'share_everything' => false,
-            'attribution_override' => null,
         ], $this->responseBody()['data']);
+
+        $invalidSettings = [
+            'share_everything' => true,
+            'attribution_override' => true,
+        ];
+        $this->contract->assertInvalidRequest(
+            $this,
+            '/crashes/{crashId}/sharing',
+            'put',
+            $invalidSettings,
+        );
+        $this->putJson(
+            "/api/v1/crashes/{$this->crashId}/sharing",
+            $invalidSettings,
+        );
+        $this->assertResponseCode(422);
+        $this->assertContractResponse(
+            '/crashes/{crashId}/sharing',
+            'put',
+            422,
+        );
 
         $this->putJson("/api/v1/crashes/{$this->crashId}/sharing", [
             'share_everything' => true,
-            'attribution_override' => null,
         ]);
         $this->assertResponseOk();
         $this->assertContractResponse('/crashes/{crashId}/sharing', 'put', 200);
         $this->assertSame(1, $this->crashCopyCount($this->crashId));
         $this->assertSame(0, $this->crashCopyCount($this->otherCrashId));
         $copy = $this->copyForSource($sourceOneId, $this->crashId);
-        $this->assertSame('anonymous', $copy['commander']);
+        $this->assertSame('Sharing Test Commander', $copy['commander']);
         $this->assertSame('Monazite', $copy['material']);
         $this->assertNull($copy['payload_snapshot']);
         $copyId = $this->latestCrashCopyId($this->crashId);
@@ -126,7 +145,10 @@ class CrashSharingControllerTest extends TestCase
         $this->assertCount(1, $page['deposits']);
         $this->assertSame($copyId, $page['deposits'][0]['id']);
         $this->assertSame('Monazite', $page['deposits'][0]['material']);
-        $this->assertSame('anonymous', $page['deposits'][0]['spotted_by']);
+        $this->assertSame(
+            'Sharing Test Commander',
+            $page['deposits'][0]['spotted_by'],
+        );
         $this->assertSame('Sharing Test Body', $page['deposits'][0]['body']);
         $ownerPage = $feedEvents->pageAfter($this->accountId, 0);
         $this->assertCount(2, $ownerPage['deposits']);
@@ -148,7 +170,6 @@ class CrashSharingControllerTest extends TestCase
 
         $this->putJson("/api/v1/crashes/{$this->crashId}/sharing", [
             'share_everything' => false,
-            'attribution_override' => null,
         ]);
         $this->assertResponseOk();
         $this->uploadDeposit(103, 'Painite');
@@ -161,7 +182,6 @@ class CrashSharingControllerTest extends TestCase
         $sourceId = $source['deposits'][0]['id'];
         $this->putJson("/api/v1/crashes/{$this->crashId}/sharing", [
             'share_everything' => false,
-            'attribution_override' => true,
         ]);
 
         $this->postJson(
@@ -224,24 +244,13 @@ class CrashSharingControllerTest extends TestCase
         $this->assertResponseCode(404);
     }
 
-    public function testAttributionPreferenceChangesDoNotRewriteExistingCopies(): void
+    public function testUploadedAttributionControlsCrashCopies(): void
     {
         $source = $this->uploadDeposit(501, 'Monazite');
         $sourceId = $source['deposits'][0]['id'];
         $this->putJson("/api/v1/crashes/{$this->crashId}/sharing", [
             'share_everything' => true,
-            'attribution_override' => true,
         ]);
-        $this->assertSame(
-            'Sharing Test Commander',
-            $this->copyForSource($sourceId, $this->crashId)['commander'],
-        );
-
-        $this->putJson("/api/v1/crashes/{$this->crashId}/sharing", [
-            'share_everything' => true,
-            'attribution_override' => false,
-        ]);
-        $this->assertResponseOk();
         $this->assertSame(
             'Sharing Test Commander',
             $this->copyForSource($sourceId, $this->crashId)['commander'],
@@ -251,38 +260,18 @@ class CrashSharingControllerTest extends TestCase
             501,
             'Monazite',
             '2026-12-23 12:00:00',
+            commander: 'anonymous',
         );
         $this->assertSame(
             'anonymous',
             $this->copyForSource($sourceId, $this->crashId)['commander'],
         );
 
-        $this->uploadDeposit(502, 'Bromellite');
+        $this->uploadDeposit(502, 'Bromellite', commander: 'anonymous');
         $this->assertSame(
             'anonymous',
             $this->copyForSource(
                 $this->sourceId(self::ACCOUNT_SUBJECT, 502),
-                $this->crashId,
-            )['commander'],
-        );
-    }
-
-    public function testAccountAttributionPreferenceSuppliesFutureCrashOverrides(): void
-    {
-        $accounts = $this->getTableLocator()->get('Accounts');
-        $account = $accounts->get($this->accountId);
-        $accounts->patchEntity($account, ['attribution_enabled' => true]);
-        $accounts->saveOrFail($account);
-        $this->putJson("/api/v1/crashes/{$this->crashId}/sharing", [
-            'share_everything' => true,
-            'attribution_override' => null,
-        ]);
-        $source = $this->uploadDeposit(601, 'Monazite');
-
-        $this->assertSame(
-            'Sharing Test Commander',
-            $this->copyForSource(
-                $source['deposits'][0]['id'],
                 $this->crashId,
             )['commander'],
         );
@@ -374,6 +363,7 @@ class CrashSharingControllerTest extends TestCase
         ?float $radius = 500000,
         int $bodyId = 12,
         string $pluginBodyName = 'Sharing Test Body',
+        string $commander = 'Sharing Test Commander',
     ): array {
         return (new RhinoSpotterUploadService())->upload(
             $this->accountEntity(self::ACCOUNT_SUBJECT),
@@ -386,6 +376,7 @@ class CrashSharingControllerTest extends TestCase
                 $radius,
                 $bodyId,
                 $pluginBodyName,
+                $commander,
             )],
         );
     }
@@ -427,6 +418,7 @@ class CrashSharingControllerTest extends TestCase
         ?float $radius = 500000,
         int $bodyId = 12,
         string $pluginBodyName = 'Sharing Test Body',
+        string $commander = 'Sharing Test Commander',
     ): array {
         return [
             'id' => $id,
@@ -435,7 +427,7 @@ class CrashSharingControllerTest extends TestCase
             'body_id' => $bodyId,
             'body' => $pluginBodyName,
             'location' => 3,
-            'commander' => 'Sharing Test Commander',
+            'commander' => $commander,
             'latitude' => $latitude,
             'longitude' => $longitude,
             'planet_radius' => $radius,
@@ -561,14 +553,12 @@ class CrashSharingControllerTest extends TestCase
     {
         $this->putJson("/api/v1/crashes/{$this->crashId}/sharing", [
             'share_everything' => true,
-            'attribution_override' => null,
         ]);
         $this->assertResponseOk();
 
         $this->session(['CrashCollective.account_id' => $this->otherAccountId]);
         $this->putJson("/api/v1/crashes/{$this->crashId}/sharing", [
             'share_everything' => true,
-            'attribution_override' => null,
         ]);
         $this->assertResponseOk();
         $this->session(['CrashCollective.account_id' => $this->accountId]);
@@ -584,7 +574,6 @@ class CrashSharingControllerTest extends TestCase
         return [
             'frontier_subject' => $subject,
             'commander_display_name' => str_replace('-subject', '', $subject),
-            'attribution_enabled' => false,
             'plugin_feed_revision' => 0,
             'created_at' => $timestamp,
             'updated_at' => $timestamp,

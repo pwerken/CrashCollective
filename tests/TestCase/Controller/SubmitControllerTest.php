@@ -46,7 +46,6 @@ class SubmitControllerTest extends TestCase
         );
         $connection->insert('accounts', [
             'frontier_subject' => self::ACCOUNT_SUBJECT,
-            'attribution_enabled' => false,
             'commander_display_name' => 'Test Commander',
             'created_at' => '2026-12-20 00:00:00',
             'updated_at' => '2026-12-20 00:00:00',
@@ -553,7 +552,6 @@ class SubmitControllerTest extends TestCase
         $connection = ConnectionManager::get('test');
         $connection->insert('accounts', [
             'frontier_subject' => self::SECOND_ACCOUNT_SUBJECT,
-            'attribution_enabled' => false,
             'commander_display_name' => 'Second Commander',
             'created_at' => '2026-12-20 00:00:00',
             'updated_at' => '2026-12-20 00:00:00',

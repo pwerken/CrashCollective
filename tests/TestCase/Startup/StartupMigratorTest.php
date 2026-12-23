@@ -52,6 +52,14 @@ class StartupMigratorTest extends TestCase
             $this->assertContains('frontier_subject', $accountColumns);
             $this->assertNotContains('email', $accountColumns);
             $this->assertNotContains('password_hash', $accountColumns);
+            $this->assertNotContains('attribution_enabled', $accountColumns);
+            $sharingColumns = array_column(
+                $connection
+                    ->execute('PRAGMA table_info(crash_share_settings)')
+                    ->fetchAll('assoc'),
+                'name',
+            );
+            $this->assertNotContains('attribution_override', $sharingColumns);
             $depositColumns = array_column(
                 $connection->execute('PRAGMA table_info(deposits)')->fetchAll('assoc'),
                 'type',
@@ -69,7 +77,6 @@ class StartupMigratorTest extends TestCase
 
             $connection->insert('accounts', [
                 'frontier_subject' => 'startup-retained-subject',
-                'attribution_enabled' => 0,
                 'created_at' => '2026-12-20 00:00:00',
                 'updated_at' => '2026-12-20 00:00:00',
             ]);

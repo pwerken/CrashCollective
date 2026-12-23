@@ -50,10 +50,10 @@ class AccountsController extends AppController
                 'message' => 'The request shall contain an account object with a field to update.',
             ]]);
         }
-        $allowed = array_intersect_key($data, array_flip([
-            'commander_display_name',
-            'attribution_enabled',
-        ]));
+        $allowed = array_intersect_key(
+            $data,
+            array_flip(['commander_display_name']),
+        );
         if (count($allowed) !== count($data)) {
             return $this->validationProblem([[
                 'field' => 'account',
@@ -104,7 +104,6 @@ class AccountsController extends AppController
         return [
             'id' => $account->id,
             'commander_display_name' => $account->commander_display_name,
-            'attribution_enabled' => $account->attribution_enabled,
         ];
     }
 

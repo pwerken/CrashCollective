@@ -21,7 +21,7 @@ final class CrashSharingService
     /**
      * @param \App\Model\Entity\Account $account Current member.
      * @param int $crashId Crash ID.
-     * @return array{share_everything: bool, attribution_override: bool|null}
+     * @return array{share_everything: bool}
      */
     public function settings(Account $account, int $crashId): array
     {
@@ -38,7 +38,6 @@ final class CrashSharingService
 
         return [
             'share_everything' => (bool)$setting?->share_everything,
-            'attribution_override' => $setting?->attribution_override,
         ];
     }
 
@@ -46,14 +45,12 @@ final class CrashSharingService
      * @param \App\Model\Entity\Account $account Current member.
      * @param int $crashId Crash ID.
      * @param bool $shareEverything Share all.
-     * @param bool|null $attributionOverride Per-crash attribution.
-     * @return array{share_everything: bool, attribution_override: bool|null}
+     * @return array{share_everything: bool}
      */
     public function replaceSettings(
         Account $account,
         int $crashId,
         bool $shareEverything,
-        ?bool $attributionOverride,
     ): array {
         /** @var \App\Model\Table\CrashShareSettingsTable $settings */
         $settings = TableRegistry::getTableLocator()->get('CrashShareSettings');
@@ -62,7 +59,6 @@ final class CrashSharingService
                 $account,
                 $crashId,
                 $shareEverything,
-                $attributionOverride,
                 $settings,
             ): array {
                 $this->requireMember($account, $crashId);
@@ -77,12 +73,10 @@ final class CrashSharingService
                         'crash_id' => $crashId,
                         'account_id' => $account->id,
                         'share_everything' => $shareEverything,
-                        'attribution_override' => $attributionOverride,
                     ]);
                 } else {
                     $settings->patchEntity($setting, [
                         'share_everything' => $shareEverything,
-                        'attribution_override' => $attributionOverride,
                     ]);
                 }
                 $settings->saveOrFail($setting);
@@ -94,7 +88,6 @@ final class CrashSharingService
 
                 return [
                     'share_everything' => $shareEverything,
-                    'attribution_override' => $attributionOverride,
                 ];
             },
         );
@@ -159,7 +152,6 @@ final class CrashSharingService
                         'crash_id' => $crashId,
                         'account_id' => $account->id,
                         'share_everything' => false,
-                        'attribution_override' => null,
                     ]);
                     $settings->saveOrFail($setting);
                 }

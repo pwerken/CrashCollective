@@ -59,7 +59,6 @@ class SessionsController extends AppController
         return [
             'id' => $account->id,
             'commander_display_name' => $account->commander_display_name,
-            'attribution_enabled' => $account->attribution_enabled,
         ];
     }
 }

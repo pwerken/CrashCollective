@@ -81,7 +81,6 @@ class CrashSharingController extends AppController
                 $account,
                 $validId,
                 $values['share_everything'],
-                $values['attribution_override'],
             );
         } catch (CrashNotVisibleException $exception) {
             return $this->notFoundProblem($exception->getMessage());
@@ -209,8 +208,7 @@ class CrashSharingController extends AppController
     /**
      * @param mixed $data Request data.
      * @return \Cake\Http\Response|array{
-     *   share_everything: bool,
-     *   attribution_override: bool|null
+     *   share_everything: bool
      * }
      */
     private function settingValues(mixed $data): array|Response
@@ -218,12 +216,8 @@ class CrashSharingController extends AppController
         if (
             !is_array($data)
             || array_is_list($data)
-            || array_keys($data) !== ['share_everything', 'attribution_override']
+            || array_keys($data) !== ['share_everything']
             || !is_bool($data['share_everything'] ?? null)
-            || (
-                $data['attribution_override'] !== null
-                && !is_bool($data['attribution_override'])
-            )
         ) {
             return $this->validationProblem([[
                 'field' => 'sharing',
@@ -234,7 +228,6 @@ class CrashSharingController extends AppController
 
         return [
             'share_everything' => $data['share_everything'],
-            'attribution_override' => $data['attribution_override'],
         ];
     }
 

@@ -17,7 +17,6 @@ class DevelopmentDataSeed extends BaseSeed
             [
                 'frontier_subject' => 'development-owner',
                 'commander_display_name' => 'Demo Pathfinder',
-                'attribution_enabled' => true,
                 'plugin_feed_revision' => 0,
                 'created_at' => $timestamp,
                 'updated_at' => $timestamp,
@@ -25,7 +24,6 @@ class DevelopmentDataSeed extends BaseSeed
             [
                 'frontier_subject' => 'development-moderator',
                 'commander_display_name' => 'Demo Surveyor',
-                'attribution_enabled' => true,
                 'plugin_feed_revision' => 0,
                 'created_at' => $timestamp,
                 'updated_at' => $timestamp,
@@ -33,7 +31,6 @@ class DevelopmentDataSeed extends BaseSeed
             [
                 'frontier_subject' => 'development-member',
                 'commander_display_name' => 'Demo Prospector',
-                'attribution_enabled' => false,
                 'plugin_feed_revision' => 0,
                 'created_at' => $timestamp,
                 'updated_at' => $timestamp,
@@ -41,7 +38,6 @@ class DevelopmentDataSeed extends BaseSeed
             [
                 'frontier_subject' => 'development-outsider',
                 'commander_display_name' => 'Demo Explorer',
-                'attribution_enabled' => false,
                 'plugin_feed_revision' => 0,
                 'created_at' => $timestamp,
                 'updated_at' => $timestamp,

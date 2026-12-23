@@ -89,10 +89,7 @@ final class FrontierIdentityLinker
         }
 
         $account = $accounts->newEntity(
-            [
-                'frontier_subject' => $claims->subject,
-                'attribution_enabled' => false,
-            ],
+            ['frontier_subject' => $claims->subject],
             [
                 'accessibleFields' => [
                     'frontier_subject' => true,

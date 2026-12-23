@@ -10,7 +10,7 @@ The website shall help a player complete these tasks without exposing data befor
 - Browse, filter, group, inspect, and remove personal bookmarks.
 - Find shared bookmarks from current crashes.
 - Create, join, manage, and leave crashes.
-- Control bookmark sharing and attribution.
+- Control bookmark sharing.
 - Manage plugin credentials and account preferences.
 - Record and inspect location commodity data.
 - Request explicit body lookups and monitor their results.
@@ -202,9 +202,9 @@ Do not add invitation or account-search controls.
 Keep sharing controls inside the selected crash. Show the effective state in this order:
 
 1. Share everything switch.
-2. Attribution preference for this crash.
-3. Include rules by system, body, location, or bookmark.
-4. A clear explanation of how future and existing bookmarks are handled.
+2. Include rules by system, body, location, or bookmark.
+3. A clear explanation of how future and existing bookmarks are handled and
+   that RhinoSpotter controls uploaded attribution.
 
 An include rule shall display the selected scope, not only an internal ID. Removal of a rule shall explain that existing crash deposits remain.
 
@@ -213,7 +213,7 @@ An include rule shall display the selected scope, not only an internal ID. Remov
 The account area shall group:
 
 - Profile and display preferences.
-- Account-wide attribution preference.
+- RhinoSpotter attribution explanation.
 - Plugin access-key view, generation, and revocation.
 - Pending and failed plugin deposits.
 - Account deletion.

@@ -237,7 +237,6 @@ class PluginAccessKeysControllerTest extends TestCase
     {
         return [
             'frontier_subject' => $subject,
-            'attribution_enabled' => false,
             'plugin_feed_revision' => 0,
             'created_at' => '2026-12-22 10:00:00',
             'updated_at' => '2026-12-22 10:00:00',

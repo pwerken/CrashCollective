@@ -12,9 +12,9 @@ use Cake\ORM\TableRegistry;
 /**
  * Synchronizes eligible source deposits into independent crash copies.
  *
- * The synchronizer owns copy creation, copy update ordering, attribution,
- * and feed publication for one affected crash. Matching is delegated to the
- * matcher. Membership and sharing-rule management stay outside this class.
+ * The synchronizer owns copy creation, copy update ordering, and feed
+ * publication for one affected crash. Matching is delegated to the matcher.
+ * Membership and sharing-rule management stay outside this class.
  */
 final class CrashBookmarkSynchronizer
 {
@@ -38,7 +38,6 @@ final class CrashBookmarkSynchronizer
         foreach ($rows as $membership) {
             if ($this->eligible($source, (int)$membership->crash_id, $account)) {
                 $copies[] = $this->synchronizeEligibleSource(
-                    $account,
                     $source,
                     (int)$membership->crash_id,
                 );
@@ -58,7 +57,6 @@ final class CrashBookmarkSynchronizer
     public function synchronizeAccountCrash(
         Account $account,
         int $crashId,
-        bool $applyAttribution = false,
     ): array {
         /** @var \App\Model\Table\DepositsTable $deposits */
         $deposits = TableRegistry::getTableLocator()->get('Deposits');
@@ -66,10 +64,8 @@ final class CrashBookmarkSynchronizer
         foreach ($deposits->findActiveSourcesForAccount((int)$account->id) as $source) {
             if ($this->eligible($source, $crashId, $account)) {
                 $copies[] = $this->synchronizeEligibleSource(
-                    $account,
                     $source,
                     $crashId,
-                    $applyAttribution,
                 );
             }
         }
@@ -121,28 +117,16 @@ final class CrashBookmarkSynchronizer
     }
 
     /**
-     * @param \App\Model\Entity\Account $account Source owner.
      * @param \App\Model\Entity\Deposit $source Source deposit.
      * @param int $crashId Crash ID.
      * @return \App\Model\Entity\Deposit
      */
     private function synchronizeEligibleSource(
-        Account $account,
         Deposit $source,
         int $crashId,
-        bool $applyAttribution = true,
     ): Deposit {
         /** @var \App\Model\Table\DepositsTable $deposits */
         $deposits = TableRegistry::getTableLocator()->get('Deposits');
-        /** @var \App\Model\Table\CrashShareSettingsTable $settings */
-        $settings = TableRegistry::getTableLocator()->get('CrashShareSettings');
-        /** @var \App\Model\Entity\CrashShareSetting|null $setting */
-        $setting = $settings->find()
-            ->where([
-                'crash_id' => $crashId,
-                'account_id' => $account->id,
-            ])
-            ->first();
         /** @var \App\Model\Table\BodiesTable $bodies */
         $bodies = TableRegistry::getTableLocator()->get('Bodies');
         $body = $bodies->get((int)$source->body_record_id);
@@ -193,15 +177,8 @@ final class CrashBookmarkSynchronizer
             'updated_at' => $source->updated_at,
             'received_at' => $source->received_at,
             'payload_snapshot' => null,
+            'commander' => $source->commander,
         ];
-        $isNewCopy = $copy->isNew();
-        if ($isNewCopy || $applyAttribution) {
-            $attributionEnabled = $setting?->attribution_override
-                ?? (bool)$account->attribution_enabled;
-            $values['commander'] = $attributionEnabled
-                ? $source->commander
-                : 'anonymous';
-        }
         $deposits->patchEntity($copy, $values);
         $saved = $deposits->saveOrFail($copy);
         (new CrashBookmarkAccessService())->publishCrashCopy($saved);

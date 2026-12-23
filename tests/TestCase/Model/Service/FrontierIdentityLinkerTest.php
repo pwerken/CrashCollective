@@ -49,7 +49,6 @@ class FrontierIdentityLinkerTest extends TestCase
 
         $this->assertInstanceOf(Account::class, $account);
         $this->assertSame('frontier-linker-new', $account->frontier_subject);
-        $this->assertFalse($account->attribution_enabled);
         $this->assertSame(
             [[
                 'new-code',
@@ -123,7 +122,6 @@ class FrontierIdentityLinkerTest extends TestCase
         $first = $accounts->newEntity(
             [
                 'frontier_subject' => 'frontier-linker-duplicate',
-                'attribution_enabled' => false,
             ],
             ['accessibleFields' => ['frontier_subject' => true]],
         );
@@ -132,7 +130,6 @@ class FrontierIdentityLinkerTest extends TestCase
         $duplicate = $accounts->newEntity(
             [
                 'frontier_subject' => 'frontier-linker-duplicate',
-                'attribution_enabled' => false,
             ],
             ['accessibleFields' => ['frontier_subject' => true]],
         );

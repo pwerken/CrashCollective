@@ -840,7 +840,6 @@ class BookmarksControllerTest extends TestCase
     {
         return [
             'frontier_subject' => $subject,
-            'attribution_enabled' => false,
             'commander_display_name' => 'Browser Commander',
             'plugin_feed_revision' => 0,
             'created_at' => '2026-12-21 10:00:00',

@@ -51,9 +51,7 @@ class CrashShareSettingsTable extends Table
             ->integer('account_id')
             ->requirePresence('account_id', 'create')
             ->boolean('share_everything')
-            ->requirePresence('share_everything', 'create')
-            ->allowEmptyString('attribution_override')
-            ->boolean('attribution_override');
+            ->requirePresence('share_everything', 'create');
     }
 
     /**

@@ -103,8 +103,8 @@ This milestone delivers a demoable upload and download loop for one test account
    **Check:** A member can browse and download shared crash bookmarks without seeing another crash's data.
 7. [x] **Access removals:** Emit deleted tombstones after membership or share-rule changes, then re-upsert accessible matching rows where needed.
    **Check:** Tests cover overlapping personal and crash access without incorrect permanent deletion.
-8. [x] **Attribution:** Add account-wide and per-crash attribution preferences while preserving string attribution on crash records.
-   **Check:** Attribution and source-removal tests preserve the expected crash records.
+8. [x] **Attribution:** Preserve the attribution value supplied by RhinoSpotter on crash records.
+   **Check:** Named and anonymous source uploads and source-removal tests preserve the expected attribution on crash records.
 
 - [x] **Exit check:** multiple Frontier users can join a crash, match and share selected bookmarks, browse shared data, and receive correct additions, tombstones, and re-upserts. Permission, token-concurrency, matching, and cross-crash isolation tests pass.
 
