@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Model\Table;
 
 use App\Model\Entity\Deposit;
+use Cake\Database\Expression\QueryExpression;
 use Cake\ORM\Query\SelectQuery;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
@@ -268,7 +269,19 @@ class DepositsTable extends Table
             }
         }
         if ($system_name !== null) {
-            $query->where(['Systems.name LIKE' => '%' . $this->escapeLike($system_name) . '%']);
+            $search = '%' . mb_strtolower($this->escapeLike($system_name)) . '%';
+            $query->where(
+                static function (
+                    QueryExpression $expression,
+                    SelectQuery $select,
+                ) use ($search): QueryExpression {
+                    $select->bind(':system_search', $search, 'string');
+
+                    return $expression->add(
+                        "LOWER(Systems.name) LIKE :system_search ESCAPE '!'",
+                    );
+                },
+            );
         }
         if ($rigs !== null) {
             $query->where(['Deposits.rigs >=' => $rigs]);

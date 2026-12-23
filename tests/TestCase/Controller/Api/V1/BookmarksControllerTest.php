@@ -112,6 +112,7 @@ class BookmarksControllerTest extends TestCase
         $connection->delete('systems', ['system_address IN' => [
             123456,
             987654,
+            10491,
         ]]);
         $connection->delete('accounts', ['frontier_subject IN' => [
             self::ACCOUNT_SUBJECT,
@@ -374,12 +375,24 @@ class BookmarksControllerTest extends TestCase
 
     public function testSystemFilterMatchesTextAsItIsTyped(): void
     {
-        $this->get('/api/v1/bookmarks?' . http_build_query([
-            'system_name' => 'Browser',
-        ]));
+        $accountId = $this->accountId(self::ACCOUNT_SUBJECT);
+        $bodyId = $this->createHierarchyBody(
+            'browser-hierarchy-substring',
+            10491,
+            'HIP 10491',
+            1,
+            'HIP 10491 A 1',
+        );
+        $this->createDeposit($accountId, $bodyId, 998);
+
+        $this->get('/api/v1/systems?query=i');
 
         $this->assertResponseOk();
-        $this->assertCount(25, $this->responseBody()['data']);
+        $this->assertSame(
+            ['HIP 10491'],
+            array_column($this->responseBody()['data'], 'system_name'),
+        );
+        $this->assertContractResponse('/systems', 'get', 200);
     }
 
     public function testCollectionDoesNotReturnAnotherAccountsMatchingBookmark(): void
