@@ -44,8 +44,9 @@ final class BookmarkBrowser
             ->count();
         $systems = $deposits
             ->find('browser', account_id: $accountId)
-            ->select(['Bodies.system_address', 'Bodies.system'])
-            ->groupBy(['Bodies.system_address', 'Bodies.system'])
+            ->innerJoinWith('Bodies.Systems')
+            ->select(['Systems.system_address', 'Systems.name'])
+            ->groupBy(['Systems.system_address', 'Systems.name'])
             ->disableHydration()
             ->all()
             ->count();
@@ -57,7 +58,7 @@ final class BookmarkBrowser
             ->count();
         $recent = $deposits
             ->find('browser', account_id: $accountId)
-            ->contain(['Bodies'])
+            ->contain(['Bodies' => ['Systems']])
             ->orderBy([
                 'Deposits.received_at' => 'DESC',
                 'Deposits.id' => 'DESC',
@@ -117,7 +118,7 @@ final class BookmarkBrowser
         $deposits = TableRegistry::getTableLocator()->get('Deposits');
         $finderOptions = $filters + ['account_id' => (int)$account->id];
         $page = $deposits->find('browser', ...$finderOptions)
-            ->contain(['Bodies'])
+            ->contain(['Bodies' => ['Systems']])
             ->where([
                 'Deposits.id >' => $afterId,
             ])
@@ -153,7 +154,7 @@ final class BookmarkBrowser
         /** @var \App\Model\Table\DepositsTable $deposits */
         $deposits = TableRegistry::getTableLocator()->get('Deposits');
         $deposit = $deposits->find('browser', account_id: (int)$account->id)
-            ->contain(['Bodies'])
+            ->contain(['Bodies' => ['Systems']])
             ->where([
                 'Deposits.id' => $depositId,
             ])
@@ -186,20 +187,19 @@ final class BookmarkBrowser
             if ($after['address'] === null) {
                 $query->where([
                     'OR' => [
-                        ['Bodies.system >' => $after['name']],
+                        ['Systems.name >' => $after['name']],
                         [
-                            'Bodies.system' => $after['name'],
-                            'Bodies.system_address IS NOT' => null,
+                            'Systems.name' => $after['name'],
                         ],
                     ],
                 ]);
             } else {
                 $query->where([
                     'OR' => [
-                        ['Bodies.system >' => $after['name']],
+                        ['Systems.name >' => $after['name']],
                         [
-                            'Bodies.system' => $after['name'],
-                            'Bodies.system_address >' => $after['address'],
+                            'Systems.name' => $after['name'],
+                            'Systems.system_address >' => $after['address'],
                         ],
                     ],
                 ]);
@@ -208,15 +208,15 @@ final class BookmarkBrowser
 
         $rows = $query
             ->select([
-                'system_address' => 'Bodies.system_address',
-                'system_name' => 'Bodies.system',
+                'system_address' => 'Systems.system_address',
+                'system_name' => 'Systems.name',
                 'body_count' => $query->expr('COUNT(DISTINCT Bodies.id)'),
                 'bookmark_count' => $query->func()->count('Deposits.id'),
             ])
-            ->groupBy(['Bodies.system_address', 'Bodies.system'])
+            ->groupBy(['Systems.system_address', 'Systems.name'])
             ->orderBy([
-                'Bodies.system' => 'ASC',
-                'Bodies.system_address' => 'ASC',
+                'Systems.name' => 'ASC',
+                'Systems.system_address' => 'ASC',
             ])
             ->limit($limit + 1)
             ->disableHydration()
@@ -276,7 +276,7 @@ final class BookmarkBrowser
         }
         $query = $this->browserQuery($account, $queryFilters);
         if ($exactSystemName !== null) {
-            $query->where(['Bodies.system' => $exactSystemName]);
+            $query->where(['Systems.name' => $exactSystemName]);
         }
         if ($after !== null) {
             $query->where([
@@ -441,6 +441,10 @@ final class BookmarkBrowser
         if ($body === null) {
             throw new LogicException('The browser bookmark has no body.');
         }
+        $system = $body->get('system_record');
+        if ($system === null) {
+            throw new LogicException('The browser bookmark has no system.');
+        }
 
         return [
             'id' => (int)$deposit->id,
@@ -448,10 +452,8 @@ final class BookmarkBrowser
             'crash_id' => $deposit->crash_id === null
                 ? null
                 : (int)$deposit->crash_id,
-            'system_address' => $body->system_address === null
-                ? null
-                : (int)$body->system_address,
-            'system_name' => $body->system,
+            'system_address' => (int)$system->system_address,
+            'system_name' => $system->name,
             'body_id' => $body->body_id === null ? null : (int)$body->body_id,
             'body_record_id' => (int)$body->id,
             'body_name' => $body->body,

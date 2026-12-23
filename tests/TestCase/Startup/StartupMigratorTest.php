@@ -82,8 +82,6 @@ class StartupMigratorTest extends TestCase
                     'sha256',
                     json_encode(['address', 1, 'body_id', 2], JSON_THROW_ON_ERROR),
                 ),
-                'system_address' => 1,
-                'system' => 'Retained system',
                 'body_id' => 2,
                 'body' => 'Retained body',
                 'radius' => 1500000.0,

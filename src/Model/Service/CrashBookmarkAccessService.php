@@ -62,7 +62,7 @@ final class CrashBookmarkAccessService
         /** @var \App\Model\Table\PluginFeedEventsTable $feedEvents */
         $feedEvents = TableRegistry::getTableLocator()->get('PluginFeedEvents');
         $copies = $deposits->find()
-            ->contain(['Bodies'])
+            ->contain(['Bodies' => ['Systems']])
             ->where([
                 'Deposits.deposit_type' => 'crash',
                 'Deposits.crash_id' => $crashId,
@@ -96,7 +96,9 @@ final class CrashBookmarkAccessService
         $accessible = $deposits->find(
             'browser',
             account_id: $accountId,
-        )->contain(['Bodies'])->orderBy(['Deposits.id' => 'ASC'])->all()->toList();
+        )->contain([
+            'Bodies' => ['Systems'],
+        ])->orderBy(['Deposits.id' => 'ASC'])->all()->toList();
         $accessibleIds = array_fill_keys(
             array_map(
                 static fn(Deposit $deposit): int => (int)$deposit->id,
@@ -141,7 +143,14 @@ final class CrashBookmarkAccessService
         if ($body === null) {
             /** @var \App\Model\Table\BodiesTable $bodies */
             $bodies = TableRegistry::getTableLocator()->get('Bodies');
-            $body = $bodies->get((int)$copy->body_record_id);
+            $body = $bodies->get(
+                (int)$copy->body_record_id,
+                contain: ['Systems'],
+            );
+        }
+        $system = $body->get('system_record');
+        if ($system === null) {
+            throw new LogicException('The downloaded bookmark has no system.');
         }
 
         if ($copy->deposit_type === 'source') {
@@ -179,10 +188,15 @@ final class CrashBookmarkAccessService
      */
     private function typedPayload(Deposit $copy, mixed $body): array
     {
+        $system = $body->get('system_record');
+        if ($system === null) {
+            throw new LogicException('The downloaded bookmark has no system.');
+        }
+
         return [
             'id' => (int)$copy->id,
-            'system_address' => $body->system_address,
-            'system' => $body->system,
+            'system_address' => $system->system_address,
+            'system' => $system->name,
             'body_id' => $body->body_id,
             'body' => $body->body,
             'location' => (int)$copy->location,

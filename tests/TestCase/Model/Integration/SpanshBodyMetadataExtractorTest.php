@@ -5,6 +5,7 @@ namespace App\Test\TestCase\Model\Integration;
 
 use App\Model\Integration\SpanshBodyMetadata;
 use App\Model\Integration\SpanshBodyMetadataExtractor;
+use App\Model\Integration\UploadedBodyIdentity;
 use Cake\Datasource\ConnectionManager;
 use Cake\TestSuite\TestCase;
 
@@ -150,15 +151,17 @@ class SpanshBodyMetadataExtractorTest extends TestCase
                     JSON_THROW_ON_ERROR,
                 ),
             ),
-            'system_address' => 123456,
-            'system' => 'Metadata System',
             'body_id' => 8,
             'body' => 'Metadata Body',
             'radius' => 1500000.0,
             'system_id' => $systemId,
         ]);
         $body = $bodies->find()
-            ->where(['system_address' => 123456, 'body_id' => 8])
+            ->innerJoinWith('Systems')
+            ->where([
+                'Systems.system_address' => 123456,
+                'Bodies.body_id' => 8,
+            ])
             ->firstOrFail();
 
         $saved = $bodies->storeSpanshMetadata(
@@ -191,17 +194,16 @@ class SpanshBodyMetadataExtractorTest extends TestCase
         $this->assertSame(-2.5, $savedSystem->coordinate_y);
         $this->assertSame(3.75, $savedSystem->coordinate_z);
         $this->assertNotNull($saved->spansh_checked_at);
-        $uploadedBody = $bodies->newEntity([
-            'system_address' => 123456,
-            'system' => 'Metadata System',
-            'body_id' => 8,
-            'body' => 'Metadata Body',
-            'radius' => 900000.0,
-        ]);
+        $uploadedBody = new UploadedBodyIdentity(
+            123456,
+            'Metadata System',
+            8,
+            'Metadata Body',
+            900000.0,
+        );
         $storedUpload = $bodies->storeUploadIdentity($uploadedBody);
         $this->assertSame(1500000.0, $storedUpload->radius);
         $connection->delete('bodies', [
-            'system_address' => 123456,
             'body_id' => 8,
         ]);
         $connection->delete('systems', ['system_address' => 123456]);

@@ -7,10 +7,8 @@ use Cake\ORM\Entity;
 
 /**
  * @property int $id
- * @property int|null $system_id
+ * @property int $system_id
  * @property string $identity_key
- * @property int $system_address
- * @property string $system
  * @property int $body_id
  * @property string $body
  * @property string|null $planet_type
@@ -31,8 +29,6 @@ class Body extends Entity
         'id' => false,
         'system_id' => true,
         'identity_key' => true,
-        'system_address' => true,
-        'system' => true,
         'body_id' => true,
         'body' => true,
         'planet_type' => true,

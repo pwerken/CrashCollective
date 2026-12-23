@@ -5,6 +5,7 @@ namespace App\Model\Table;
 
 use App\Model\Entity\Body;
 use App\Model\Integration\SpanshBodyMetadata;
+use App\Model\Integration\UploadedBodyIdentity;
 use Cake\Chronos\Chronos;
 use Cake\ORM\Table;
 use Cake\ORM\TableRegistry;
@@ -42,12 +43,8 @@ class BodiesTable extends Table
     public function validationDefault(Validator $validator): Validator
     {
         $validator
-            ->requirePresence('system', 'create')
-            ->notEmptyString('system')
             ->requirePresence('body', 'create')
             ->notEmptyString('body')
-            ->integer('system_address')
-            ->requirePresence('system_address', 'create')
             ->integer('body_id')
             ->requirePresence('body_id', 'create')
             ->decimal('radius')
@@ -61,26 +58,25 @@ class BodiesTable extends Table
     /**
      * Store the body represented by an uploaded deposit.
      *
-     * @param \App\Model\Entity\Body $uploadedBody Uploaded body identity.
+     * @param \App\Model\Integration\UploadedBodyIdentity $uploadedBody Uploaded body identity.
      * @return \App\Model\Entity\Body
      */
-    public function storeUploadIdentity(Body $uploadedBody): Body
+    public function storeUploadIdentity(UploadedBodyIdentity $uploadedBody): Body
     {
-        $identityKey = $this->identityKey($uploadedBody);
-        $uploadedBody->identity_key = $identityKey;
+        $identityKey = $this->identityKey(
+            $uploadedBody->systemAddress,
+            $uploadedBody->bodyId,
+        );
         /** @var \App\Model\Table\SystemsTable $systems */
         $systems = TableRegistry::getTableLocator()->get('Systems');
         $system = $systems->findOrCreateIdentity(
-            $uploadedBody->system_address,
-            $uploadedBody->system,
+            $uploadedBody->systemAddress,
+            $uploadedBody->systemName,
         );
-        $uploadedBody->system_id = $system->id;
         $body = $this->find()
             ->select([
                 'id',
                 'identity_key',
-                'system_address',
-                'system',
                 'body_id',
                 'body',
                 'radius',
@@ -90,15 +86,13 @@ class BodiesTable extends Table
             ])
             ->where(['identity_key' => $identityKey])
             ->first();
-        $values = $uploadedBody->extract([
-            'identity_key',
-            'system_address',
-            'system',
-            'body_id',
-            'body',
-            'radius',
-            'system_id',
-        ]);
+        $values = [
+            'identity_key' => $identityKey,
+            'body_id' => $uploadedBody->bodyId,
+            'body' => $uploadedBody->bodyName,
+            'radius' => $uploadedBody->radius,
+            'system_id' => $system->id,
+        ];
         if (
             ($values['radius'] ?? null) === null
             || (
@@ -113,7 +107,7 @@ class BodiesTable extends Table
         }
 
         if ($body === null) {
-            $body = $uploadedBody;
+            $body = $this->newEntity($values);
         } else {
             $body = $this->patchEntity($body, $values);
         }
@@ -133,8 +127,7 @@ class BodiesTable extends Table
         SpanshBodyMetadata $metadata,
     ): Body {
         if (
-            (int)$body->system_address !== $metadata->systemAddress
-            || (int)$body->body_id !== $metadata->bodyId
+            (int)$body->body_id !== $metadata->bodyId
             || $body->body !== $metadata->bodyName
         ) {
             throw new InvalidArgumentException(
@@ -153,6 +146,11 @@ class BodiesTable extends Table
         /** @var \App\Model\Table\SystemsTable $systems */
         $systems = TableRegistry::getTableLocator()->get('Systems');
         $system = $systems->get((int)$body->system_id);
+        if ((int)$system->system_address !== $metadata->systemAddress) {
+            throw new InvalidArgumentException(
+                'The Spansh metadata does not identify the stored system.',
+            );
+        }
         $systems->patchEntity($system, [
             'coordinate_x' => $metadata->systemX,
             'coordinate_y' => $metadata->systemY,
@@ -168,22 +166,12 @@ class BodiesTable extends Table
      * @param \App\Model\Entity\Body $body Uploaded body identity.
      * @return string
      */
-    private function identityKey(Body $body): string
+    private function identityKey(int $systemAddress, int $bodyId): string
     {
-        $systemAddress = $body->system_address;
-        $bodyId = $body->body_id;
-
-        if ($systemAddress !== null && $bodyId !== null) {
-            $identity = ['address', $systemAddress, 'body_id', $bodyId];
-        } elseif ($systemAddress !== null) {
-            $identity = ['address', $systemAddress, 'body', $body->body];
-        } elseif ($bodyId !== null) {
-            $identity = ['system', $body->system, 'body_id', $bodyId];
-        } else {
-            $identity = ['system', $body->system, 'body', $body->body];
-        }
-
-        $encoded = json_encode($identity, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION);
+        $encoded = json_encode(
+            ['address', $systemAddress, 'body_id', $bodyId],
+            JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION,
+        );
 
         return hash('sha256', $encoded);
     }

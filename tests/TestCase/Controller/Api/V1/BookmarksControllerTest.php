@@ -875,8 +875,6 @@ class BookmarksControllerTest extends TestCase
             ->fetch('assoc')['id'];
         $connection->insert('bodies', [
             'identity_key' => 'browser-body',
-            'system_address' => 123456,
-            'system' => 'Browser System',
             'body_id' => 7,
             'body' => 'Browser Body 3',
             'radius' => 500000.0,
@@ -929,8 +927,6 @@ class BookmarksControllerTest extends TestCase
         }
         $connection->insert('bodies', [
             'identity_key' => $identityKey,
-            'system_address' => $systemAddress,
-            'system' => $systemName,
             'body_id' => $bodyId,
             'body' => $bodyName,
             'radius' => 500000.0,

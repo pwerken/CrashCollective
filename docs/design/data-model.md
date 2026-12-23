@@ -185,7 +185,7 @@ Each deposit belongs to either an account as a source deposit or a crash as a cr
 
 ### `bodies`
 
-- Fields: `id`, `system_id`, `system_address`, `system`, `body_id`, `body`, `planet_type?`, `location_count?`, `gravity?`, `surface_temperature?`, `volcanism?`, `radius`, `spansh_checked_at?`
+- Fields: `id`, `system_id`, `body_id`, `body`, `planet_type?`, `location_count?`, `gravity?`, `surface_temperature?`, `volcanism?`, `radius`, `spansh_checked_at?`
 - Constraints: a body exists only after its system address, body ID, and radius are resolved. Match bodies by `(system_address, body_id)`. `spansh_checked_at` records the latest complete explicit Spansh result. Save planet type and location count together only when the same response contains a landable matching body, a non-empty subtype, and a non-negative integer mining-location signal. Missing or failed Spansh data is not a zero count, but an explicit integer zero is valid. There is no manual metadata entry. Gravity is stored in g, surface temperature in kelvin, and radius in metres. An upload may initially supply radius, while an explicit Spansh result stores the canonical complete physical metadata.
 
 ### `systems`

@@ -8,6 +8,7 @@ use App\Model\Entity\Deposit;
 use App\Model\Entity\PendingSourceDeposit;
 use App\Model\Exception\InvalidDateTimeException;
 use App\Model\Exception\InvalidUploadException;
+use App\Model\Integration\UploadedBodyIdentity;
 use App\Model\Table\BodiesTable;
 use App\Model\Table\DepositsTable;
 use App\Model\Table\PendingSourceDepositsTable;
@@ -67,7 +68,7 @@ final class RhinoSpotterUploadService
      * @param \App\Model\Table\DepositsTable $depositTable Deposits Table.
      * @return list<array{
      *   pending: bool,
-     *   body: \App\Model\Entity\Body|null,
+     *   body: \App\Model\Integration\UploadedBodyIdentity|null,
      *   deposit: \App\Model\Entity\Deposit|\App\Model\Entity\PendingSourceDeposit
      * }>
      */
@@ -129,7 +130,15 @@ final class RhinoSpotterUploadService
             $complete = $bodyValues['system_address'] !== null
                 && $bodyValues['body_id'] !== null
                 && $bodyValues['radius'] !== null;
-            $body = $complete ? $bodies->newEntity($bodyValues) : null;
+            $body = $complete
+                ? new UploadedBodyIdentity(
+                    (int)$bodyValues['system_address'],
+                    (string)$bodyValues['system'],
+                    (int)$bodyValues['body_id'],
+                    (string)$bodyValues['body'],
+                    (float)$bodyValues['radius'],
+                )
+                : null;
 
             try {
                 $sourceValues = array_replace(
@@ -152,9 +161,6 @@ final class RhinoSpotterUploadService
                 throw new InvalidUploadException($index, $exception->getMessage());
             }
 
-            if ($body !== null) {
-                $this->throwEntityErrors($index, $body);
-            }
             $this->throwEntityErrors($index, $source);
             $pluginDepositId = (int)$source->plugin_deposit_id;
             if (isset($pluginDepositIds[$pluginDepositId])) {
@@ -199,18 +205,23 @@ final class RhinoSpotterUploadService
         ) {
             return $values;
         }
-        $query = $bodies->find()->where(['body' => $values['body']]);
+        $query = $bodies->find()
+            ->innerJoinWith('Systems')
+            ->where(['Bodies.body' => $values['body']]);
         if ($values['system_address'] !== null) {
-            $query->where(['system_address' => $values['system_address']]);
+            $query->where([
+                'Systems.system_address' => $values['system_address'],
+            ]);
         } else {
-            $query->where(['system' => $values['system']]);
+            $query->where(['Systems.name' => $values['system']]);
         }
         /** @var \App\Model\Entity\Body|null $known */
-        $known = $query->first();
+        $known = $query->contain(['Systems'])->first();
         if ($known === null) {
             return $values;
         }
-        $values['system_address'] ??= $known->system_address;
+        $values['system_address'] ??=
+            $known->system_record->system_address;
         $values['body_id'] ??= $known->body_id;
         $values['radius'] ??= $known->radius;
 

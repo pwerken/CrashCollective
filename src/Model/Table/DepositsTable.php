@@ -171,7 +171,7 @@ class DepositsTable extends Table
     public function findSynchronizationSourcesForAccount(int $accountId): array
     {
         return $this->find()
-            ->contain(['Bodies'])
+            ->contain(['Bodies' => ['Systems']])
             ->where([
                 'Deposits.account_id' => $accountId,
                 'Deposits.deposit_type' => 'source',
@@ -215,7 +215,7 @@ class DepositsTable extends Table
         ?int $rigs = null,
     ): SelectQuery {
         $query
-            ->innerJoinWith('Bodies');
+            ->innerJoinWith('Bodies.Systems');
         /** @var \App\Model\Table\CrashMembershipsTable $memberships */
         $memberships = TableRegistry::getTableLocator()->get('CrashMemberships');
         $membershipIds = $memberships->find()
@@ -254,7 +254,7 @@ class DepositsTable extends Table
         }
 
         $filters = [
-            'Bodies.system_address' => $system_address,
+            'Systems.system_address' => $system_address,
             'Bodies.body_id' => $body_id,
             'Deposits.body_record_id' => $body_record_id,
             'Deposits.location' => $location_key,
@@ -268,7 +268,7 @@ class DepositsTable extends Table
             }
         }
         if ($system_name !== null) {
-            $query->where(['Bodies.system LIKE' => '%' . $this->escapeLike($system_name) . '%']);
+            $query->where(['Systems.name LIKE' => '%' . $this->escapeLike($system_name) . '%']);
         }
         if ($rigs !== null) {
             $query->where(['Deposits.rigs >=' => $rigs]);

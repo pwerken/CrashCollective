@@ -506,8 +506,6 @@ class CrashJoinControllerTest extends TestCase
             ->fetch('assoc')['id'];
         $connection->insert('bodies', [
             'identity_key' => 'join-download-body',
-            'system_address' => 987654321,
-            'system' => 'Join Download System',
             'body_id' => 3,
             'body' => 'Join Download Body',
             'radius' => 500000.0,

@@ -270,13 +270,17 @@ final class CrashBookmarkSynchronizer
         Body $body,
         ShareIncludeRule $rule,
     ): bool {
-        if ($body->system_address !== null) {
+        $system = $body->get('system_record');
+        if ($system === null) {
+            return false;
+        }
+        if ($system->system_address !== null) {
             return $rule->system_address !== null
-                && (int)$rule->system_address === (int)$body->system_address;
+                && (int)$rule->system_address === (int)$system->system_address;
         }
 
         return $rule->system_name !== null
             && $rule->system_address === null
-            && $rule->system_name === $body->system;
+            && $rule->system_name === $system->name;
     }
 }

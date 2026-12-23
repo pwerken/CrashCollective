@@ -409,8 +409,6 @@ class CrashMembershipsControllerTest extends TestCase
             ->fetch('assoc')['id'];
         $connection->insert('bodies', [
             'identity_key' => 'membership-overlap-body',
-            'system_address' => 987654,
-            'system' => 'Membership Overlap System',
             'body_id' => 4,
             'body' => 'Membership Overlap Body',
             'radius' => 500000.0,

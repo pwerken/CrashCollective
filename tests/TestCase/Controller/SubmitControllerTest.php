@@ -63,7 +63,19 @@ class SubmitControllerTest extends TestCase
             'accounts',
             ['frontier_subject' => self::SECOND_ACCOUNT_SUBJECT],
         );
-        $connection->delete('bodies', ['system' => 'Test System']);
+        $systemIds = array_column(
+            $connection->selectQuery()
+                ->select(['id'])
+                ->from('systems')
+                ->where(['name' => 'Test System'])
+                ->execute()
+                ->fetchAll('assoc'),
+            'id',
+        );
+        if ($systemIds !== []) {
+            $connection->delete('bodies', ['system_id IN' => $systemIds]);
+            $connection->delete('systems', ['id IN' => $systemIds]);
+        }
         Chronos::setTestNow($this->testNow);
         Log::drop('submit_test');
 
@@ -152,7 +164,11 @@ class SubmitControllerTest extends TestCase
         $bodies = $connection->selectQuery()
             ->select('*')
             ->from('bodies')
-            ->where(['system' => 'Test System'])
+            ->innerJoin(
+                ['systems' => 'systems'],
+                ['systems.id = bodies.system_id'],
+            )
+            ->where(['systems.name' => 'Test System'])
             ->execute()
             ->fetchAll('assoc');
         $this->assertCount(1, $bodies);
@@ -425,7 +441,7 @@ class SubmitControllerTest extends TestCase
             ->selectQuery()
             ->select(['body'])
             ->from('bodies')
-            ->where(['id' => $stored['body_record_id']])
+            ->where(['bodies.id' => $stored['body_record_id']])
             ->execute()
             ->fetch('assoc');
 
@@ -1270,9 +1286,19 @@ class SubmitControllerTest extends TestCase
         $this->assertSame($deposit['longitude'], (float)$stored['longitude']);
         $body = ConnectionManager::get('test')
             ->selectQuery()
-            ->select(['system_address', 'system', 'body_id', 'body', 'radius'])
+            ->select([
+                'system_address' => 'systems.system_address',
+                'system' => 'systems.name',
+                'body_id' => 'bodies.body_id',
+                'body' => 'bodies.body',
+                'radius' => 'bodies.radius',
+            ])
             ->from('bodies')
-            ->where(['id' => $stored['body_record_id']])
+            ->innerJoin(
+                ['systems' => 'systems'],
+                ['systems.id = bodies.system_id'],
+            )
+            ->where(['bodies.id' => $stored['body_record_id']])
             ->execute()
             ->fetch('assoc');
         $this->assertIsArray($body);
@@ -1316,8 +1342,16 @@ class SubmitControllerTest extends TestCase
 
         $bodies = ConnectionManager::get('test')
             ->selectQuery()
-            ->select(['id', 'system', 'body'])
+            ->select([
+                'id' => 'bodies.id',
+                'system' => 'systems.name',
+                'body' => 'bodies.body',
+            ])
             ->from('bodies')
+            ->innerJoin(
+                ['systems' => 'systems'],
+                ['systems.id = bodies.system_id'],
+            )
             ->execute()
             ->fetchAll('assoc');
         $this->assertCount(1, $bodies);
@@ -1352,9 +1386,18 @@ class SubmitControllerTest extends TestCase
 
         $bodies = ConnectionManager::get('test')
             ->selectQuery()
-            ->select(['system_address', 'body_id', 'system', 'body'])
+            ->select([
+                'system_address' => 'systems.system_address',
+                'body_id' => 'bodies.body_id',
+                'system' => 'systems.name',
+                'body' => 'bodies.body',
+            ])
             ->from('bodies')
-            ->orderBy(['id' => 'ASC'])
+            ->innerJoin(
+                ['systems' => 'systems'],
+                ['systems.id = bodies.system_id'],
+            )
+            ->orderBy(['bodies.id' => 'ASC'])
             ->execute()
             ->fetchAll('assoc');
         $this->assertCount(1, $bodies);
