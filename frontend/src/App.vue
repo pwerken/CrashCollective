@@ -3489,7 +3489,6 @@ onUnmounted(() => clearTimeout(refreshTimer));
             <p class="section-kicker">Results</p>
             <h2 id="systems-heading">Systems</h2>
           </div>
-          <span>{{ pageLabel(systemPage, systemTotalCount) }}</span>
         </div>
 
         <p v-if="loadingSystems" class="muted">Loading systems...</p>
