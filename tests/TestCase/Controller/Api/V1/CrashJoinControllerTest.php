@@ -244,6 +244,28 @@ class CrashJoinControllerTest extends TestCase
         $this->joinWithToken($revoked['token'], 422);
     }
 
+    public function testJoinCodeIdentifiesTheCrash(): void
+    {
+        $this->enableTokens(false);
+        $this->authenticate(self::OWNER);
+        $created = $this->createToken('code', 'permanent');
+        $this->authenticate(self::PLAYER_FOUR);
+        $body = ['method' => 'token', 'token' => $created['token']];
+        $this->contract->assertRequest(
+            $this,
+            '/join-requests',
+            'post',
+            $body,
+        );
+
+        $this->jsonPost('/api/v1/join-requests', $body);
+
+        $this->assertResponseCode(201);
+        $this->assertContractResponse('/join-requests', 'post', 201);
+        $this->assertSame($this->crashId, $this->responseBody()['data']['crash_id']);
+        $this->assertMembership($this->crashId, self::PLAYER_FOUR);
+    }
+
     public function testApprovalRequestsPersistDecisionsAndCreateMembershipOnApproval(): void
     {
         $this->enableTokens(true);

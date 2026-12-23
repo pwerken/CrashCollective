@@ -101,6 +101,7 @@ Accounts are not searchable. Owners and moderators cannot add members directly. 
 | `POST /api/v1/crashes/{crashId}/join-tokens` | Create a join code with its use and expiry policy. Return the shareable code once. |
 | `DELETE /api/v1/crashes/{crashId}/join-tokens/{tokenId}` | Revoke a token. |
 | `POST /api/v1/crashes/{crashId}/join-requests` | Submit a request using an enabled public method or a valid token. |
+| `POST /api/v1/join-requests` | Submit a request using a join code that uniquely identifies its crash. |
 | `GET /api/v1/account/join-requests` | List the current player's requests and their status. |
 | `GET /api/v1/crashes/{crashId}/join-requests` | List requests for moderators to review. |
 | `GET /api/v1/crashes/{crashId}/join-requests/{requestId}` | Read one request visible to the player or crash moderators. |
@@ -110,7 +111,7 @@ Join-request creation consumes a one-use token in the same transaction. The resp
 
 Join settings accept `link_enabled`, `link_requires_approval`, `public_join_enabled`, and `public_join_requires_approval`. Token creation accepts `token_type`, `use_policy`, and `expires_at` when required.
 
-Join requests accept `{"method": "public"}` or `{"method": "token", "token": "..."}`. A player must have an authenticated session for either method. A new request returns `201 Created`; a duplicate membership returns `409 Conflict`.
+The crash-scoped join-request route accepts `{"method": "public"}` or `{"method": "token", "token": "..."}`. The global join-request route accepts only `{"method": "token", "token": "..."}` and resolves the crash from the code. A player must have an authenticated session for either method. A new request returns `201 Created`; a duplicate membership returns `409 Conflict`.
 
 ## 6 Bookmark browsing and sharing
 

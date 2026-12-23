@@ -458,6 +458,36 @@ final class CrashJoinService
     }
 
     /**
+     * Resolve a join code to its crash, then submit the join request.
+     *
+     * @param \App\Model\Entity\Account $account Current account.
+     * @param string $code Join code.
+     * @return array<string, mixed>
+     */
+    public function requestJoinByCode(Account $account, string $code): array
+    {
+        /** @var \App\Model\Table\CrashJoinTokensTable $tokens */
+        $tokens = TableRegistry::getTableLocator()->get('CrashJoinTokens');
+        /** @var \App\Model\Entity\CrashJoinToken|null $token */
+        $token = $tokens->find()
+            ->select(['crash_id'])
+            ->where(['token_digest' => hash('sha256', $code)])
+            ->first();
+        if ($token === null) {
+            throw new InvalidCrashJoinException(
+                'The join code is invalid or expired.',
+            );
+        }
+
+        return $this->requestJoin(
+            $account,
+            (int)$token->crash_id,
+            'token',
+            $code,
+        );
+    }
+
+    /**
      * @param \App\Model\Entity\Account $account Current account.
      * @return list<array<string, mixed>>
      */

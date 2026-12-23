@@ -77,7 +77,7 @@ type Crash = {
 type PendingCrashAction =
   | { type: 'create' }
   | { type: 'public-join'; crashId: number }
-  | { type: 'token-join'; crashId: number; token: string };
+  | { type: 'token-join'; token: string };
 
 type CrashMembership = {
   account_id: number;
@@ -238,7 +238,6 @@ const publicCrashTotalCount = ref(0);
 const loadingPublicCrashes = ref(false);
 const accountJoinRequests = ref<CrashJoinRequest[]>([]);
 const loadingAccountJoinRequests = ref(false);
-const joinCrashId = ref('');
 const joinToken = ref('');
 const joiningCrashId = ref<number | null>(null);
 const selectedJoinSettings = ref<CrashJoinSettings | null>(null);
@@ -692,29 +691,19 @@ async function submitPublicJoin(crash: PublicCrash): Promise<void> {
 }
 
 async function submitTokenJoin(): Promise<void> {
-  const crashId = Number(joinCrashId.value);
-  if (
-    !Number.isInteger(crashId)
-    || crashId < 1
-    || joinToken.value.trim() === ''
-  ) {
-    error.value = 'Enter a positive crash ID and a join code.';
+  if (joinToken.value.trim() === '') {
+    error.value = 'Enter a join code.';
     return;
   }
-  const crash = Number(joinCrashId.value);
   if (
     requireCommanderName({
       type: 'token-join',
-      crashId: crash,
       token: joinToken.value.trim(),
     })
   ) {
     return;
   }
-  await submitJoin(crashId, {
-    method: 'token',
-    token: joinToken.value.trim(),
-  });
+  await submitCodeJoin(joinToken.value.trim());
 }
 
 async function submitJoin(
@@ -742,6 +731,44 @@ async function submitJoin(
     if (request.status === 'approved') {
       await loadCrashes();
       const joined = crashes.value.find(crash => crash.id === crashId);
+      if (joined !== undefined) {
+        await selectCrash(joined);
+      } else {
+        activeCrashPage.value = 'list';
+      }
+    } else {
+      await loadAccountJoinRequests();
+      activeCrashPage.value = 'requests';
+    }
+  } catch (cause) {
+    reportError(cause);
+  } finally {
+    joiningCrashId.value = null;
+  }
+}
+
+async function submitCodeJoin(token: string): Promise<void> {
+  joiningCrashId.value = -1;
+  error.value = '';
+  try {
+    const response = await fetch('/api/v1/join-requests', {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': csrfToken(),
+      },
+      body: JSON.stringify({ method: 'token', token }),
+    });
+    if (!response.ok) {
+      throw await responseProblem(response);
+    }
+    const request = (await response.json() as { data: CrashJoinRequest }).data;
+    joinToken.value = '';
+    sessionStorage.removeItem('CrashCollective.pendingJoin');
+    if (request.status === 'approved') {
+      await loadCrashes();
+      const joined = crashes.value.find(crash => crash.id === request.crash_id);
       if (joined !== undefined) {
         await selectCrash(joined);
       } else {
@@ -937,7 +964,6 @@ function directJoinUrl(token: CreatedCrashJoinToken): string {
   const url = new URL(window.location.href);
   url.search = '';
   url.hash = '';
-  url.searchParams.set('crash', String(token.crash_id));
   url.searchParams.set('token', token.token);
   return url.toString();
 }
@@ -1564,13 +1590,9 @@ async function resumePendingCrashAction(): Promise<void> {
     activeCrashPage.value = 'discover';
     await submitJoin(action.crashId, { method: 'public' });
   } else {
-    activeCrashPage.value = 'discover';
-    joinCrashId.value = String(action.crashId);
+    activeCrashPage.value = 'requests';
     joinToken.value = action.token;
-    await submitJoin(action.crashId, {
-      method: 'token',
-      token: action.token,
-    });
+    await submitCodeJoin(action.token);
   }
 }
 
@@ -1768,12 +1790,11 @@ onMounted(async () => {
     filters.value.rigs = routeString('rigs');
   }
   const initialParams = new URLSearchParams(window.location.search);
-  const initialCrashId = initialParams.get('crash');
   const initialToken = initialParams.get('token');
-  if (initialCrashId !== null && initialToken !== null) {
+  if (initialToken !== null) {
     sessionStorage.setItem(
       'CrashCollective.pendingJoin',
-      JSON.stringify({ crash: initialCrashId, token: initialToken }),
+      JSON.stringify({ token: initialToken }),
     );
   }
   await loadSession();
@@ -1781,11 +1802,10 @@ onMounted(async () => {
     const pendingJoin = sessionStorage.getItem(
       'CrashCollective.pendingJoin',
     );
-    let directJoin: { crash?: unknown; token?: unknown } | null = null;
+    let directJoin: { token?: unknown } | null = null;
     if (pendingJoin !== null) {
       try {
         directJoin = JSON.parse(pendingJoin) as {
-          crash?: unknown;
           token?: unknown;
         };
       } catch (cause) {
@@ -1794,12 +1814,10 @@ onMounted(async () => {
       }
     }
     if (
-      typeof directJoin?.crash === 'string'
-      && typeof directJoin?.token === 'string'
+      typeof directJoin?.token === 'string'
     ) {
       activeView.value = 'crashes';
-      activeCrashPage.value = 'discover';
-      joinCrashId.value = directJoin.crash;
+      activeCrashPage.value = 'requests';
       joinToken.value = directJoin.token;
       await Promise.all([loadCrashes(), loadAccountJoinRequests()]);
     } else if (activeView.value === 'search') {
@@ -2243,20 +2261,9 @@ onUnmounted(() => clearTimeout(refreshTimer));
           </div>
           <h3>Join with a code</h3>
           <p>
-            Enter the crash ID and join code. A shared URL fills these fields
-            automatically.
+            Enter a join code. A shared URL fills it automatically.
           </p>
           <form class="crash-form join-token-form" @submit.prevent="submitTokenJoin">
-            <label>
-              Crash ID
-              <input
-                v-model="joinCrashId"
-                type="number"
-                min="1"
-                inputmode="numeric"
-                required
-              >
-            </label>
             <label>
               Join code
               <input

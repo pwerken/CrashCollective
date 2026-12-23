@@ -258,6 +258,51 @@ class CrashJoinController extends AppController
     }
 
     /**
+     * Submit a join request resolved from a join code.
+     *
+     * @return \Cake\Http\Response
+     */
+    public function codeRequestAdd(): Response
+    {
+        $account = $this->currentAccount();
+        if ($account === null) {
+            return $this->authenticationProblem();
+        }
+        $values = $this->requestValues($this->request->getData());
+        if ($values instanceof Response) {
+            return $values;
+        }
+        if ($values['method'] !== 'token' || $values['token'] === null) {
+            return $this->validationProblem([[
+                'field' => 'method',
+                'code' => 'invalid',
+                'message' => 'The method field shall be token for a join code.',
+            ]]);
+        }
+
+        try {
+            $data = (new CrashJoinService())->requestJoinByCode(
+                $account,
+                $values['token'],
+            );
+        } catch (InvalidCrashJoinException $exception) {
+            return $this->validationProblem([[
+                'field' => 'token',
+                'code' => 'invalid',
+                'message' => $exception->getMessage(),
+            ]]);
+        } catch (CrashMembershipConflictException $exception) {
+            return $this->conflictProblem($exception->getMessage());
+        }
+
+        return $this->jsonResponse(201, ['data' => $data])
+            ->withHeader(
+                'Location',
+                "/api/v1/crashes/{$data['crash_id']}/join-requests/{$data['id']}",
+            );
+    }
+
+    /**
      * List requests for the current player.
      *
      * @return \Cake\Http\Response
@@ -575,7 +620,7 @@ class CrashJoinController extends AppController
                 return $this->validationProblem([[
                     'field' => 'token',
                     'code' => 'invalid',
-                    'message' => 'The token field shall contain the join secret.',
+                    'message' => 'The token field shall contain the join code.',
                 ]]);
             }
 

@@ -120,6 +120,10 @@ return function (RouteBuilder $routes): void {
                 'controller' => 'CrashJoin',
                 'action' => 'requestAdd',
             ])->setPass(['crashId']);
+            $v1->post('/join-requests', [
+                'controller' => 'CrashJoin',
+                'action' => 'codeRequestAdd',
+            ]);
             $v1->get('/crashes/{crashId}/join-requests', [
                 'controller' => 'CrashJoin',
                 'action' => 'requestIndex',

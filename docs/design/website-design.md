@@ -189,8 +189,8 @@ Join link handling shall:
 
 1. Require the player to sign in.
 2. Require a nonblank commander display name before submission.
-3. Show the crash summary before submission when the token and API allow it.
-4. Explain that a one-use token is consumed when submitted.
+3. Show the crash summary before submission when the code and API allow it.
+4. Explain that a one-use code is consumed when submitted.
 5. Show approval pending as a stable state.
 6. Route an immediate approval to the crash.
 

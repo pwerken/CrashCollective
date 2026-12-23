@@ -106,6 +106,7 @@ class ApplicationShellTest extends TestCase
             'issue plugin key' => ['post', '/api/v1/account/plugin-access-key'],
             'revoke plugin key' => ['delete', '/api/v1/account/plugin-access-key'],
             'create crash' => ['post', '/api/v1/crashes'],
+            'join with code' => ['post', '/api/v1/join-requests'],
             'delete crash' => ['delete', '/api/v1/crashes/1'],
             'update membership' => [
                 'patch',
@@ -184,6 +185,7 @@ class ApplicationShellTest extends TestCase
             'GET /crashes/{crashId}/join-tokens',
             'POST /crashes/{crashId}/join-tokens',
             'DELETE /crashes/{crashId}/join-tokens/{tokenId}',
+            'POST /join-requests',
             'GET /crashes/{crashId}/join-requests',
             'POST /crashes/{crashId}/join-requests',
             'GET /account/join-requests',
