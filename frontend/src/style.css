@@ -233,7 +233,6 @@ h1 {
 }
 
 p {
-  max-width: 36rem;
   margin: 1.5rem 0;
   color: var(--ed-text-soft);
   font-size: 1.1rem;
@@ -250,6 +249,10 @@ p {
 
 .intro {
   margin: 0.75rem 0 0;
+}
+
+.access-panel p {
+  max-width: 46rem;
 }
 
 .status {
@@ -810,14 +813,9 @@ button:disabled {
 .settings-card label {
   display: grid;
   gap: 0.4rem;
-  max-width: 36rem;
   color: var(--ed-text-soft);
   font-size: 0.85rem;
   font-weight: 700;
-}
-
-.settings-card[aria-labelledby='plugin-key-heading'] > p {
-  max-width: none;
 }
 
 .settings-card input {
