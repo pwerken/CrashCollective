@@ -352,6 +352,15 @@ final class CrashJoinService
         string $method,
         ?string $secret,
     ): array {
+        if (
+            !is_string($account->commander_display_name)
+            || trim($account->commander_display_name) === ''
+        ) {
+            throw new CrashMembershipConflictException(
+                'Set a commander display name before joining a crash.',
+            );
+        }
+
         /** @var \App\Model\Table\CrashJoinRequestsTable $requests */
         $requests = TableRegistry::getTableLocator()->get('CrashJoinRequests');
 

@@ -111,6 +111,17 @@ class AccountSessionControllerTest extends TestCase
         );
         $this->assertTrue($this->responseBody()['data']['attribution_enabled']);
 
+        $this->jsonPatch('/api/v1/account', [
+            'commander_display_name' => ' ',
+        ]);
+
+        $this->assertResponseCode(422);
+        $this->assertContractResponse('/account', 'patch', 422);
+        $account = $this->getTableLocator()
+            ->get('Accounts')
+            ->get($this->accountId());
+        $this->assertSame('Session Commander', $account->commander_display_name);
+
         $invalidUpdate = [
             'email' => 'replacement@example.test',
         ];

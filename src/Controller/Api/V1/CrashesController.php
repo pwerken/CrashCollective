@@ -57,7 +57,16 @@ class CrashesController extends AppController
             return $values;
         }
 
-        $crash = (new CrashMembershipManager())->create($account, $values);
+        try {
+            $crash = (new CrashMembershipManager())->create($account, $values);
+        } catch (CrashMembershipConflictException $exception) {
+            return $this->problemResponse(
+                409,
+                'https://crashcollective.invalid/problems/conflict',
+                'State conflict',
+                $exception->getMessage(),
+            );
+        }
 
         return $this->jsonResponse(201, [
             'data' => [

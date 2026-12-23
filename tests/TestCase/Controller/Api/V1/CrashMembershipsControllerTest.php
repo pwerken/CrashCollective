@@ -124,6 +124,36 @@ class CrashMembershipsControllerTest extends TestCase
         $this->assertContains('is_public', $fields);
     }
 
+    public function testCrashCreationRequiresCommanderDisplayName(): void
+    {
+        $accountId = $this->accountId(self::OWNER_SUBJECT);
+        ConnectionManager::get('test')->update('accounts', [
+            'commander_display_name' => null,
+        ], ['id' => $accountId]);
+        $this->session(['CrashCollective.account_id' => $accountId]);
+        $this->enableCsrfToken();
+
+        $this->jsonPost('/api/v1/crashes', [
+            'name' => 'Membership Test Missing Commander',
+        ]);
+
+        $this->assertResponseCode(409);
+        $this->assertContractResponse('/crashes', 'post', 409);
+        $this->assertStringContainsString(
+            'commander display name',
+            $this->responseBody()['detail'],
+        );
+        $this->assertSame(
+            0,
+            (int)ConnectionManager::get('test')->selectQuery()
+                ->select(['count' => 'COUNT(*)'])
+                ->from('crashes')
+                ->where(['name' => 'Membership Test Missing Commander'])
+                ->execute()
+                ->fetch('assoc')['count'],
+        );
+    }
+
     public function testMembersCanReadButRolesControlChangesAndRemoval(): void
     {
         $crashId = $this->createCrash();

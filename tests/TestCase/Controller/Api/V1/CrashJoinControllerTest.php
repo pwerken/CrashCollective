@@ -567,6 +567,36 @@ class CrashJoinControllerTest extends TestCase
         );
     }
 
+    public function testJoinRequiresCommanderDisplayName(): void
+    {
+        $this->enableTokens(false);
+        $accountId = $this->accountId(self::PLAYER_ONE);
+        ConnectionManager::get('test')->update('accounts', [
+            'commander_display_name' => null,
+        ], ['id' => $accountId]);
+        $this->authenticate(self::PLAYER_ONE);
+
+        $this->jsonPost(
+            "/api/v1/crashes/{$this->crashId}/join-requests",
+            ['method' => 'public'],
+        );
+
+        $this->assertResponseCode(409);
+        $this->assertContractResponse(
+            '/crashes/{crashId}/join-requests',
+            'post',
+            409,
+        );
+        $this->assertStringContainsString(
+            'commander display name',
+            $this->responseBody()['detail'],
+        );
+        $this->assertSame(
+            0,
+            $this->membershipCount($this->crashId, self::PLAYER_ONE),
+        );
+    }
+
     /**
      * @return array<string, mixed>
      */

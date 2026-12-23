@@ -73,6 +73,11 @@ type Crash = {
   role: CrashRole;
 };
 
+type PendingCrashAction =
+  | { type: 'create' }
+  | { type: 'public-join'; crashId: number }
+  | { type: 'token-join'; crashId: number; token: string };
+
 type CrashMembership = {
   account_id: number;
   role: CrashRole;
@@ -176,6 +181,7 @@ const pluginKey = ref<PluginAccessKey | null>(null);
 const showPluginKey = ref(false);
 const commanderDisplayName = ref('');
 const attributionEnabled = ref(false);
+const pendingCrashAction = ref<PendingCrashAction | null>(null);
 const systemQuery = ref('');
 const filters = ref({
   scope: 'all',
@@ -340,6 +346,7 @@ async function loadSession(): Promise<void> {
   } catch (cause) {
     authenticated.value = false;
     account.value = null;
+    pendingCrashAction.value = null;
     activeView.value = 'overview';
     resetSettings(null);
     reportError(cause);
@@ -365,6 +372,7 @@ async function signOut(): Promise<void> {
 
     authenticated.value = false;
     account.value = null;
+    pendingCrashAction.value = null;
     activeView.value = 'overview';
     resetSettings(null);
     closeHierarchy();
@@ -408,6 +416,7 @@ async function openSettings(): Promise<void> {
 }
 
 async function openOverview(): Promise<void> {
+  pendingCrashAction.value = null;
   activeView.value = 'overview';
   pluginKey.value = null;
   showPluginKey.value = false;
@@ -416,6 +425,7 @@ async function openOverview(): Promise<void> {
 }
 
 async function openSearch(): Promise<void> {
+  pendingCrashAction.value = null;
   activeView.value = 'search';
   pluginKey.value = null;
   showPluginKey.value = false;
@@ -425,6 +435,7 @@ async function openSearch(): Promise<void> {
 }
 
 async function openCrashes(): Promise<void> {
+  pendingCrashAction.value = null;
   activeView.value = 'crashes';
   activeCrashPage.value = 'list';
   selectedCrash.value = null;
@@ -441,6 +452,9 @@ function openCrashList(): void {
 }
 
 function openCreateCrash(): void {
+  if (requireCommanderName({ type: 'create' })) {
+    return;
+  }
   activeCrashPage.value = 'create';
   selectedCrash.value = null;
   error.value = '';
@@ -464,6 +478,7 @@ async function openAccountJoinRequests(): Promise<void> {
 }
 
 async function closeSettings(): Promise<void> {
+  pendingCrashAction.value = null;
   await openOverview();
 }
 
@@ -573,6 +588,9 @@ async function loadAccountJoinRequests(): Promise<void> {
 }
 
 async function createCrash(): Promise<void> {
+  if (requireCommanderName({ type: 'create' })) {
+    return;
+  }
   if (crashName.value.trim() === '') {
     return;
   }
@@ -829,6 +847,11 @@ function includeRuleSummary(rule: ShareIncludeRule): string {
 }
 
 async function submitPublicJoin(crash: PublicCrash): Promise<void> {
+  if (
+    requireCommanderName({ type: 'public-join', crashId: crash.id })
+  ) {
+    return;
+  }
   await submitJoin(crash.id, { method: 'public' });
 }
 
@@ -840,6 +863,16 @@ async function submitTokenJoin(): Promise<void> {
     || joinToken.value.trim() === ''
   ) {
     error.value = 'Enter a positive crash ID and a join link or code.';
+    return;
+  }
+  const crash = Number(joinCrashId.value);
+  if (
+    requireCommanderName({
+      type: 'token-join',
+      crashId: crash,
+      token: joinToken.value.trim(),
+    })
+  ) {
     return;
   }
   await submitJoin(crashId, {
@@ -1355,6 +1388,22 @@ function canManageCrash(): boolean {
 }
 
 async function savePreferences(): Promise<void> {
+  const existingName = account.value?.commander_display_name;
+  const nextName = commanderDisplayName.value.trim();
+  if (existingName !== null && existingName !== undefined && nextName === '') {
+    error.value = 'The commander display name cannot be blank.';
+    return;
+  }
+  const update: {
+    attribution_enabled: boolean;
+    commander_display_name?: string;
+  } = {
+    attribution_enabled: attributionEnabled.value,
+  };
+  if (nextName !== '') {
+    update.commander_display_name = nextName;
+  }
+
   savingPreferences.value = true;
   error.value = '';
   try {
@@ -1365,10 +1414,7 @@ async function savePreferences(): Promise<void> {
         'Content-Type': 'application/json',
         'X-CSRF-Token': csrfToken(),
       },
-      body: JSON.stringify({
-        commander_display_name: commanderDisplayName.value.trim() || null,
-        attribution_enabled: attributionEnabled.value,
-      }),
+      body: JSON.stringify(update),
     });
     if (!response.ok) {
       const problem = (await response.json().catch(() => null)) as ProblemResponse | null;
@@ -1379,6 +1425,7 @@ async function savePreferences(): Promise<void> {
 
     account.value = (await response.json() as { data: Account }).data;
     resetSettings(account.value, false);
+    await resumePendingCrashAction();
   } catch (cause) {
     reportError(cause);
   } finally {
@@ -1671,6 +1718,43 @@ function closeHierarchy(): void {
   closeBodies();
 }
 
+function requireCommanderName(action: PendingCrashAction): boolean {
+  const currentName = account.value?.commander_display_name;
+  if (currentName !== null && currentName !== undefined && currentName.trim() !== '') {
+    return false;
+  }
+
+  pendingCrashAction.value = action;
+  error.value = '';
+  void openSettings();
+  return true;
+}
+
+async function resumePendingCrashAction(): Promise<void> {
+  const action = pendingCrashAction.value;
+  if (action === null || account.value?.commander_display_name === null) {
+    return;
+  }
+
+  pendingCrashAction.value = null;
+  activeView.value = 'crashes';
+  error.value = '';
+  if (action.type === 'create') {
+    activeCrashPage.value = 'create';
+  } else if (action.type === 'public-join') {
+    activeCrashPage.value = 'discover';
+    await submitJoin(action.crashId, { method: 'public' });
+  } else {
+    activeCrashPage.value = 'discover';
+    joinCrashId.value = String(action.crashId);
+    joinToken.value = action.token;
+    await submitJoin(action.crashId, {
+      method: 'token',
+      token: action.token,
+    });
+  }
+}
+
 async function toggleSystem(system: SystemSummary): Promise<void> {
   if (openSystem.value === system) {
     closeHierarchy();
@@ -1860,6 +1944,11 @@ function formatDate(value: string): string {
 
 function formatLocation(location: number): string {
   return location === 0 ? '?' : String(location);
+}
+
+function formatBodyName(systemName: string, bodyName: string): string {
+  const prefix = `${systemName} `;
+  return bodyName.startsWith(prefix) ? bodyName.slice(prefix.length) : bodyName;
 }
 
 function systemKey(system: SystemSummary): string {
@@ -2848,6 +2937,9 @@ onUnmounted(() => clearTimeout(refreshTimer));
         </div>
 
         <form class="settings-card" @submit.prevent="savePreferences">
+          <p v-if="pendingCrashAction" class="setup-notice">
+            Set your commander display name to continue with the crash action.
+          </p>
           <label>
             Commander display name
             <input
@@ -2855,6 +2947,7 @@ onUnmounted(() => clearTimeout(refreshTimer));
               type="text"
               maxlength="255"
               autocomplete="nickname"
+              :required="pendingCrashAction !== null || account?.commander_display_name !== null"
             >
           </label>
           <label class="checkbox-label">
@@ -3198,7 +3291,9 @@ onUnmounted(() => clearTimeout(refreshTimer));
                     <span class="chevron" aria-hidden="true">
                       {{ openBody === body ? '−' : '+' }}
                     </span>
-                    <span class="node-name">{{ body.body_name }}</span>
+                    <span class="node-name">
+                      {{ formatBodyName(system.system_name, body.body_name) }}
+                    </span>
                     <span class="node-count">
                       {{ body.location_count }}
                       {{ body.location_count === 1 ? 'location' : 'locations' }}

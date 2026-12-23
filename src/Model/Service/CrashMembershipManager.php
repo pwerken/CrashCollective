@@ -29,6 +29,15 @@ final class CrashMembershipManager
      */
     public function create(Account $owner, array $values): Crash
     {
+        if (
+            !is_string($owner->commander_display_name)
+            || trim($owner->commander_display_name) === ''
+        ) {
+            throw new CrashMembershipConflictException(
+                'Set a commander display name before creating a crash.',
+            );
+        }
+
         /** @var \App\Model\Table\CrashesTable $crashes */
         $crashes = TableRegistry::getTableLocator()->get('Crashes');
         /** @var \App\Model\Table\CrashMembershipsTable $memberships */

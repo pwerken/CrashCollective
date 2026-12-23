@@ -631,6 +631,16 @@ button:disabled {
   height: 1.1rem;
 }
 
+.setup-notice {
+  max-width: none;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid rgb(251 146 60 / 34%);
+  border-radius: 0.5rem;
+  color: #fed7aa;
+  background: rgb(154 52 18 / 12%);
+}
+
 .settings-heading {
   display: flex;
   align-items: center;
@@ -736,14 +746,14 @@ button:disabled {
 .tree-children {
   display: grid;
   gap: 0.65rem;
-  padding: 0 0.75rem 0.75rem 2.5rem;
+  padding: 0.75rem 0;
   border-top: 1px solid rgb(148 163 184 / 14%);
   background: rgb(15 23 42 / 42%);
 }
 
 .tree-children > .tree-node:first-child,
 .tree-children > .muted:first-child {
-  margin-top: 0.75rem;
+  margin-top: 0;
 }
 
 .body-node {
@@ -854,7 +864,7 @@ th {
   }
 
   .tree-children {
-    padding-left: 1rem;
+    padding-left: 0;
   }
 
   .pagination {

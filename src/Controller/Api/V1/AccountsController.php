@@ -61,6 +61,20 @@ class AccountsController extends AppController
                 'message' => 'The request contains an unsupported account field.',
             ]]);
         }
+        if (array_key_exists('commander_display_name', $allowed)) {
+            $commanderDisplayName = $allowed['commander_display_name'];
+            if (
+                !is_string($commanderDisplayName)
+                || trim($commanderDisplayName) === ''
+            ) {
+                return $this->validationProblem([[
+                    'field' => 'commander_display_name',
+                    'code' => 'blank',
+                    'message' => 'The commander display name shall not be blank.',
+                ]]);
+            }
+            $allowed['commander_display_name'] = trim($commanderDisplayName);
+        }
 
         /** @var \App\Model\Table\AccountsTable $accounts */
         $accounts = $this->fetchTable('Accounts');

@@ -68,6 +68,26 @@ class AccountsTable extends Table
             'unique_plugin_key_digest',
             ['allowNullableNulls' => true],
         );
+        $rules->add(
+            function (Account $account): bool {
+                $original = $account->getOriginal('commander_display_name');
+                $current = $account->commander_display_name;
+                if (
+                    is_string($original)
+                    && trim($original) !== ''
+                    && (!is_string($current) || trim($current) === '')
+                ) {
+                    $account->setError('commander_display_name', [
+                        'notBlankAfterSet' => 'The commander display name cannot be blank.',
+                    ]);
+
+                    return false;
+                }
+
+                return true;
+            },
+            'commander_display_name_cannot_be_cleared',
+        );
 
         return $rules;
     }
