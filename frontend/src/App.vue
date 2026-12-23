@@ -241,6 +241,7 @@ const loadingAccountJoinRequests = ref(false);
 const joinToken = ref('');
 const joiningCrashId = ref<number | null>(null);
 const selectedJoinSettings = ref<CrashJoinSettings | null>(null);
+const savedJoinCodesEnabled = ref(false);
 const loadingJoinSettings = ref(false);
 const savingJoinSettings = ref(false);
 const crashJoinTokens = ref<CrashJoinToken[]>([]);
@@ -622,6 +623,7 @@ async function selectCrash(crash: Crash): Promise<void> {
   selectedCrash.value = crash;
   activeCrashPage.value = 'details';
   createdJoinToken.value = null;
+  savedJoinCodesEnabled.value = false;
   await loadCrashMembers(crash);
   await loadCrashOverviewStats(crash);
   if (canManageCrash()) {
@@ -832,6 +834,7 @@ async function loadCrashJoinSettings(crash: Crash): Promise<void> {
         `/api/v1/crashes/${crash.id}/join-settings`,
       )
     ).data;
+    savedJoinCodesEnabled.value = selectedJoinSettings.value.link_enabled;
   } catch (cause) {
     reportError(cause);
   } finally {
@@ -865,6 +868,7 @@ async function saveCrashJoinSettings(): Promise<void> {
     selectedJoinSettings.value = (
       await response.json() as { data: CrashJoinSettings }
     ).data;
+    savedJoinCodesEnabled.value = selectedJoinSettings.value.link_enabled;
     crash.is_public = selectedJoinSettings.value.public_join_enabled;
   } catch (cause) {
     reportError(cause);
@@ -2375,7 +2379,7 @@ onUnmounted(() => clearTimeout(refreshTimer));
                 Settings
               </button>
               <button
-                v-if="selectedJoinSettings?.link_enabled"
+                v-if="savedJoinCodesEnabled"
                 type="button"
                 :class="{ active: activeCrashPage === 'access-tokens' }"
                 @click="openCrashAction('access-tokens')"
@@ -2702,7 +2706,7 @@ onUnmounted(() => clearTimeout(refreshTimer));
               Settings
             </button>
             <button
-              v-if="canManageCrash() && selectedJoinSettings?.link_enabled"
+              v-if="canManageCrash() && savedJoinCodesEnabled"
               type="button"
               @click="openCrashAction('access-tokens')"
             >
@@ -2792,7 +2796,7 @@ onUnmounted(() => clearTimeout(refreshTimer));
               Settings
             </button>
             <button
-              v-if="canManageCrash() && selectedJoinSettings?.link_enabled"
+              v-if="canManageCrash() && savedJoinCodesEnabled"
               type="button"
               @click="openCrashAction('access-tokens')"
             >
