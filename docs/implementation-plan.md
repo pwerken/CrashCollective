@@ -110,7 +110,7 @@ This milestone delivers a demoable upload and download loop for one test account
 
 ## 7. Body metadata and scouting data
 
-1. [x] **Spansh body metadata contract:** Define the supported planet type, location count, gravity, temperature, volcanism, and radius. Persist the lookup result and test extraction from a Spansh system dump. Do not add manual entry.
+1. [x] **Spansh body metadata contract:** Define the supported system coordinates, planet type, location count, gravity, temperature, volcanism, and radius. Persist the lookup result and test extraction from a Spansh system dump. Do not add manual entry.
    **Check:** Contract tests extract complete metadata, reject incomplete data, and accept an explicit zero count.
 2. [ ] **Spansh jobs:** Add a database-backed queue worker and explicit Spansh lookup jobs. Keep the job disabled until the integration is configured. Add pending source-deposit staging with `pending` and `failed` states.
    **Check:** A queued substitute-provider job completes and records its status. Failed pending deposits are not retried automatically.

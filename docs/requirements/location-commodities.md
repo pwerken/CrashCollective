@@ -2,7 +2,7 @@
 
 ## 1.1 Location counts and scouting
 
-- **LC-001** When a player requests location data, the system shall make one explicit Spansh lookup for the body's planet type, location count, gravity, surface temperature, volcanism, and radius. It shall use the same response for every value and shall not make automatic extra lookups. See [browsing-location-design.md](../design/browsing-location-design.md) for the endpoint and response fields.
+- **LC-001** When a player requests location data, the system shall make one explicit Spansh lookup for the system's coordinates and the body's planet type, location count, gravity, surface temperature, volcanism, and radius. It shall use the same response for every value and shall not make automatic extra lookups. See [browsing-location-design.md](../design/browsing-location-design.md) for the endpoint and response fields.
 - **LC-002** After a successful Spansh lookup, the system shall keep the fetched count without refreshing it automatically.
 - **LC-003** If Spansh does not provide the complete body metadata, the system shall show the lookup as incomplete and shall leave both stored values unchanged.
 - **LC-004** If Spansh does not provide a valid count or the lookup fails, the system shall not record zero as a successful result. An explicit integer zero in a complete response shall be valid.

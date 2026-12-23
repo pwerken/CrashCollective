@@ -31,6 +31,18 @@ final class SpanshBodyMetadataExtractor
         if (!is_array($system) || !is_array($system['bodies'] ?? null)) {
             return null;
         }
+        $coordinates = $system['coords'] ?? null;
+        if (
+            !is_array($coordinates)
+            || (!is_int($coordinates['x'] ?? null)
+                && !is_float($coordinates['x'] ?? null))
+            || (!is_int($coordinates['y'] ?? null)
+                && !is_float($coordinates['y'] ?? null))
+            || (!is_int($coordinates['z'] ?? null)
+                && !is_float($coordinates['z'] ?? null))
+        ) {
+            return null;
+        }
         foreach ($system['bodies'] as $body) {
             if (
                 !is_array($body)
@@ -73,6 +85,9 @@ final class SpanshBodyMetadataExtractor
                 $systemAddress,
                 $bodyId,
                 $bodyName,
+                (float)$coordinates['x'],
+                (float)$coordinates['y'],
+                (float)$coordinates['z'],
                 $planetType,
                 $locationCount,
                 (float)$gravity,

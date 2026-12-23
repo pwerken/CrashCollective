@@ -188,6 +188,11 @@ Each deposit belongs to either an account as a source deposit or a crash as a cr
 - Fields: `id`, `system_address?`, `system`, `body_id?`, `body`, `planet_type?`, `location_count?`, `gravity?`, `surface_temperature?`, `volcanism?`, `radius?`, `spansh_checked_at?`
 - Constraints: store the system identity on each body row; construct a system listing by grouping bodies by `system_address` when present, otherwise by `system`. Match systems by `system_address` when both records have it, or by name when both lack it. Match bodies by `body_id` within the matching system when both have it, or by body name when both lack it. Never bridge ID-bearing and ID-less records or merge conflicting IDs. A body row does not have general `created_at` or `updated_at` fields. `spansh_checked_at` records the latest complete explicit Spansh result. Save planet type and location count together only when the same response contains a landable matching body, a non-empty subtype, and a non-negative integer mining-location signal. Missing or failed Spansh data is not a zero count, but an explicit integer zero is valid. There is no manual metadata entry. Gravity is stored in g, surface temperature in kelvin, and radius in metres. Radius may initially come from RhinoSpotter uploads because `planet_radius` describes the body; an explicit Spansh result stores the canonical complete physical metadata.
 
+### `systems`
+
+- Fields: `id`, `system_address?`, `name`, `coordinate_x?`, `coordinate_y?`, `coordinate_z?`, `spansh_checked_at?`
+- Constraints: system address is unique when present. Coordinates are galactic light-year values from the Spansh `system.coords` object. The system record is canonical for coordinates; bodies retain their uploaded system identity snapshot for protocol compatibility and reference the system record through `system_id`.
+
 ### `deposits`
 
 - Fields: `id`, `deposit_type`, `account_id?`, `crash_id?`, `plugin_deposit_id?`, `body_record_id`, `location`, `commander`, `latitude?`, `longitude?`, `heading?`, `planet_radius?`, `material?`, `rigs?`, `amount?`, `density?`, `terrain?`, `depleted?`, `depleted_at?`, `mined_again_at?`, `marked_at?`, `updated_at?`, `received_at`, `payload_snapshot?`, `created_at`

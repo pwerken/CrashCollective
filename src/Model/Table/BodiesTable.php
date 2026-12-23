@@ -7,6 +7,7 @@ use App\Model\Entity\Body;
 use App\Model\Integration\SpanshBodyMetadata;
 use Cake\Chronos\Chronos;
 use Cake\ORM\Table;
+use Cake\ORM\TableRegistry;
 use Cake\Validation\Validator;
 use InvalidArgumentException;
 
@@ -25,6 +26,10 @@ class BodiesTable extends Table
         $this->setPrimaryKey('id');
         $this->addBehavior('StrictDateTime', [
             'fields' => ['spansh_checked_at'],
+        ]);
+        $this->belongsTo('Systems', [
+            'foreignKey' => 'system_id',
+            'propertyName' => 'system_record',
         ]);
     }
 
@@ -55,6 +60,13 @@ class BodiesTable extends Table
     {
         $identityKey = $this->identityKey($uploadedBody);
         $uploadedBody->identity_key = $identityKey;
+        /** @var \App\Model\Table\SystemsTable $systems */
+        $systems = TableRegistry::getTableLocator()->get('Systems');
+        $system = $systems->findOrCreateIdentity(
+            $uploadedBody->system_address,
+            $uploadedBody->system,
+        );
+        $uploadedBody->system_id = $system->id;
         $body = $this->find()
             ->select([
                 'id',
@@ -66,6 +78,7 @@ class BodiesTable extends Table
                 'radius',
                 'planet_type',
                 'spansh_checked_at',
+                'system_id',
             ])
             ->where(['identity_key' => $identityKey])
             ->first();
@@ -76,6 +89,7 @@ class BodiesTable extends Table
             'body_id',
             'body',
             'radius',
+            'system_id',
         ]);
         if (
             ($values['radius'] ?? null) === null
@@ -128,6 +142,16 @@ class BodiesTable extends Table
             'volcanism' => $metadata->volcanism,
             'radius' => $metadata->radius,
         ]);
+        /** @var \App\Model\Table\SystemsTable $systems */
+        $systems = TableRegistry::getTableLocator()->get('Systems');
+        $system = $systems->get((int)$body->system_id);
+        $systems->patchEntity($system, [
+            'coordinate_x' => $metadata->systemX,
+            'coordinate_y' => $metadata->systemY,
+            'coordinate_z' => $metadata->systemZ,
+            'spansh_checked_at' => Chronos::now(),
+        ]);
+        $systems->saveOrFail($system);
 
         return $this->saveOrFail($body);
     }
