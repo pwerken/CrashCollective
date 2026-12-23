@@ -565,7 +565,6 @@ button:disabled {
 .settings-group {
   display: grid;
   gap: 0.75rem;
-  margin-top: 0.25rem;
   padding: 1rem;
   border: 1px solid var(--ed-border);
   border-radius: 0.6rem;

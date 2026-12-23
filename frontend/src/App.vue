@@ -2407,23 +2407,26 @@ onUnmounted(() => clearTimeout(refreshTimer));
                 class="join-settings-form"
                 @submit.prevent="saveCrashJoinSettings"
               >
-                <label class="checkbox-label">
-                  <input
-                    v-model="selectedJoinSettings.public_join_enabled"
-                    type="checkbox"
-                  >
-                  Show this crash in public discovery
-                </label>
-                <label class="checkbox-label">
-                  <input
-                    v-model="
-                      selectedJoinSettings.public_join_requires_approval
-                    "
-                    type="checkbox"
-                    :disabled="!selectedJoinSettings.public_join_enabled"
-                  >
-                  Public joins require moderator approval
-                </label>
+                <div class="settings-group">
+                  <h4>Public discovery</h4>
+                  <label class="checkbox-label">
+                    <input
+                      v-model="selectedJoinSettings.public_join_enabled"
+                      type="checkbox"
+                    >
+                    Show this crash in public discovery
+                  </label>
+                  <label class="checkbox-label">
+                    <input
+                      v-model="
+                        selectedJoinSettings.public_join_requires_approval
+                      "
+                      type="checkbox"
+                      :disabled="!selectedJoinSettings.public_join_enabled"
+                    >
+                    Require moderator approval
+                  </label>
+                </div>
                 <div class="settings-group">
                   <h4>Join codes</h4>
                   <label class="checkbox-label">
