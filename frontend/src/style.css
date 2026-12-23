@@ -114,6 +114,12 @@ body {
   letter-spacing: 0.08em;
 }
 
+.brand-mark img {
+  width: 1.9rem;
+  height: 1.9rem;
+  object-fit: contain;
+}
+
 .brand div,
 .nav-account {
   display: grid;

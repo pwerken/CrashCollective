@@ -12,6 +12,7 @@ declare(strict_types=1);
     >
     <meta name="app-version" content="<?= h($appVersion) ?>">
     <title>CrashCollective</title>
+    <link rel="icon" type="image/svg+xml" href="/branding/crash-collective.svg">
     <link rel="stylesheet" href="/assets/app.css">
 </head>
 <body>

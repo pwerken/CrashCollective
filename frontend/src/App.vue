@@ -1999,7 +1999,9 @@ onUnmounted(() => {
     <section v-else class="app-shell">
       <aside class="side-nav" aria-label="Primary navigation">
         <div class="brand">
-          <span class="brand-mark" aria-hidden="true">CC</span>
+          <span class="brand-mark" aria-hidden="true">
+            <img :src="'/branding/crash-collective.svg'" alt="">
+          </span>
           <div>
             <strong>CrashCollective</strong>
             <span>v{{ appVersion }}</span>

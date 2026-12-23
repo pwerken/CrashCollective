@@ -1,5 +1,7 @@
 # CrashCollective
 
+![CrashCollective logo](webroot/branding/crash-collective.svg)
+
 CrashCollective is a website and API for Elite Dangerous players to manage and share bookmarks from the EDRhinoSpotter EDMC plugin.
 
 The project uses CakePHP 5, Vue 3, TypeScript, and Vite. Design and delivery planning are complete. Implementation is in progress.
