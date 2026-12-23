@@ -3002,91 +3002,90 @@ onUnmounted(() => {
           </div>
         </form>
 
-        <form class="settings-card" @submit.prevent="savePreferences">
+        <section class="settings-card" aria-labelledby="rhinospotter-settings-heading">
           <div class="settings-heading">
             <div>
               <p class="section-kicker">RhinoSpotter</p>
-              <h2>Downloads</h2>
+              <h2 id="rhinospotter-settings-heading">Settings</h2>
             </div>
           </div>
-          <label class="checkbox-label">
-            <input
-              v-model="pluginDownloadsEnabled"
-              type="checkbox"
-            >
-            Download synchronized data to RhinoSpotter
-          </label>
-          <div class="settings-actions">
-            <button type="submit" :disabled="savingPreferences">
-              {{ savingPreferences ? 'Saving...' : 'Save downloads setting' }}
-            </button>
-          </div>
-        </form>
-
-        <section class="settings-card" aria-labelledby="plugin-key-heading">
-          <div class="settings-heading plugin-key-heading">
-            <div>
-              <p class="section-kicker">RhinoSpotter</p>
-              <h2 id="plugin-key-heading">Plugin access key</h2>
-            </div>
-            <span v-if="pluginKey" class="key-status">Active</span>
-          </div>
-
-          <p v-if="loadingPluginKey" class="muted">Loading plugin access key...</p>
-          <template v-else-if="pluginKey">
-            <p>
-              Issued {{ formatDate(pluginKey.issued_at) }}. Keep this key private.
-              Revoke it before generating a replacement.
-            </p>
-            <div class="key-value">
-              <code>
-                {{
-                  showPluginKey
-                    ? pluginKey.access_key
-                    : 'cc_' + '•'.repeat(64)
-                }}
-              </code>
-            </div>
-            <div class="settings-actions wrap">
-              <button
-                type="button"
-                class="secondary"
-                @click="showPluginKey = !showPluginKey"
+          <form class="settings-group" @submit.prevent="savePreferences">
+            <h4>Downloads</h4>
+            <label class="checkbox-label">
+              <input
+                v-model="pluginDownloadsEnabled"
+                type="checkbox"
               >
-                {{ showPluginKey ? 'Hide key' : 'View key' }}
-              </button>
-              <button
-                v-if="showPluginKey"
-                type="button"
-                class="secondary"
-                @click="copyPluginAccessKey"
-              >
-                Copy key
-              </button>
-              <button
-                type="button"
-                class="remove"
-                :disabled="changingPluginKey"
-                @click="revokePluginAccessKey"
-              >
-                Revoke key
-              </button>
-            </div>
-          </template>
-          <template v-else>
-            <p>
-              Generate a key to connect RhinoSpotter to your CrashCollective account.
-            </p>
+              Download synchronized data to RhinoSpotter
+            </label>
             <div class="settings-actions">
-              <button
-                type="button"
-                :disabled="changingPluginKey"
-                @click="generatePluginAccessKey"
-              >
-                {{ changingPluginKey ? 'Generating...' : 'Generate key' }}
+              <button type="submit" :disabled="savingPreferences">
+                {{ savingPreferences ? 'Saving...' : 'Save downloads setting' }}
               </button>
             </div>
-          </template>
+          </form>
+
+          <div class="settings-group">
+            <div class="settings-heading plugin-key-heading">
+              <h4 id="plugin-key-heading">Plugin access key</h4>
+              <span v-if="pluginKey" class="key-status">Active</span>
+            </div>
+            <p v-if="loadingPluginKey" class="muted">Loading plugin access key...</p>
+            <template v-else-if="pluginKey">
+              <p>
+                Issued {{ formatDate(pluginKey.issued_at) }}. Keep this key private.
+                Revoke it before generating a replacement.
+              </p>
+              <div class="key-value">
+                <code>
+                  {{
+                    showPluginKey
+                      ? pluginKey.access_key
+                      : 'cc_' + '•'.repeat(64)
+                  }}
+                </code>
+              </div>
+              <div class="settings-actions wrap">
+                <button
+                  type="button"
+                  class="secondary"
+                  @click="showPluginKey = !showPluginKey"
+                >
+                  {{ showPluginKey ? 'Hide key' : 'View key' }}
+                </button>
+                <button
+                  v-if="showPluginKey"
+                  type="button"
+                  class="secondary"
+                  @click="copyPluginAccessKey"
+                >
+                  Copy key
+                </button>
+                <button
+                  type="button"
+                  class="remove"
+                  :disabled="changingPluginKey"
+                  @click="revokePluginAccessKey"
+                >
+                  Revoke key
+                </button>
+              </div>
+            </template>
+            <template v-else>
+              <p>
+                Generate a key to connect RhinoSpotter to your CrashCollective account.
+              </p>
+              <div class="settings-actions">
+                <button
+                  type="button"
+                  :disabled="changingPluginKey"
+                  @click="generatePluginAccessKey"
+                >
+                  {{ changingPluginKey ? 'Generating...' : 'Generate key' }}
+                </button>
+              </div>
+            </template>
+          </div>
         </section>
       </div>
 
