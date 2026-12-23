@@ -176,6 +176,7 @@ const activeCrashPage = ref<
   | 'access-requests'
   | 'discover'
   | 'requests'
+  | 'join-code'
 >('list');
 const overview = ref<Overview | null>(null);
 const loadingOverview = ref(false);
@@ -1903,6 +1904,8 @@ onMounted(async () => {
         await loadPublicCrashes();
       } else if (page === 'requests') {
         activeCrashPage.value = 'requests';
+      } else if (page === 'join-code') {
+        activeCrashPage.value = 'join-code';
       } else if (Number.isInteger(crashId) && crashId > 0) {
         const crash = crashes.value.find(value => value.id === crashId);
         if (crash !== undefined) {
@@ -1994,6 +1997,8 @@ watch(
     } else if (view === 'requests') {
       activeCrashPage.value = 'requests';
       await loadAccountJoinRequests();
+    } else if (view === 'join-code') {
+      activeCrashPage.value = 'join-code';
     } else if (typeof id === 'string') {
       const crash = crashes.value.find(value => String(value.id) === id);
       if (crash !== undefined && selectedCrash.value?.id !== crash.id) {
@@ -2327,21 +2332,43 @@ onUnmounted(() => {
         </section>
 
         <section
-          v-else-if="activeCrashPage === 'requests'"
+          v-else-if="
+            activeCrashPage === 'requests'
+            || activeCrashPage === 'join-code'
+          "
           class="settings-card"
           aria-labelledby="account-join-requests-heading"
         >
           <div class="settings-heading">
             <div>
               <p class="section-kicker">Membership</p>
-              <h2 id="account-join-requests-heading">My join requests</h2>
+              <h2 id="account-join-requests-heading">Join activity</h2>
             </div>
           </div>
-          <h3>Join with a code</h3>
-          <p>
-            Enter a join code. A shared URL fills it automatically.
-          </p>
-          <form class="crash-form join-token-form" @submit.prevent="submitTokenJoin">
+          <nav class="tab-list" aria-label="Join activity sections">
+            <button
+              type="button"
+              :class="{ active: activeCrashPage === 'requests' }"
+              @click="openAccountJoinRequests"
+            >
+              Requests
+            </button>
+            <button
+              type="button"
+              :class="{ active: activeCrashPage === 'join-code' }"
+              @click="activeCrashPage = 'join-code'"
+            >
+              Join code
+            </button>
+          </nav>
+          <form
+            v-if="activeCrashPage === 'join-code'"
+            class="crash-form join-token-form"
+            @submit.prevent="submitTokenJoin"
+          >
+            <p>
+              Enter a join code. A shared URL fills it automatically.
+            </p>
             <label>
               Join code
               <input
@@ -2358,9 +2385,7 @@ onUnmounted(() => {
               </button>
             </div>
           </form>
-          <div class="join-divider"></div>
-          <h3>Request history</h3>
-          <p v-if="loadingAccountJoinRequests" class="muted">
+          <p v-else-if="loadingAccountJoinRequests" class="muted">
             Loading join requests...
           </p>
           <p v-else-if="accountJoinRequests.length === 0" class="muted">
