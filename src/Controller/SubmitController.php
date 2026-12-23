@@ -87,6 +87,31 @@ class SubmitController extends AppController
             $features = $this->request->getData('features');
             $includeDeleted = is_array($features)
                 && in_array('deleted', $features, true);
+            if ($after > (int)$account->plugin_feed_revision) {
+                return $this->invalidCursorResponse(
+                    'The after field shall not exceed the current revision.',
+                );
+            }
+            if (!$account->plugin_downloads_enabled) {
+                Log::info($this->eventMessage([
+                    'result' => 'success',
+                    'request_id' => $requestId,
+                    'status' => 200,
+                    'account_id' => (int)$account->id,
+                    'action' => 'probe',
+                    'after' => $after,
+                    'returned' => 0,
+                    'revision' => $after,
+                    'more' => 'false',
+                    'downloads_enabled' => 'false',
+                ]), ['scope' => 'submit']);
+
+                return $this->jsonResponse(200, [
+                    'rev' => $after,
+                    'deposits' => [],
+                    'more' => false,
+                ]);
+            }
             try {
                 $page = $this->fetchTable('PluginFeedEvents')->pageAfter(
                     (int)$account->id,

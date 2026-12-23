@@ -77,6 +77,7 @@ final class BookmarkBrowser
             'crash_count' => $crashCount,
             'latest_received_at' => $recentBookmarks[0]['received_at'] ?? null,
             'plugin_key_active' => $account->plugin_key_digest !== null,
+            'plugin_downloads_enabled' => (bool)$account->plugin_downloads_enabled,
             'recent_bookmarks' => $recentBookmarks,
         ];
     }

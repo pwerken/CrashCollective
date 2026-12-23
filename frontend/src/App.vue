@@ -62,6 +62,7 @@ type ProblemResponse = {
 type Account = {
   id: number;
   commander_display_name: string | null;
+  plugin_downloads_enabled: boolean;
 };
 
 type CrashRole = 'owner' | 'moderator' | 'member';
@@ -150,6 +151,7 @@ type Overview = {
   crash_count: number;
   latest_received_at: string | null;
   plugin_key_active: boolean;
+  plugin_downloads_enabled: boolean;
   recent_bookmarks: Bookmark[];
 };
 
@@ -183,6 +185,7 @@ const changingPluginKey = ref(false);
 const pluginKey = ref<PluginAccessKey | null>(null);
 const showPluginKey = ref(false);
 const commanderDisplayName = ref('');
+const pluginDownloadsEnabled = ref(true);
 const pendingCrashAction = ref<PendingCrashAction | null>(null);
 const systemQuery = ref('');
 const filters = ref({
@@ -319,6 +322,7 @@ function csrfToken(): string {
 
 function resetSettings(accountData: Account | null, clearPluginKey = true): void {
   commanderDisplayName.value = accountData?.commander_display_name ?? '';
+  pluginDownloadsEnabled.value = accountData?.plugin_downloads_enabled ?? true;
   if (clearPluginKey) {
     pluginKey.value = null;
     showPluginKey.value = false;
@@ -1278,7 +1282,10 @@ async function savePreferences(): Promise<void> {
   if (nextName === '') {
     return;
   }
-  const update = { commander_display_name: nextName };
+  const update = {
+    commander_display_name: nextName,
+    plugin_downloads_enabled: pluginDownloadsEnabled.value,
+  };
 
   savingPreferences.value = true;
   error.value = '';
@@ -2138,6 +2145,13 @@ onUnmounted(() => {
                 required
                 autocomplete="off"
               >
+            </label>
+            <label class="checkbox-label">
+              <input
+                v-model="pluginDownloadsEnabled"
+                type="checkbox"
+              >
+              Download synchronized data to RhinoSpotter
             </label>
             <label>
               Description
@@ -3097,9 +3111,15 @@ onUnmounted(() => {
               <strong>{{ overview.crash_count }}</strong>
             </article>
             <article class="summary-card">
-              <span>RhinoSpotter key</span>
+              <span>RhinoSpotter access</span>
               <strong class="summary-status">
-                {{ overview.plugin_key_active ? 'Active' : 'Not set' }}
+                {{
+                  !overview.plugin_key_active
+                    ? 'No key'
+                    : overview.plugin_downloads_enabled
+                      ? 'Connected'
+                      : 'Downloads paused'
+                }}
               </strong>
             </article>
           </div>

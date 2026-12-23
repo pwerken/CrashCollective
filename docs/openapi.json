@@ -2188,7 +2188,8 @@
         "type": "object",
         "required": [
           "id",
-          "commander_display_name"
+          "commander_display_name",
+          "plugin_downloads_enabled"
         ],
         "additionalProperties": false,
         "properties": {
@@ -2202,6 +2203,9 @@
               "null"
             ],
             "maxLength": 255
+          },
+          "plugin_downloads_enabled": {
+            "type": "boolean"
           }
         }
       },
@@ -2214,6 +2218,9 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 255
+          },
+          "plugin_downloads_enabled": {
+            "type": "boolean"
           }
         }
       },
@@ -2302,6 +2309,7 @@
           "crash_count",
           "latest_received_at",
           "plugin_key_active",
+          "plugin_downloads_enabled",
           "recent_bookmarks"
         ],
         "additionalProperties": false,
@@ -2326,6 +2334,9 @@
             "format": "date-time"
           },
           "plugin_key_active": {
+            "type": "boolean"
+          },
+          "plugin_downloads_enabled": {
             "type": "boolean"
           },
           "recent_bookmarks": {

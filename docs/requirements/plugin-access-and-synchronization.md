@@ -19,3 +19,7 @@
 ## 1.4 Authorization
 
 - **PS-008** For data exposed through the website or plugin API, the system shall apply the same access rules: only the owner may access a source deposit or private location commodity record, and only current crash members may access that crash's deposits or shared location commodity records.
+
+## 1.5 Download control
+
+- **PS-009** The system shall let a player disable RhinoSpotter feed downloads. Downloads shall default to enabled, and uploads shall remain enabled while downloads are disabled.

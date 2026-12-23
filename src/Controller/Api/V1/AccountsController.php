@@ -52,7 +52,10 @@ class AccountsController extends AppController
         }
         $allowed = array_intersect_key(
             $data,
-            array_flip(['commander_display_name']),
+            array_flip([
+                'commander_display_name',
+                'plugin_downloads_enabled',
+            ]),
         );
         if (count($allowed) !== count($data)) {
             return $this->validationProblem([[
@@ -104,6 +107,7 @@ class AccountsController extends AppController
         return [
             'id' => $account->id,
             'commander_display_name' => $account->commander_display_name,
+            'plugin_downloads_enabled' => (bool)$account->plugin_downloads_enabled,
         ];
     }
 

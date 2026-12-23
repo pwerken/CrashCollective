@@ -27,7 +27,7 @@ Successful single-resource responses use `{"data": ...}`. Cursor-paged collectio
 
 The main representations are:
 
-- **Account:** `id` and `commander_display_name`. Never return Frontier subjects or stored plugin-key material.
+- **Account:** `id`, `commander_display_name`, and `plugin_downloads_enabled`. Never return Frontier subjects or stored plugin-key material.
 - **Crash:** `id`, `name`, `description`, `is_public`, and the current player's role when authenticated.
 - **Membership:** `account_id`, `role`, and `created_at`.
 - **Bookmark:** stable `id`, `deposit_type`, optional `crash_id`, system and body identity, `location_key`, typed bookmark fields, and display attribution. Keep source and crash deposits separate.
@@ -51,7 +51,7 @@ The main representations are:
 | `DELETE /api/v1/session` | Sign out and invalidate the current session. |
 | `GET /api/v1/overview` | Return account bookmark counts, synchronization status, plugin-key status, and recent bookmarks. |
 | `GET /api/v1/account` | Return the current player's account profile and preferences. |
-| `PATCH /api/v1/account` | Update the commander display name. |
+| `PATCH /api/v1/account` | Update the commander display name and RhinoSpotter download preference. |
 | `DELETE /api/v1/account` | Delete the authenticated account and its data when the player owns no crashes. |
 | `GET /api/v1/account/plugin-access-key` | Return the current plugin access key. Return `404` when no key exists. |
 | `POST /api/v1/account/plugin-access-key` | Issue a key when none exists. Return `409 Conflict` when a key exists. Return the plaintext key only in this response. |
@@ -60,6 +60,8 @@ The main representations are:
 `GET /api/v1/session` returns `{"data": {"authenticated": false}}` when no session exists. Frontier sign-in starts at `/auth/frontier` and creates the session after the provider callback.
 
 `PATCH /api/v1/account` accepts a nonblank `commander_display_name`. It shall let the player change an existing name. After a name is set, it shall reject a null, empty, or whitespace-only value with `422 Unprocessable Content`.
+
+`plugin_downloads_enabled` defaults to true. While false, authenticated RhinoSpotter feed probes return no new deposits and keep the submitted cursor. Uploads remain enabled.
 
 Return `409 Conflict` if registration uses an existing email. Return plugin key responses with `Cache-Control: no-store`. `DELETE /api/v1/account` requires no request body. Before requesting account deletion, the player must transfer ownership of each owned crash through the crash role endpoint or delete the crash through the crash deletion endpoint. When a crash has members but no moderator, first promote a selected member to moderator before transferring ownership. The account-deletion request must not transfer ownership or delete crashes. Check that the player owns no crashes in the same transaction as account deletion. Serialize this check with crash creation and ownership transfers to the account. If the player still owns a crash, return `409 Conflict` and leave the account unchanged. On success, return `204` and invalidate the session.
 

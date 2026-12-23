@@ -13,6 +13,7 @@ use Cake\ORM\Entity;
  * @property string|null $plugin_key_digest
  * @property \Cake\Chronos\Chronos|null $plugin_key_issued_at
  * @property int $plugin_feed_revision
+ * @property bool $plugin_downloads_enabled
  * @property \Cake\Chronos\Chronos $created_at
  * @property \Cake\Chronos\Chronos $updated_at
  */

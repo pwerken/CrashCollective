@@ -43,7 +43,8 @@ class AccountsTable extends Table
             ->maxLength('frontier_subject', 255)
             ->requirePresence('frontier_subject', 'create')
             ->allowEmptyString('commander_display_name')
-            ->maxLength('commander_display_name', 255);
+            ->maxLength('commander_display_name', 255)
+            ->boolean('plugin_downloads_enabled');
     }
 
     /**
@@ -104,7 +105,7 @@ class AccountsTable extends Table
         }
 
         return $this->find()
-            ->select(['id'])
+            ->select(['id', 'plugin_downloads_enabled', 'plugin_feed_revision'])
             ->where([
                 'plugin_key_digest' => PluginKeyProtection::digest($accessKey),
             ])

@@ -633,6 +633,33 @@ class SubmitControllerTest extends TestCase
         );
     }
 
+    public function testDisabledDownloadsPauseFeedWithoutSkippingEvents(): void
+    {
+        $this->upload([$this->numberedFixtureDeposits(1)[0]]);
+        $accounts = $this->getTableLocator()->get('Accounts');
+        $account = $this->accountEntity();
+        $accounts->patchEntity($account, ['plugin_downloads_enabled' => false], [
+            'fields' => ['plugin_downloads_enabled'],
+        ]);
+        $this->assertNotFalse($accounts->save($account));
+
+        $paused = $this->probe(0);
+
+        $this->assertSame(0, $paused['rev']);
+        $this->assertSame([], $paused['deposits']);
+        $this->assertFalse($paused['more']);
+
+        $account = $accounts->get($this->accountId());
+        $accounts->patchEntity($account, ['plugin_downloads_enabled' => true], [
+            'fields' => ['plugin_downloads_enabled'],
+        ]);
+        $this->assertNotFalse($accounts->save($account));
+
+        $resumed = $this->probe(0);
+        $this->assertGreaterThan(0, $resumed['rev']);
+        $this->assertNotSame([], $resumed['deposits']);
+    }
+
     public function testProbeKeepsMoreFalseAtExactPageBoundary(): void
     {
         $deposits = $this->numberedFixtureDeposits(50);

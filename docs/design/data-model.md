@@ -140,11 +140,12 @@ Each deposit belongs to either an account as a source deposit or a crash as a cr
 
 ### `accounts`
 
-- Fields: `id`, `frontier_subject`, `commander_display_name?`, `plugin_key_ciphertext?`, `plugin_key_digest?`, `plugin_key_issued_at?`, `plugin_feed_revision`, `created_at`, `updated_at`
+- Fields: `id`, `frontier_subject`, `commander_display_name?`, `plugin_key_ciphertext?`, `plugin_key_digest?`, `plugin_key_issued_at?`, `plugin_downloads_enabled`, `plugin_feed_revision`, `created_at`, `updated_at`
 - `commander_display_name` may be null before the player sets it. After a nonblank value is stored, updates shall preserve a nonblank value.
 - Constraints: `frontier_subject` is required, unique, and is the stable Frontier login identity. Each account represents one Frontier commander identity. The account row is also the internal commander identity when plugin access is configured; there is no separate commanders table or commander ID. An account may exist without plugin access.
 - Plugin key fields are all null when plugin access is revoked. A current key has a non-null ciphertext, keyed digest, and issue timestamp. `plugin_key_digest` is unique and supports authentication lookup. Store the key encrypted so the owner can view it. A new key can be stored only after revocation clears the current fields.
 - `plugin_feed_revision` records the latest allocated account feed revision. Increment it atomically before publishing a feed event.
+- `plugin_downloads_enabled` defaults to true. It controls only RhinoSpotter feed downloads; uploads remain enabled.
 
 ## Crashes and membership
 

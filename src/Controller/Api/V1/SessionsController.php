@@ -59,6 +59,7 @@ class SessionsController extends AppController
         return [
             'id' => $account->id,
             'commander_display_name' => $account->commander_display_name,
+            'plugin_downloads_enabled' => (bool)$account->plugin_downloads_enabled,
         ];
     }
 }

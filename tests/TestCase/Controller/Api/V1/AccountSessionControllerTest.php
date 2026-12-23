@@ -93,10 +93,14 @@ class AccountSessionControllerTest extends TestCase
 
         $this->assertResponseOk();
         $this->assertContractResponse('/account', 'get', 200);
+        $this->assertTrue(
+            $this->responseBody()['data']['plugin_downloads_enabled'],
+        );
 
         $this->enableCsrfToken();
         $update = [
             'commander_display_name' => 'Session Commander',
+            'plugin_downloads_enabled' => false,
         ];
         $this->contract->assertRequest($this, '/account', 'patch', $update);
         $this->jsonPatch('/api/v1/account', $update);
@@ -106,6 +110,9 @@ class AccountSessionControllerTest extends TestCase
         $this->assertSame(
             'Session Commander',
             $this->responseBody()['data']['commander_display_name'],
+        );
+        $this->assertFalse(
+            $this->responseBody()['data']['plugin_downloads_enabled'],
         );
         $this->jsonPatch('/api/v1/account', [
             'commander_display_name' => ' ',
@@ -149,6 +156,7 @@ class AccountSessionControllerTest extends TestCase
         $this->assertResponseOk();
         $body = $this->responseBody();
         $this->assertTrue($body['data']['authenticated']);
+        $this->assertIsBool($body['data']['account']['plugin_downloads_enabled']);
         $this->assertContractResponse('/session', 'get', 200);
     }
 
