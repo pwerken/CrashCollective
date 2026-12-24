@@ -22,11 +22,11 @@ Do not move domain workflow rules into controllers, entities, middleware, or fro
 
 Table classes own ORM associations, validation, queries, and model events. Entity classes represent records. Services coordinate cross-record workflows. Integration classes isolate external protocols.
 
-## Placeholder classes
+## Temporary classes
 
-A placeholder class reserves a role before its milestone starts. Its class documentation shall state what it owns and what stays outside its boundary. A placeholder shall not contain methods, constructor dependencies, framework wiring, or behavior until its milestone starts.
+Mark a placeholder directly in its class PHPDoc. State that it is temporary, name the future responsibility, define what remains outside its boundary, and identify the milestone that permits implementation.
 
-Do not use a placeholder in production code before its behavior, tests, and dependencies belong to the current milestone. Remove or merge a placeholder when design work shows that the framework or an existing class already owns the role.
+Do not keep a placeholder inventory in this README. A placeholder shall not contain behavior, constructor dependencies, or framework wiring before implementation starts. Remove or merge it when CakePHP or an existing application class already owns the planned role.
 
 Do not create placeholder wrappers for framework pagination, validation, response envelopes, CSRF, or ORM marshalling.
 
