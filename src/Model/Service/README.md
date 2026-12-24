@@ -31,5 +31,5 @@ The bookmark browser composes authorized ORM queries for cursor pages of systems
 
 `SpanshJobQueue` creates or reuses the active system-level task. `SpanshJobWorker` fetches one system dump, stores the canonical system and resolvable landable bodies, then resolves all pending uploads that need the system. One unresolved upload does not prevent another upload from completing.
 
-Protocol details remain in [Controller](../../Controller/README.md) and [Integration](../Integration/README.md). Observable behavior remains in [functional requirements](../../../docs/requirements.md).
+Protocol details remain in [Controller](../../Controller/README.md) and [Integration](../Integration/README.md). Observable behavior remains in [functional requirements](../../../docs/requirements/README.md).
 

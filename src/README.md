@@ -22,6 +22,6 @@ Do not move domain workflow rules into controllers, entities, middleware, or fro
 
 Table classes own ORM associations, validation, queries, and model events. Entity classes represent records. Services coordinate cross-record workflows. Integration classes isolate external protocols.
 
-For project-wide architecture and deployment decisions, see [docs/design/architecture.md](../docs/design/architecture.md). For confirmed product behavior, see [docs/requirements.md](../docs/requirements.md).
+For project-wide architecture and deployment decisions, see [docs/design/architecture.md](../docs/design/architecture.md). For confirmed product behavior, see [functional requirements](../docs/requirements/README.md).
 
 

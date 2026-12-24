@@ -25,7 +25,7 @@ Before a change is complete, check the installed CakePHP version and plugins. Co
 
 ## Documentation
 
-- [Functional requirements](requirements.md)
+- [Functional requirements](requirements/README.md)
 - [Glossary](glossary.md)
-- [Design documentation](design.md)
+- [Design documentation](design/README.md)
 - [Implementation plan](implementation-plan.md)

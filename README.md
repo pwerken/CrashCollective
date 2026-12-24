@@ -81,6 +81,7 @@ bookmarks. Sign in with your regular Frontier account to use that data.
 
 ## Project documents
 
-- [Project overview and phases](docs/project-overview.md)
-- [Functional requirements](docs/requirements.md)
-- [Design documentation](docs/design.md)
+- [Project overview and phases](docs/README.md)
+- [Project documentation](docs/README.md)
+- [Functional requirements](docs/requirements/README.md)
+- [Design documentation](docs/design/README.md)

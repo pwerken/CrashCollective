@@ -28,7 +28,7 @@ This document records the architecture decisions and the boundaries they establi
 
 ## Application responsibilities
 
-The application owns account and identity data, crash membership and permissions, plugin access keys, source deposits, per-crash deposit copies, location commodity records, and the website/API behavior described in [requirements.md](../requirements.md).
+The application owns account and identity data, crash membership and permissions, plugin access keys, source deposits, per-crash deposit copies, location commodity records, and the website/API behavior described in the [functional requirements](../requirements/README.md).
 
 The plugin API and website should use the same authorization and domain rules. In particular, plugin authentication identifies the commander independently of display attribution, and crash membership determines which shared bookmarks are available to a player.
 

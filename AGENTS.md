@@ -2,7 +2,7 @@
 
 ## Project phases
 
-- Read `docs/project-overview.md` before project work. Follow its current phase and phase gates.
+- Read `docs/README.md` before project work. Follow its current phase and phase gates.
 - Do not begin work from a later phase until the project overview marks the current phase complete.
 - Add future project rules under the relevant phase or topic so they apply consistently.
 

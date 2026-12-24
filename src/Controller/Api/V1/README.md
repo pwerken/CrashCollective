@@ -2,7 +2,7 @@
 
 This folder contains the same-origin JSON API controllers under `/api/v1`. The folder implements the contract below. Controllers translate request and response data. Model services, Tables, and policies own the corresponding workflow, persistence, and authorization behavior.
 
-This contract complements the [functional requirements](../../../../docs/requirements.md).
+This contract complements the [functional requirements](../../../../docs/requirements/README.md).
 
 ## 1 Scope and protocol boundaries
 

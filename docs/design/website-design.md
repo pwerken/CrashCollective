@@ -386,7 +386,7 @@ Each increment shall include browser tests for its critical path, permission bou
 
 ## 14 Related requirements and design
 
-- [Functional requirements](../requirements.md)
+- [Functional requirements](../requirements/README.md)
 - [REST API design](../../src/Controller/Api/V1/README.md)
 - [Bookmark browsing and location commodities](browsing-location-design.md)
 - [System architecture](architecture.md)
