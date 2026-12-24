@@ -85,6 +85,16 @@ return [
             ),
             'redirectPath' => '/auth/frontier/callback',
         ],
+        'spansh' => [
+            'dumpUrl' => env(
+                'SPANSH_DUMP_URL',
+                'https://spansh.co.uk/api/dump/{system_address}',
+            ),
+            'systemSearchUrl' => env(
+                'SPANSH_SYSTEM_SEARCH_URL',
+                'https://spansh.co.uk/api/systems/field_values/system_names?q={system_name}',
+            ),
+        ],
     ],
 
     'Queue' => [

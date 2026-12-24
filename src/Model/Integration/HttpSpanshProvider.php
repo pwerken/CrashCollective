@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Model\Integration;
 
 use App\Model\Entity\System;
+use Cake\Core\Configure;
 use Cake\Http\Client;
 use RuntimeException;
 
@@ -33,8 +34,14 @@ final class HttpSpanshProvider implements SpanshProvider
      */
     public static function fromConfig(): SpanshProvider
     {
-        $dumpUrl = trim((string)getenv('SPANSH_DUMP_URL'));
-        $searchUrl = trim((string)getenv('SPANSH_SYSTEM_SEARCH_URL'));
+        $dumpUrl = trim((string)Configure::read(
+            'CrashCollective.spansh.dumpUrl',
+            '',
+        ));
+        $searchUrl = trim((string)Configure::read(
+            'CrashCollective.spansh.systemSearchUrl',
+            '',
+        ));
         if (
             $dumpUrl === ''
             || $searchUrl === ''
@@ -74,11 +81,28 @@ final class HttpSpanshProvider implements SpanshProvider
      */
     public function systemByName(string $systemName): ?System
     {
-        return $this->extractor->extractSystem($this->get(str_replace(
+        $search = $this->get(str_replace(
             '{system_name}',
             rawurlencode($systemName),
             $this->searchUrl,
-        )), null, $systemName);
+        ));
+        $matches = $search['min_max'] ?? null;
+        if (!is_array($matches)) {
+            return null;
+        }
+        foreach ($matches as $match) {
+            if (
+                !is_array($match)
+                || ($match['name'] ?? null) !== $systemName
+                || !is_int($match['id64'] ?? null)
+            ) {
+                continue;
+            }
+
+            return $this->systemByAddress($match['id64']);
+        }
+
+        return null;
     }
 
     /**
