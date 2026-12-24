@@ -249,6 +249,117 @@ class SpanshJobWorkerTest extends TestCase
         $this->assertSame(1, $this->rowCount('queued_jobs'));
     }
 
+    public function testNewerPendingUploadRemovesExistingActiveSource(): void
+    {
+        $account = $this->account();
+        $service = new RhinoSpotterUploadService();
+        $complete = $this->incompleteDeposit();
+        $complete['planet_radius'] = 1250000.0;
+        $service->upload($account, [$complete]);
+        $pending = $this->incompleteDeposit();
+        unset($pending['system_address']);
+        unset($pending['body_id']);
+        $pending['system'] = 'New Pending System';
+        $pending['body'] = 'New Pending Body';
+        $pending['updated_at'] = '2026-12-23 20:01:00';
+
+        $service->upload($account, [$pending]);
+
+        $this->assertSame(0, $this->accountRowCount(
+            'deposits',
+            (int)$account->id,
+        ));
+        $this->assertSame(1, $this->accountRowCount(
+            'pending_source_deposits',
+            (int)$account->id,
+        ));
+        $event = $this->getTableLocator()
+            ->get('PluginFeedEvents')
+            ->find()
+            ->where(['account_id' => $account->id])
+            ->orderByDesc('revision')
+            ->firstOrFail();
+        $this->assertSame('deleted', $event->change_type);
+    }
+
+    public function testWorkerPromotesLatestReplacementInsteadOfOldSnapshot(): void
+    {
+        $account = $this->account();
+        $service = new RhinoSpotterUploadService();
+        $service->upload($account, [$this->incompleteDeposit()]);
+        $pendingTable = $this->getTableLocator()
+            ->get('PendingSourceDeposits');
+        /** @var \App\Model\Entity\PendingSourceDeposit $old */
+        $old = $pendingTable->find()->firstOrFail();
+        $replacement = $this->incompleteDeposit();
+        $replacement['material'] = 'Alexandrite';
+        $replacement['updated_at'] = '2026-12-23 20:01:00';
+        $service->upload($account, [$replacement]);
+        $worker = new SpanshJobWorker(
+            $this->provider($this->completeDump()),
+        );
+        $system = (new SpanshSystemExtractor())->extractSystem(
+            $this->completeDump(),
+            self::SYSTEM_ADDRESS,
+            'Spansh Job System',
+        );
+        $method = new ReflectionMethod(
+            $worker,
+            'processPendingUpload',
+        );
+
+        $complete = $method->invoke($worker, $old, $system);
+
+        $this->assertTrue($complete);
+        $this->assertSame(0, $pendingTable->find()->count());
+        $source = $this->getTableLocator()->get('Deposits')->find()
+            ->where(['deposit_type' => 'source'])
+            ->firstOrFail();
+        $payload = json_decode(
+            (string)$source->payload_snapshot,
+            true,
+            512,
+            JSON_THROW_ON_ERROR,
+        );
+        $this->assertSame('Alexandrite', $payload['material']);
+    }
+
+    public function testStaleWorkerFailureDoesNotOverwriteReplacement(): void
+    {
+        $account = $this->account();
+        $service = new RhinoSpotterUploadService();
+        $oldDeposit = $this->incompleteDeposit();
+        $oldDeposit['body'] = 'Missing Old Body';
+        $service->upload($account, [$oldDeposit]);
+        $pendingTable = $this->getTableLocator()
+            ->get('PendingSourceDeposits');
+        /** @var \App\Model\Entity\PendingSourceDeposit $old */
+        $old = $pendingTable->find()->firstOrFail();
+        $replacement = $this->incompleteDeposit();
+        $replacement['updated_at'] = '2026-12-23 20:01:00';
+        $service->upload($account, [$replacement]);
+        $worker = new SpanshJobWorker(
+            $this->provider($this->completeDump()),
+        );
+        $system = (new SpanshSystemExtractor())->extractSystem(
+            $this->completeDump(),
+            self::SYSTEM_ADDRESS,
+            'Spansh Job System',
+        );
+        $method = new ReflectionMethod(
+            $worker,
+            'processPendingUpload',
+        );
+
+        $complete = $method->invoke($worker, $old, $system);
+
+        $this->assertFalse($complete);
+        $current = $pendingTable->find()->firstOrFail();
+        $this->assertSame('pending', $current->status);
+        $this->assertNull($current->last_error);
+        $this->assertSame('Spansh Job Body', $current->body_name);
+    }
+
     public function testOneUnresolvedBodyDoesNotBlockAnotherPendingUpload(): void
     {
         $account = $this->account();

@@ -10,8 +10,8 @@ The container deployment in milestone 11 is the first public release. Milestone 
 
 ## Implementation progress
 
-- Current milestone: 7. Body metadata and scouting data.
-- Next target: 7.4 Job status. Show Spansh system-job status in the SPA and let players manage failed pending uploads.
+- Current milestone: 8. Location commodities.
+- Next target: 8.1 Commodity catalogue.
 - [x] Publish the browser API contract as an OpenAPI document before implementing real account behavior in milestone 5. Define request and response schemas, validation errors, authentication, and status codes from the [browser API contract](../src/Controller/Api/V1/README.md).
 
 Mark a target complete only after its check passes. Mark a milestone complete only after its exit check passes. Update the current milestone and next target as work progresses.
@@ -116,10 +116,10 @@ This milestone delivers a demoable upload and download loop for one test account
    **Check:** A queued substitute-provider job completes and records its status. Failed pending deposits are not retried automatically.
 3. [x] **Lookup rules:** Apply the documented source, incomplete-response, and failure rules for job results.
    **Check:** Tests cover successful, incomplete, and failed cases without changing a previous complete result.
-4. [ ] **Job status:** Add an admin-only SPA page for Spansh job and worker status. Show each player their pending-upload count and pending or failed uploads. Let a player remove a failed upload. Let only a site administrator retry a failed upload and create or reuse its system job.
+4. [x] **Job status:** Add an admin-only SPA page for Spansh job and worker status. Show each player their pending-upload count and pending or failed uploads. Let a player remove a failed upload. Let only a site administrator retry a failed upload and create or reuse its system job.
    **Check:** Queue state is never exposed to a regular player. The player can remove a failed upload. An administrator can observe terminal job state and retry a failed upload with one deduplicated system task.
 
-- [ ] **Exit check:** Spansh system-job results follow the source and failure rules, reuploads replace pending state, regular accounts cannot create queue work, and the worker restarts without losing queued work.
+- [x] **Exit check:** Spansh system-job results follow the source and failure rules, reuploads replace pending state, regular accounts cannot create queue work, and the worker restarts without losing queued work.
 
 ## 8. Location commodities
 

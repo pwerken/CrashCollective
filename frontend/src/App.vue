@@ -303,12 +303,15 @@ const loadingCrashJoinRequests = ref(false);
 const decidingJoinRequestId = ref<number | null>(null);
 const pendingUploads = ref<PendingUpload[]>([]);
 const pendingUploadCount = ref(0);
+const pendingUploadNextCursor = ref<string | null>(null);
 const loadingPendingUploads = ref(false);
 const removingPendingUploadId = ref<number | null>(null);
 const adminPendingUploads = ref<PendingUpload[]>([]);
 const adminQueueJobs = ref<QueueJob[]>([]);
 const adminWorker = ref<QueueWorker>({ running: 0, last_run: null });
 const adminQueueCount = ref(0);
+const adminPendingNextCursor = ref<string | null>(null);
+const adminQueueNextCursor = ref<string | null>(null);
 const loadingAdmin = ref(false);
 const retryingPendingUploadId = ref<number | null>(null);
 const removingAdminPendingUploadId = ref<number | null>(null);
@@ -500,15 +503,28 @@ async function openAdmin(): Promise<void> {
   scheduleAdminRefresh();
 }
 
-async function loadPendingUploads(): Promise<void> {
+async function loadPendingUploads(loadMore = false): Promise<void> {
+  if (loadMore && pendingUploadNextCursor.value === null) {
+    return;
+  }
   loadingPendingUploads.value = true;
   try {
+    const query = new URLSearchParams({ limit: '100' });
+    if (loadMore && pendingUploadNextCursor.value !== null) {
+      query.set('cursor', pendingUploadNextCursor.value);
+    }
     const page = await fetchJson<{
       data: PendingUpload[];
-      meta: { total_count: number };
-    }>('/api/v1/account/pending-uploads?limit=100');
-    pendingUploads.value = page.data;
+      meta: {
+        next_cursor: string | null;
+        total_count: number;
+      };
+    }>(`/api/v1/account/pending-uploads?${query}`);
+    pendingUploads.value = loadMore
+      ? [...pendingUploads.value, ...page.data]
+      : page.data;
     pendingUploadCount.value = page.meta.total_count;
+    pendingUploadNextCursor.value = page.meta.next_cursor;
   } catch (cause) {
     reportError(cause);
   } finally {
@@ -547,25 +563,64 @@ async function removePendingUpload(upload: PendingUpload): Promise<void> {
 }
 
 async function loadAdminData(): Promise<void> {
+  await Promise.all([
+    loadAdminPendingUploads(),
+    loadAdminQueueJobs(),
+  ]);
+}
+
+async function loadAdminPendingUploads(loadMore = false): Promise<void> {
+  if (loadMore && adminPendingNextCursor.value === null) {
+    return;
+  }
   loadingAdmin.value = true;
   try {
-    const [pending, queue] = await Promise.all([
-      fetchJson<{
-        data: PendingUpload[];
-        meta: { total_count: number };
-      }>('/api/v1/admin/pending-uploads?limit=100'),
-      fetchJson<{
-        data: QueueJob[];
-        meta: {
-          total_count: number;
-          worker: QueueWorker;
-        };
-      }>('/api/v1/admin/queue?limit=100'),
-    ]);
-    adminPendingUploads.value = pending.data;
-    adminQueueJobs.value = queue.data;
+    const query = new URLSearchParams({ limit: '100' });
+    if (loadMore && adminPendingNextCursor.value !== null) {
+      query.set('cursor', adminPendingNextCursor.value);
+    }
+    const pending = await fetchJson<{
+      data: PendingUpload[];
+      meta: {
+        next_cursor: string | null;
+        total_count: number;
+      };
+    }>(`/api/v1/admin/pending-uploads?${query}`);
+    adminPendingUploads.value = loadMore
+      ? [...adminPendingUploads.value, ...pending.data]
+      : pending.data;
+    adminPendingNextCursor.value = pending.meta.next_cursor;
+  } catch (cause) {
+    reportError(cause);
+  } finally {
+    loadingAdmin.value = false;
+  }
+}
+
+async function loadAdminQueueJobs(loadMore = false): Promise<void> {
+  if (loadMore && adminQueueNextCursor.value === null) {
+    return;
+  }
+  loadingAdmin.value = true;
+  try {
+    const query = new URLSearchParams({ limit: '100' });
+    if (loadMore && adminQueueNextCursor.value !== null) {
+      query.set('cursor', adminQueueNextCursor.value);
+    }
+    const queue = await fetchJson<{
+      data: QueueJob[];
+      meta: {
+        next_cursor: string | null;
+        total_count: number;
+        worker: QueueWorker;
+      };
+    }>(`/api/v1/admin/queue?${query}`);
+    adminQueueJobs.value = loadMore
+      ? [...adminQueueJobs.value, ...queue.data]
+      : queue.data;
     adminQueueCount.value = queue.meta.total_count;
     adminWorker.value = queue.meta.worker;
+    adminQueueNextCursor.value = queue.meta.next_cursor;
   } catch (cause) {
     reportError(cause);
   } finally {
@@ -3405,6 +3460,16 @@ onUnmounted(() => {
               </tbody>
             </table>
           </div>
+          <div v-if="adminQueueNextCursor" class="settings-actions">
+            <button
+              type="button"
+              class="secondary"
+              :disabled="loadingAdmin"
+              @click="loadAdminQueueJobs(true)"
+            >
+              Load more jobs
+            </button>
+          </div>
         </section>
 
         <section class="settings-card" aria-labelledby="pending-upload-admin-heading">
@@ -3473,6 +3538,16 @@ onUnmounted(() => {
                 </tr>
               </tbody>
             </table>
+          </div>
+          <div v-if="adminPendingNextCursor" class="settings-actions">
+            <button
+              type="button"
+              class="secondary"
+              :disabled="loadingAdmin"
+              @click="loadAdminPendingUploads(true)"
+            >
+              Load more uploads
+            </button>
           </div>
         </section>
 
@@ -3611,7 +3686,7 @@ onUnmounted(() => {
               type="button"
               class="secondary"
               :disabled="loadingPendingUploads"
-              @click="loadPendingUploads"
+              @click="loadPendingUploads()"
             >
               {{ loadingPendingUploads ? 'Loading...' : 'Reload' }}
             </button>
@@ -3656,6 +3731,16 @@ onUnmounted(() => {
                 </tr>
               </tbody>
             </table>
+          </div>
+          <div v-if="pendingUploadNextCursor" class="settings-actions">
+            <button
+              type="button"
+              class="secondary"
+              :disabled="loadingPendingUploads"
+              @click="loadPendingUploads(true)"
+            >
+              Load more uploads
+            </button>
           </div>
         </section>
       </div>

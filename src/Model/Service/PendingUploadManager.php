@@ -108,11 +108,19 @@ final class PendingUploadManager
             function () use ($pendingId): QueuedJob {
                 $pending = $this->pending->get($pendingId);
                 $this->requireFailed($pending);
-                $this->pending->patchEntity($pending, [
+                $changed = $this->pending->updateAll([
                     'status' => 'pending',
                     'last_error' => null,
+                ], [
+                    'id' => $pendingId,
+                    'status' => 'failed',
                 ]);
-                $saved = $this->pending->saveOrFail($pending);
+                if ($changed !== 1) {
+                    throw new PendingUploadConflictException(
+                        'The pending upload is no longer failed.',
+                    );
+                }
+                $saved = $this->pending->get($pendingId);
 
                 return $this->jobs->pendingSystem($saved);
             },
@@ -203,8 +211,16 @@ final class PendingUploadManager
      */
     private function deleteFailed(PendingSourceDeposit $pending): void
     {
-        $this->requireFailed($pending);
-        $this->pending->deleteOrFail($pending);
+        $deleted = $this->pending->deleteAll([
+            'id' => $pending->id,
+            'account_id' => $pending->account_id,
+            'status' => 'failed',
+        ]);
+        if ($deleted !== 1) {
+            throw new PendingUploadConflictException(
+                'The pending upload is no longer failed.',
+            );
+        }
     }
 
     /**

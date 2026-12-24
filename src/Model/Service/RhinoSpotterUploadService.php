@@ -343,6 +343,9 @@ final class RhinoSpotterUploadService
                         $storedPending = $this->pending->saveOrFail(
                             $storedPending,
                         );
+                        if ($storedSource !== null) {
+                            $this->removeActiveSource($account, $storedSource);
+                        }
                         $this->spanshJobs->pendingSystem($storedPending);
                         continue;
                     }
@@ -418,6 +421,25 @@ final class RhinoSpotterUploadService
         );
 
         return array_values($storedSources);
+    }
+
+    /**
+     * Remove the active source state replaced by a pending upload.
+     *
+     * @param \App\Model\Entity\Account $account Authenticated account.
+     * @param \App\Model\Entity\Deposit $source Stored source deposit.
+     * @return void
+     */
+    private function removeActiveSource(Account $account, Deposit $source): void
+    {
+        $this->feedEvents->deleted(
+            (int)$account->id,
+            (int)$source->id,
+        );
+        $this->deposits->deleteOrFail($source);
+        (new CrashBookmarkAccessService())->reconcileAccount(
+            (int)$account->id,
+        );
     }
 
     /**

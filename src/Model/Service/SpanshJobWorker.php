@@ -196,16 +196,34 @@ final class SpanshJobWorker
             /** @var \App\Model\Entity\Account $account */
             $account = $this->accounts->get((int)$pending->account_id);
             (new RhinoSpotterUploadService())->upload($account, [$deposit]);
+            /** @var \App\Model\Entity\PendingSourceDeposit|null $current */
+            $current = $this->pending->find()
+                ->where(['id' => $pending->id])
+                ->first();
+            if ($current !== null) {
+                if (
+                    $current->payload_snapshot !==
+                    $pending->payload_snapshot
+                ) {
+                    return $this->processPendingUpload($current, $system);
+                }
+
+                return false;
+            }
 
             return $body->hasCompleteSpanshData();
         } catch (Throwable $exception) {
-            $this->pending->patchEntity($pending, [
+            $values = [
                 'status' => 'failed',
                 'last_error' => $this->failureMessage($exception),
                 'resolution_attempts' =>
                     (int)$pending->resolution_attempts + 1,
+            ];
+            $this->pending->updateAll($values, [
+                'id' => $pending->id,
+                'status' => 'pending',
+                'payload_snapshot' => $pending->payload_snapshot,
             ]);
-            $this->pending->saveOrFail($pending);
 
             return false;
         }
