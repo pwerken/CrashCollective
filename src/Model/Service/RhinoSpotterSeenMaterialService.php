@@ -8,8 +8,8 @@ use App\Model\Entity\Body;
 use App\Model\Entity\LocationMaterial;
 use App\Model\Entity\PendingLocationMaterial;
 use App\Model\Exception\InvalidUploadException;
-use App\Model\LocationCommodity\CommodityCatalogue;
 use App\Model\Table\LocationMaterialsTable;
+use App\Model\Table\MaterialsTable;
 use App\Model\Table\PendingLocationMaterialsTable;
 use Cake\Chronos\Chronos;
 use Cake\ORM\TableRegistry;
@@ -31,19 +31,23 @@ final class RhinoSpotterSeenMaterialService
 
     private PendingLocationMaterialsTable $pending;
 
+    private MaterialsTable $catalogue;
+
     /**
-     * @param \App\Model\LocationCommodity\CommodityCatalogue $catalogue
+     * Resolve material tables for upload validation and storage.
      */
-    public function __construct(
-        private CommodityCatalogue $catalogue = new CommodityCatalogue(),
-    ) {
+    public function __construct()
+    {
         $locator = TableRegistry::getTableLocator();
         /** @var \App\Model\Table\LocationMaterialsTable $materials */
         $materials = $locator->get('LocationMaterials');
         /** @var \App\Model\Table\PendingLocationMaterialsTable $pending */
         $pending = $locator->get('PendingLocationMaterials');
+        /** @var \App\Model\Table\MaterialsTable $catalogue */
+        $catalogue = $locator->get('Materials');
         $this->materials = $materials;
         $this->pending = $pending;
+        $this->catalogue = $catalogue;
     }
 
     /**
@@ -286,7 +290,7 @@ final class RhinoSpotterSeenMaterialService
                 'The materials field shall be an array.',
             );
         }
-        $materials = $this->catalogue->validGlobalSelection(
+        $materials = $this->catalogue->validSelection(
             $raw['materials'],
         );
         if ($materials === null) {

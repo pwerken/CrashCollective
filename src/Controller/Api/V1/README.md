@@ -189,4 +189,4 @@ Apply the metadata completeness and preservation rules in LC-001 through LC-004.
 
 Private commodity reports are created and replaced only by RhinoSpotter. They are limited to numbered locations and are read-only in the website. A player's submitted crash records become crash-owned copies; later changes to the private set do not change the crash union. Members can contribute; only moderators can remove shared entries.
 
-The catalogue remains the validation source for RhinoSpotter material names.
+The database material catalogue remains the validation source for RhinoSpotter material names.

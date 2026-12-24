@@ -123,7 +123,7 @@ This milestone delivers a demoable upload and download loop for one test account
 
 ## 8. Location commodities
 
-1. [x] **Seen-material contract and commodity catalogue:** Define the RhinoSpotter 8.7.3 `seen_owner` upload and download protocol. Support the advertised feature only after this synchronization flow is complete. Add the planet-type commodity catalogue and shared multi-select validation. Each upload set shall contain only `system`, `body`, integer `location`, the complete `materials` list, and `saved_at`.
+1. [x] **Seen-material contract and commodity catalogue:** Define the RhinoSpotter 8.7.3 `seen_owner` upload and download protocol. Support the advertised feature only after this synchronization flow is complete. Add the database commodity catalogue and shared multi-select validation. Each upload set shall contain only `system`, `body`, integer `location`, the complete `materials` list, and `saved_at`.
    **Check:** Protocol fixtures cover 50-set batches, feature discovery, complete replacement, `materials: []`, stale update rejection, and unsupported catalogue values.
 2. [x] **Private commodities:** Add private commodity records to read-only browsing and scouting. Apply RhinoSpotter seen-material uploads as complete replacements of the authenticated player's private set. Do not add website controls that create, edit, or remove private records. Keep plugin uploads separate from crash contributions.
    **Check:** RhinoSpotter updates replace the player's private set, `materials: []` removes it, and private records remain visible only to the owner.

@@ -64,6 +64,10 @@ class StartupMigratorTest extends TestCase
             $this->assertNotContains('crash_share_settings', $sharingTables);
             $this->assertNotContains('share_include_rules', $sharingTables);
             $this->assertContains('crash_deposit_shares', $sharingTables);
+            $materialCount = (int)$connection
+                ->execute('SELECT COUNT(*) AS count FROM materials')
+                ->fetch('assoc')['count'];
+            $this->assertSame(37, $materialCount);
             $contributionColumns = array_column(
                 $connection
                     ->execute('PRAGMA table_info(crash_deposit_shares)')
@@ -139,6 +143,10 @@ class StartupMigratorTest extends TestCase
                 ->fetch('assoc');
 
             $this->assertSame('{"unknown":"retained"}', $result['payload_snapshot']);
+            $materialCount = (int)ConnectionManager::get($connectionName)
+                ->execute('SELECT COUNT(*) AS count FROM materials')
+                ->fetch('assoc')['count'];
+            $this->assertSame(37, $materialCount);
         } finally {
             ConnectionManager::drop($connectionName);
             if (file_exists($database)) {

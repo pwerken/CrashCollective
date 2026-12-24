@@ -19,6 +19,7 @@ use Cake\Cache\Cache;
 use Cake\Chronos\Chronos;
 use Cake\Core\Configure;
 use Cake\TestSuite\ConnectionHelper;
+use Migrations\Migrations;
 use Migrations\TestSuite\Migrator;
 
 /**
@@ -62,4 +63,8 @@ ConnectionHelper::addTestAliases();
     [],
     ['plugin' => 'Queue'],
 ]);
+(new Migrations([
+    'connection' => 'test',
+    'source' => 'Migrations',
+]))->seed(['seed' => 'Materials']);
 Cache::clear('_cake_model_');

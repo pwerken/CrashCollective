@@ -38,6 +38,11 @@ class StartupMigrator
         if (!$migrations->migrate()) {
             throw new RuntimeException('Database migration failed. The application cannot start.');
         }
+        if (!$migrations->seed(['seed' => 'Materials'])) {
+            throw new RuntimeException(
+                'Material catalogue seed failed. The application cannot start.',
+            );
+        }
         if ($this->migrations === null) {
             $queueMigrations = new Migrations([
                 'connection' => $connection,

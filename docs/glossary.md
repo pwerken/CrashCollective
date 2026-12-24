@@ -6,7 +6,7 @@
 - **Bookmark** - The player-facing record for a deposit in a player's or crash's collection.
 - **Commander** - A player's in-game identity in Elite Dangerous, represented in CrashCollective by the player's account.
 - **Commodity** - A resource that can be mined.
-- **Commodity catalogue** - The list of commodities allowed for location-presence reports, organized by planet type.
+- **Commodity catalogue** - The database list of commodities accepted in location-presence reports, with each full name, abbreviation, category, and display order.
 - **Crash** - A group that players create to manage membership and share bookmarks and location commodity records.
 - **Crash collection** - The bookmarks that players have shared with one crash.
 - **Crash deposit** - A deposit record in a crash's bookmark collection.
@@ -23,7 +23,7 @@
 - **Mining location** - A place on a body's surface where mining deposits are found.
 - **Moderator** - A crash member with additional permissions to manage the crash.
 - **Numbered mining location** - A mining location with an assigned number on a body.
-- **Planet type** - The classification assigned to a body and used to filter the location-commodity catalogue.
+- **Planet type** - The classification assigned to a body by Spansh and shown as body metadata.
 - **Plugin access key** - A credential that RhinoSpotter uses to authenticate with CrashCollective's plugin API.
 - **Public discovery** - A crash setting that lists the crash to authenticated players and allows them to request membership. It does not expose bookmarks or shared location commodity records.
 - **Sharing rule** - A rule that determines which of a player's bookmarks are shared with a crash. It can include all bookmarks or selected bookmarks.

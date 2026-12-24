@@ -6,7 +6,6 @@ namespace App\Test\TestCase\Model\Service;
 use App\Model\Entity\Account;
 use App\Model\Entity\LocationMaterial;
 use App\Model\Exception\InvalidUploadException;
-use App\Model\LocationCommodity\CommodityCatalogue;
 use App\Model\Service\RhinoSpotterSeenMaterialService;
 use Cake\Datasource\ConnectionManager;
 use Cake\TestSuite\TestCase;
@@ -204,7 +203,7 @@ class RhinoSpotterSeenMaterialServiceTest extends TestCase
         $service = new RhinoSpotterSeenMaterialService();
         $account = $this->account();
         $materials = array_slice(
-            (new CommodityCatalogue())->allMaterials(),
+            $this->getTableLocator()->get('Materials')->names(),
             0,
             30,
         );

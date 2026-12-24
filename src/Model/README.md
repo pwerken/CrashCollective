@@ -210,6 +210,13 @@ Return each accessible source or crash row as its own downloaded deposit; do not
 
 ## Location commodities
 
+### `materials`
+
+- Fields: `id`, `name`, `abbreviation`, `category`, `sort_order`
+- Constraints: unique `name`, `abbreviation`, and `sort_order`.
+- This table is the RhinoSpotter material catalogue. `category` is a direct label such as `element`, `chemical`, or `mineral`; the model does not normalize it into a separate table.
+- Startup runs the idempotent `MaterialsSeed`. The seed can also run with `bin/cake.php seeds run Materials`.
+
 ### `location_materials`
 
 - Fields: `id`, `account_id`, `body_record_id`, `location_key`, `material_key`, `material`, `saved_at`, `revision`, `deleted`, `created_at`, `updated_at`
@@ -224,9 +231,7 @@ Return each accessible source or crash row as its own downloaded deposit; do not
 - Constraints: unique `(account_id, system_name, body_name, location_key)`.
 - These rows hold complete unresolved RhinoSpotter sets. They remain outside current browsing and downloads. Step 8.3 owns queue creation and promotion after Spansh resolution.
 
-The allowed commodity catalogue is application data keyed by planet type; it does not require a database table.
-
-`CommodityCatalogue` in `LocationCommodity` implements the application data. `RhinoSpotterSeenMaterialService` owns wire parsing, ordering, persistence, and private seen-feed pagination. The website has read-only access to synchronized private records.
+`MaterialsTable` provides stable catalogue order and validates complete RhinoSpotter selections. `RhinoSpotterSeenMaterialService` owns wire parsing, ordering, persistence, and private seen-feed pagination. The website has read-only access to synchronized private records.
 
 ## Operational table
 
