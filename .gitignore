@@ -5,6 +5,7 @@
 /data/
 /vendor/*
 /.phpunit.cache
+/coverage/
 /node_modules/
 /webroot/assets/
 *.tsbuildinfo

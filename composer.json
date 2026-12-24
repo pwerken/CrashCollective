@@ -74,6 +74,7 @@
         ],
         "cs-check": "phpcs --colors -p",
         "cs-fix": "phpcbf --colors -p",
+        "coverage": "php -d pcov.enabled=1 vendor/bin/phpunit --colors=always --coverage-html coverage",
         "test": "phpunit --colors=always"
     }
 }
