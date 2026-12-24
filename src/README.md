@@ -30,6 +30,8 @@ Table classes own ORM associations, validation, queries, and model events. Entit
 
 Use the Authentication and Authorization components for browser identity and resource policy checks. Keep ORM access on Tables, validation on Tables, and reusable service injection in the CakePHP container. Do not add repository wrappers around one Table.
 
+Keep code that shares a transaction in one use-case operation. A transaction must not expose a partial lifecycle change. Do not split one lifecycle decision across controllers or model events.
+
 For project-wide architecture and deployment decisions, see [docs/design/architecture.md](../docs/design/architecture.md). For confirmed product behavior, see [functional requirements](../docs/requirements/README.md).
 
 

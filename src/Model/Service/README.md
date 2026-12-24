@@ -27,7 +27,11 @@ The crash synchronizer finds the source owner's current crash memberships and cr
 
 The bookmark browser composes authorized ORM queries for cursor pages of systems, bodies, locations, facets, and deposits. Pending source rows remain outside those queries until successful resolution promotes them.
 
+Pending uploads are operational staging records. They remain outside bookmark browsing, sharing, matching, and plugin-feed publication until identity resolution promotes them to source deposits. A failed pending row requires explicit player action before another job is queued.
+
 ## Spansh resolution
+
+Queue one system-level Spansh job when an upload needs missing identity data. Plugin uploads, sharing, and account deletion remain synchronous.
 
 `SpanshJobQueue` creates or reuses the active system-level task. `SpanshJobWorker` fetches one system dump, stores the canonical system and resolvable landable bodies, then resolves all pending uploads that need the system. One unresolved upload does not prevent another upload from completing.
 

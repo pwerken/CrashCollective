@@ -2,6 +2,8 @@
 
 This folder isolates external protocols and response mapping. Integration classes do not own local transactions or HTTP controller responses. Services decide when to call a provider and how provider results affect local records.
 
+Frontier OAuth and Spansh lookups are optional external integrations. Ordinary website and bookmark operations do not depend on the providers being available.
+
 ## Frontier public-client PKCE authentication
 
 ### Purpose

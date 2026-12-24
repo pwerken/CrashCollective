@@ -6,6 +6,10 @@ Controllers own routes, request envelopes, HTTP status translation, response ren
 
 `SubmitController` is the RhinoSpotter compatibility boundary. It authenticates plugin access, delegates upload and feed work to model services, and preserves the existing plugin protocol.
 
+Validate request input and enforce object-level authorization in every browser and plugin endpoint. Public crash discovery never grants bookmark or commodity access.
+
+Browser session identity belongs to CakePHP Authentication middleware. Frontier OAuth and RhinoSpotter access-key authentication remain application integrations.
+
 ## RhinoSpotter `/submit` endpoint design
 
 Design for CrashCollective's RhinoSpotter-compatible `/submit` endpoint, based on RhinoSpotter 9.0.0.

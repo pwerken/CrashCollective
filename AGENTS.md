@@ -23,6 +23,7 @@
 - Let Table validation own persisted field rules. Let controllers own request envelopes, HTTP translation, and field-specific error responses.
 - Inject reusable services into controller actions and commands through the CakePHP container.
 - Use CakePHP fixtures for stable shared test data.
+- Keep operations that share a lifecycle in one transaction. Require a transaction for plugin-key changes, membership changes, ownership transfer, join-token consumption, and account deletion.
 - Run a read-only CakePHP architecture review after major framework or plugin upgrades and after new cross-cutting controller, identity, authorization, validation, or test-data patterns.
 
 ## Implementation workflow
