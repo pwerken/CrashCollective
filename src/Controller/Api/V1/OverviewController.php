@@ -10,11 +10,20 @@ use Cake\Http\Response;
 class OverviewController extends AppController
 {
     /**
+     * @return void
+     */
+    public function initialize(): void
+    {
+        parent::initialize();
+        $this->Authorization->skipAuthorization();
+    }
+
+    /**
      * Return the authenticated overview.
      *
      * @return \Cake\Http\Response
      */
-    public function view(): Response
+    public function view(BookmarkBrowser $browser): Response
     {
         $account = $this->currentAccount();
         if ($account === null) {
@@ -27,7 +36,7 @@ class OverviewController extends AppController
         }
 
         return $this->jsonResponse(200, [
-            'data' => (new BookmarkBrowser())->overview($account),
+            'data' => $browser->overview($account),
         ]);
     }
 }

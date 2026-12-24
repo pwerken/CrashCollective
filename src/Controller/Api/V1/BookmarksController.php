@@ -18,13 +18,24 @@ use Cake\Http\Response;
 class BookmarksController extends AppController
 {
     /**
+     * @return void
+     */
+    public function initialize(): void
+    {
+        parent::initialize();
+        $this->Authorization->skipAuthorization();
+    }
+
+    /**
      * Return the latest bookmarks visible in one crash.
      *
      * @param string $crashId Crash ID.
      * @return \Cake\Http\Response
      */
-    public function recentCrash(string $crashId): Response
-    {
+    public function recentCrash(
+        string $crashId,
+        BookmarkBrowser $browser,
+    ): Response {
         $account = $this->currentAccount();
         if ($account === null) {
             return $this->problemResponse(
@@ -43,7 +54,7 @@ class BookmarksController extends AppController
         }
 
         return $this->jsonResponse(200, [
-            'data' => (new BookmarkBrowser())->recentCrashBookmarks(
+            'data' => $browser->recentCrashBookmarks(
                 $account,
                 (int)$crashId,
                 5,
@@ -56,7 +67,7 @@ class BookmarksController extends AppController
      *
      * @return \Cake\Http\Response
      */
-    public function index(): Response
+    public function index(BookmarkBrowser $browser): Response
     {
         $account = $this->currentAccount();
         if ($account === null) {
@@ -76,7 +87,7 @@ class BookmarksController extends AppController
         $limit = $this->limit();
         $cursor = $this->request->getQuery('cursor');
         try {
-            $page = (new BookmarkBrowser())->page(
+            $page = $browser->page(
                 $account,
                 $cursor === null ? null : (string)$cursor,
                 $limit,
@@ -104,7 +115,7 @@ class BookmarksController extends AppController
      *
      * @return \Cake\Http\Response
      */
-    public function systems(): Response
+    public function systems(BookmarkBrowser $browser): Response
     {
         $account = $this->currentAccount();
         if ($account === null) {
@@ -138,7 +149,7 @@ class BookmarksController extends AppController
         }
 
         try {
-            $page = (new BookmarkBrowser())->systems(
+            $page = $browser->systems(
                 $account,
                 $this->cursor(),
                 $this->limit(),
@@ -156,7 +167,7 @@ class BookmarksController extends AppController
      *
      * @return \Cake\Http\Response
      */
-    public function bodies(): Response
+    public function bodies(BookmarkBrowser $browser): Response
     {
         $account = $this->currentAccount();
         if ($account === null) {
@@ -183,7 +194,7 @@ class BookmarksController extends AppController
         }
 
         try {
-            $page = (new BookmarkBrowser())->bodies(
+            $page = $browser->bodies(
                 $account,
                 $this->filters(),
             );
@@ -200,8 +211,10 @@ class BookmarksController extends AppController
      * @param string $id Internal body record ID.
      * @return \Cake\Http\Response
      */
-    public function locations(string $id): Response
-    {
+    public function locations(
+        string $id,
+        BookmarkBrowser $browser,
+    ): Response {
         $account = $this->currentAccount();
         if ($account === null) {
             return $this->problemResponse(
@@ -233,7 +246,7 @@ class BookmarksController extends AppController
         }
 
         try {
-            $page = (new BookmarkBrowser())->locations(
+            $page = $browser->locations(
                 $account,
                 (int)$id,
                 $this->filters(),
@@ -250,7 +263,7 @@ class BookmarksController extends AppController
      *
      * @return \Cake\Http\Response
      */
-    public function facets(): Response
+    public function facets(BookmarkBrowser $browser): Response
     {
         $account = $this->currentAccount();
         if ($account === null) {
@@ -280,7 +293,7 @@ class BookmarksController extends AppController
         }
 
         return $this->jsonResponse(200, [
-            'data' => (new BookmarkBrowser())->facets(
+            'data' => $browser->facets(
                 $account,
                 $this->filters(),
             ),
@@ -293,8 +306,10 @@ class BookmarksController extends AppController
      * @param string $id Stable deposit ID.
      * @return \Cake\Http\Response
      */
-    public function view(string $id): Response
-    {
+    public function view(
+        string $id,
+        BookmarkBrowser $browser,
+    ): Response {
         $account = $this->currentAccount();
         if ($account === null) {
             return $this->problemResponse(
@@ -313,7 +328,7 @@ class BookmarksController extends AppController
             ]]);
         }
 
-        $bookmark = (new BookmarkBrowser())->find($account, (int)$id);
+        $bookmark = $browser->find($account, (int)$id);
         if ($bookmark === null) {
             return $this->problemResponse(
                 404,
@@ -334,8 +349,10 @@ class BookmarksController extends AppController
      * @param string $id Stable deposit ID.
      * @return \Cake\Http\Response
      */
-    public function delete(string $id): Response
-    {
+    public function delete(
+        string $id,
+        SourceBookmarkRemover $remover,
+    ): Response {
         $account = $this->currentAccount();
         if ($account === null) {
             return $this->problemResponse(
@@ -372,7 +389,7 @@ class BookmarksController extends AppController
                 'The bookmark does not exist or is not visible to this account.',
             );
         }
-        $removed = (new SourceBookmarkRemover())->remove($account, (int)$id);
+        $removed = $remover->remove($account, (int)$id);
         if (!$removed) {
             return $this->problemResponse(
                 404,

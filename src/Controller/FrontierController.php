@@ -18,6 +18,15 @@ use Cake\Utility\Security;
  */
 class FrontierController extends AppController
 {
+    /**
+     * @return void
+     */
+    public function initialize(): void
+    {
+        parent::initialize();
+        $this->Authorization->skipAuthorization();
+    }
+
     private const STATE_KEY = 'CrashCollective.frontier_state';
     private const CODE_VERIFIER_KEY = 'CrashCollective.frontier_code_verifier';
 
@@ -65,8 +74,10 @@ class FrontierController extends AppController
      * @param \App\Model\Integration\FrontierIdentityProvider $provider Provider.
      * @return \Cake\Http\Response
      */
-    public function callback(FrontierIdentityProvider $provider): Response
-    {
+    public function callback(
+        FrontierIdentityProvider $provider,
+        FrontierIdentityLinker $linker,
+    ): Response {
         $state = $this->request->getQuery('state');
         $code = $this->request->getQuery('code');
         $expectedState = $this->request->getSession()->read(self::STATE_KEY);
@@ -107,7 +118,7 @@ class FrontierController extends AppController
         }
 
         try {
-            $account = (new FrontierIdentityLinker($provider))->signIn(
+            $account = $linker->signIn(
                 $code,
                 $state,
                 $codeVerifier,
@@ -126,15 +137,7 @@ class FrontierController extends AppController
             );
         }
 
-        /** @var \Authentication\AuthenticationServiceInterface $service */
-        $service = $this->request->getAttribute('authentication');
-        $result = $service->persistIdentity(
-            $this->request,
-            $this->response,
-            $account,
-        );
-
-        $this->response = $result['response'];
+        $this->Authentication->setIdentity($account);
 
         return $this->redirect('/');
     }

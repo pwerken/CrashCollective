@@ -27,8 +27,10 @@ class CrashJoinController extends AppController
      * @param string $crashId Crash ID.
      * @return \Cake\Http\Response
      */
-    public function settings(string $crashId): Response
-    {
+    public function settings(
+        string $crashId,
+        CrashJoinService $service,
+    ): Response {
         $account = $this->currentAccount();
         if ($account === null) {
             return $this->authenticationProblem();
@@ -50,7 +52,7 @@ class CrashJoinController extends AppController
                     'The current player shall be a crash owner or moderator.',
                 );
             }
-            $data = (new CrashJoinService())->settings($account, $validId);
+            $data = $service->settings($account, $validId);
         } catch (CrashNotVisibleException $exception) {
             return $this->notFoundProblem($exception->getMessage());
         } catch (CrashPermissionException $exception) {
@@ -66,8 +68,10 @@ class CrashJoinController extends AppController
      * @param string $crashId Crash ID.
      * @return \Cake\Http\Response
      */
-    public function replaceSettings(string $crashId): Response
-    {
+    public function replaceSettings(
+        string $crashId,
+        CrashJoinService $service,
+    ): Response {
         $account = $this->currentAccount();
         if ($account === null) {
             return $this->authenticationProblem();
@@ -82,8 +86,8 @@ class CrashJoinController extends AppController
         }
 
         try {
-            $data = (new CrashJoinService())
-                ->replaceSettings($account, $validId, $values);
+            $this->requireCrashPermission($validId, 'manage');
+            $data = $service->replaceSettings($account, $validId, $values);
         } catch (CrashNotVisibleException $exception) {
             return $this->notFoundProblem($exception->getMessage());
         } catch (CrashPermissionException $exception) {
@@ -99,8 +103,10 @@ class CrashJoinController extends AppController
      * @param string $crashId Crash ID.
      * @return \Cake\Http\Response
      */
-    public function tokenIndex(string $crashId): Response
-    {
+    public function tokenIndex(
+        string $crashId,
+        CrashJoinService $service,
+    ): Response {
         $account = $this->currentAccount();
         if ($account === null) {
             return $this->authenticationProblem();
@@ -111,7 +117,8 @@ class CrashJoinController extends AppController
         }
 
         try {
-            $data = (new CrashJoinService())->tokens($account, $validId);
+            $this->requireCrashPermission($validId, 'manage');
+            $data = $service->tokens($account, $validId);
         } catch (CrashNotVisibleException $exception) {
             return $this->notFoundProblem($exception->getMessage());
         } catch (CrashPermissionException $exception) {
@@ -130,8 +137,10 @@ class CrashJoinController extends AppController
      * @param string $crashId Crash ID.
      * @return \Cake\Http\Response
      */
-    public function tokenAdd(string $crashId): Response
-    {
+    public function tokenAdd(
+        string $crashId,
+        CrashJoinService $service,
+    ): Response {
         $account = $this->currentAccount();
         if ($account === null) {
             return $this->authenticationProblem();
@@ -146,7 +155,8 @@ class CrashJoinController extends AppController
         }
 
         try {
-            $data = (new CrashJoinService())->createToken(
+            $this->requireCrashPermission($validId, 'manage');
+            $data = $service->createToken(
                 $account,
                 $validId,
                 $values['token_type'],
@@ -181,8 +191,11 @@ class CrashJoinController extends AppController
      * @param string $tokenId Token ID.
      * @return \Cake\Http\Response
      */
-    public function tokenDelete(string $crashId, string $tokenId): Response
-    {
+    public function tokenDelete(
+        string $crashId,
+        string $tokenId,
+        CrashJoinService $service,
+    ): Response {
         $account = $this->currentAccount();
         if ($account === null) {
             return $this->authenticationProblem();
@@ -197,8 +210,8 @@ class CrashJoinController extends AppController
         }
 
         try {
-            (new CrashJoinService())
-                ->revokeToken($account, $validCrashId, $validTokenId);
+            $this->requireCrashPermission($validCrashId, 'manage');
+            $service->revokeToken($account, $validCrashId, $validTokenId);
         } catch (CrashNotVisibleException $exception) {
             return $this->notFoundProblem($exception->getMessage());
         } catch (CrashPermissionException $exception) {
@@ -216,8 +229,11 @@ class CrashJoinController extends AppController
      * @param string $crashId Crash ID.
      * @return \Cake\Http\Response
      */
-    public function requestAdd(string $crashId): Response
-    {
+    public function requestAdd(
+        string $crashId,
+        CrashJoinService $service,
+    ): Response {
+        $this->Authorization->skipAuthorization();
         $account = $this->currentAccount();
         if ($account === null) {
             return $this->authenticationProblem();
@@ -232,7 +248,7 @@ class CrashJoinController extends AppController
         }
 
         try {
-            $data = (new CrashJoinService())->requestJoin(
+            $data = $service->requestJoin(
                 $account,
                 $validId,
                 $values['method'],
@@ -262,8 +278,9 @@ class CrashJoinController extends AppController
      *
      * @return \Cake\Http\Response
      */
-    public function codeRequestAdd(): Response
+    public function codeRequestAdd(CrashJoinService $service): Response
     {
+        $this->Authorization->skipAuthorization();
         $account = $this->currentAccount();
         if ($account === null) {
             return $this->authenticationProblem();
@@ -281,7 +298,7 @@ class CrashJoinController extends AppController
         }
 
         try {
-            $data = (new CrashJoinService())->requestJoinByCode(
+            $data = $service->requestJoinByCode(
                 $account,
                 $values['token'],
             );
@@ -307,15 +324,16 @@ class CrashJoinController extends AppController
      *
      * @return \Cake\Http\Response
      */
-    public function accountRequestIndex(): Response
+    public function accountRequestIndex(CrashJoinService $service): Response
     {
+        $this->Authorization->skipAuthorization();
         $account = $this->currentAccount();
         if ($account === null) {
             return $this->authenticationProblem();
         }
 
         return $this->jsonResponse(200, [
-            'data' => (new CrashJoinService())->accountRequests($account),
+            'data' => $service->accountRequests($account),
             'meta' => ['next_cursor' => null],
         ]);
     }
@@ -326,8 +344,11 @@ class CrashJoinController extends AppController
      * @param string $requestId Request ID.
      * @return \Cake\Http\Response
      */
-    public function accountRequestDelete(string $requestId): Response
-    {
+    public function accountRequestDelete(
+        string $requestId,
+        CrashJoinService $service,
+    ): Response {
+        $this->Authorization->skipAuthorization();
         $account = $this->currentAccount();
         if ($account === null) {
             return $this->authenticationProblem();
@@ -338,7 +359,7 @@ class CrashJoinController extends AppController
         }
 
         try {
-            (new CrashJoinService())->cancelAccountRequest($account, $validId);
+            $service->cancelAccountRequest($account, $validId);
         } catch (CrashNotVisibleException $exception) {
             return $this->notFoundProblem($exception->getMessage());
         } catch (CrashMembershipConflictException $exception) {
@@ -356,8 +377,10 @@ class CrashJoinController extends AppController
      * @param string $crashId Crash ID.
      * @return \Cake\Http\Response
      */
-    public function requestIndex(string $crashId): Response
-    {
+    public function requestIndex(
+        string $crashId,
+        CrashJoinService $service,
+    ): Response {
         $account = $this->currentAccount();
         if ($account === null) {
             return $this->authenticationProblem();
@@ -368,8 +391,8 @@ class CrashJoinController extends AppController
         }
 
         try {
-            $data = (new CrashJoinService())
-                ->crashRequests($account, $validId);
+            $this->requireCrashPermission($validId, 'manage');
+            $data = $service->crashRequests($account, $validId);
         } catch (CrashNotVisibleException $exception) {
             return $this->notFoundProblem($exception->getMessage());
         } catch (CrashPermissionException $exception) {
@@ -389,8 +412,12 @@ class CrashJoinController extends AppController
      * @param string $requestId Request ID.
      * @return \Cake\Http\Response
      */
-    public function requestView(string $crashId, string $requestId): Response
-    {
+    public function requestView(
+        string $crashId,
+        string $requestId,
+        CrashJoinService $service,
+    ): Response {
+        $this->Authorization->skipAuthorization();
         $account = $this->currentAccount();
         if ($account === null) {
             return $this->authenticationProblem();
@@ -405,7 +432,7 @@ class CrashJoinController extends AppController
         }
 
         try {
-            $data = (new CrashJoinService())->request(
+            $data = $service->request(
                 $account,
                 $validCrashId,
                 $validRequestId,
@@ -426,8 +453,11 @@ class CrashJoinController extends AppController
      * @param string $requestId Request ID.
      * @return \Cake\Http\Response
      */
-    public function requestDecide(string $crashId, string $requestId): Response
-    {
+    public function requestDecide(
+        string $crashId,
+        string $requestId,
+        CrashJoinService $service,
+    ): Response {
         $account = $this->currentAccount();
         if ($account === null) {
             return $this->authenticationProblem();
@@ -446,7 +476,8 @@ class CrashJoinController extends AppController
         }
 
         try {
-            $data = (new CrashJoinService())->decideRequest(
+            $this->requireCrashPermission($validCrashId, 'manage');
+            $data = $service->decideRequest(
                 $account,
                 $validCrashId,
                 $validRequestId,
@@ -477,6 +508,39 @@ class CrashJoinController extends AppController
         }
 
         return (int)$value;
+    }
+
+    /**
+     * Enforce a crash policy action at the HTTP boundary.
+     *
+     * @param int $crashId Crash ID.
+     * @param string $action Policy action.
+     * @return void
+     */
+    private function requireCrashPermission(
+        int $crashId,
+        string $action,
+    ): void {
+        /** @var \App\Model\Entity\Crash|null $crash */
+        $crash = $this->fetchTable('Crashes')->find()
+            ->where(['id' => $crashId])
+            ->first();
+        if ($crash === null) {
+            throw new CrashNotVisibleException(
+                'The crash does not exist or is not visible to this account.',
+            );
+        }
+        if (!$this->Authorization->can($crash, 'view')) {
+            throw new CrashNotVisibleException(
+                'The crash does not exist or is not visible to this account.',
+            );
+        }
+        if ($this->Authorization->can($crash, $action)) {
+            return;
+        }
+        throw new CrashPermissionException(
+            'The current player shall be a crash owner or moderator.',
+        );
     }
 
     /**

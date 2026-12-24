@@ -9,6 +9,15 @@ use JsonException;
 class SpaController extends AppController
 {
     /**
+     * @return void
+     */
+    public function initialize(): void
+    {
+        parent::initialize();
+        $this->Authorization->skipAuthorization();
+    }
+
+    /**
      * Render the SPA entry point.
      */
     public function index(): ?Response

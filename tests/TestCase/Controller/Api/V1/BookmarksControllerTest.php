@@ -14,6 +14,8 @@ class BookmarksControllerTest extends TestCase
 {
     use IntegrationTestTrait;
 
+    protected array $fixtures = ['app.BrowserAccounts'];
+
     private const ACCOUNT_SUBJECT = 'browser-account-subject';
     private const OTHER_ACCOUNT_SUBJECT = 'browser-other-account-subject';
     private OpenApiContract $contract;
@@ -27,16 +29,6 @@ class BookmarksControllerTest extends TestCase
         $connection->delete('deposits', ['commander' => 'Browser Commander']);
         $connection->delete('bodies', ['identity_key' => 'browser-body']);
         $connection->delete('systems', ['system_address' => 123456]);
-        $connection->delete('accounts', ['frontier_subject IN' => [
-            self::ACCOUNT_SUBJECT,
-            self::OTHER_ACCOUNT_SUBJECT,
-        ]]);
-        $connection->insert('accounts', $this->account(self::ACCOUNT_SUBJECT));
-        $connection->insert(
-            'accounts',
-            $this->account(self::OTHER_ACCOUNT_SUBJECT),
-        );
-
         $accountId = $this->accountId(self::ACCOUNT_SUBJECT);
         $this->session(['CrashCollective.account_id' => $accountId]);
         $otherAccountId = $this->accountId(self::OTHER_ACCOUNT_SUBJECT);
@@ -842,21 +834,6 @@ class BookmarksControllerTest extends TestCase
         $this->get('/api/v1/bookmarks');
 
         $this->assertResponseCode(401);
-    }
-
-    /**
-     * @param string $subject Frontier subject.
-     * @return array<string, bool|int|string>
-     */
-    private function account(string $subject): array
-    {
-        return [
-            'frontier_subject' => $subject,
-            'commander_display_name' => 'Browser Commander',
-            'plugin_feed_revision' => 0,
-            'created_at' => '2026-12-21 10:00:00',
-            'updated_at' => '2026-12-21 10:00:00',
-        ];
     }
 
     /**

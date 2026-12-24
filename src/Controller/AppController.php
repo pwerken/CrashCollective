@@ -44,6 +44,9 @@ class AppController extends Controller
         parent::initialize();
 
         $this->loadComponent('Flash');
+        $this->loadComponent('Authentication.Authentication', [
+            'requireIdentity' => false,
+        ]);
         $this->loadComponent('Authorization.Authorization');
 
         /*
@@ -60,13 +63,35 @@ class AppController extends Controller
      */
     protected function currentAccount(): ?Account
     {
-        $identity = $this->request->getAttribute('identity');
-        if (!is_object($identity) || !method_exists($identity, 'getOriginalData')) {
+        $identity = $this->Authentication->getIdentity();
+        if ($identity === null) {
             return null;
         }
         $account = $identity->getOriginalData();
 
         return $account instanceof Account ? $account : null;
+    }
+
+    /**
+     * Translate ORM validation errors to API field errors.
+     *
+     * @param array<string, array<string, string>> $entityErrors Entity errors.
+     * @return list<array{field: string, code: string, message: string}>
+     */
+    protected function validationErrors(array $entityErrors): array
+    {
+        $errors = [];
+        foreach ($entityErrors as $field => $messages) {
+            foreach ($messages as $code => $message) {
+                $errors[] = [
+                    'field' => $field,
+                    'code' => $code,
+                    'message' => $message,
+                ];
+            }
+        }
+
+        return $errors;
     }
 
     /**

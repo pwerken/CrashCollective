@@ -16,12 +16,22 @@ declare(strict_types=1);
  */
 namespace App;
 
+use App\Command\StartupCommand;
 use App\Middleware\HostHeaderMiddleware;
 use App\Model\Integration\FrontierIdentityProvider;
 use App\Model\Integration\FrontierOAuthProvider;
 use App\Model\Integration\HttpSpanshProvider;
 use App\Model\Integration\SpanshProvider;
+use App\Model\Service\BookmarkBrowser;
+use App\Model\Service\CrashJoinService;
+use App\Model\Service\CrashMembershipManager;
+use App\Model\Service\CrashOwnershipManager;
+use App\Model\Service\FrontierIdentityLinker;
+use App\Model\Service\PluginKeyManager;
+use App\Model\Service\RhinoSpotterUploadService;
+use App\Model\Service\SourceBookmarkRemover;
 use App\Model\Service\SpanshJobWorker;
+use App\Startup\ContainerStartupCoordinator;
 use Authentication\AuthenticationService;
 use Authentication\AuthenticationServiceInterface;
 use Authentication\AuthenticationServiceProviderInterface;
@@ -122,7 +132,7 @@ class Application extends BaseApplication implements
             ->add(new AuthenticationMiddleware($this))
 
             ->add(new AuthorizationMiddleware($this, [
-                'requireAuthorizationCheck' => false,
+                'requireAuthorizationCheck' => true,
             ]))
 
             // Cross Site Request Forgery (CSRF) Protection Middleware
@@ -192,6 +202,18 @@ class Application extends BaseApplication implements
             static fn(): SpanshProvider => HttpSpanshProvider::fromConfig(),
         );
         $container->add(SpanshJobWorker::class);
+        $container->add(BookmarkBrowser::class);
+        $container->add(CrashJoinService::class);
+        $container->add(CrashMembershipManager::class);
+        $container->add(CrashOwnershipManager::class);
+        $container->add(PluginKeyManager::class);
+        $container->add(RhinoSpotterUploadService::class);
+        $container->add(SourceBookmarkRemover::class);
+        $container->add(ContainerStartupCoordinator::class);
+        $container->add(StartupCommand::class)
+            ->addArgument(ContainerStartupCoordinator::class);
+        $container->add(FrontierIdentityLinker::class)
+            ->addArgument(FrontierIdentityProvider::class);
     }
 
     /**

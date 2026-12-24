@@ -9,6 +9,15 @@ use RuntimeException;
 class ApiDocsController extends AppController
 {
     /**
+     * @return void
+     */
+    public function initialize(): void
+    {
+        parent::initialize();
+        $this->Authorization->skipAuthorization();
+    }
+
+    /**
      * Render the local Swagger UI.
      *
      * @return null

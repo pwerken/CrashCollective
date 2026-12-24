@@ -11,6 +11,15 @@ use Cake\Console\ConsoleIo;
 class StartupCommand extends Command
 {
     /**
+     * @param \App\Startup\ContainerStartupCoordinator $coordinator Startup coordinator.
+     */
+    public function __construct(
+        private ContainerStartupCoordinator $coordinator,
+    ) {
+        parent::__construct();
+    }
+
+    /**
      * @inheritDoc
      */
     public static function getDescription(): string
@@ -27,7 +36,7 @@ class StartupCommand extends Command
      */
     public function execute(Arguments $args, ConsoleIo $io): int
     {
-        (new ContainerStartupCoordinator())->run();
+        $this->coordinator->run();
         $io->success('Application startup preparation completed.');
 
         return static::CODE_SUCCESS;

@@ -26,15 +26,16 @@ class CrashesController extends AppController
      *
      * @return \Cake\Http\Response
      */
-    public function index(): Response
+    public function index(CrashMembershipManager $manager): Response
     {
+        $this->Authorization->skipAuthorization();
         $account = $this->currentAccount();
         if ($account === null) {
             return $this->authenticationProblem();
         }
 
         return $this->jsonResponse(200, [
-            'data' => (new CrashMembershipManager())->crashesFor($account),
+            'data' => $manager->crashesFor($account),
             'meta' => ['next_cursor' => null],
         ]);
     }
@@ -44,8 +45,9 @@ class CrashesController extends AppController
      *
      * @return \Cake\Http\Response
      */
-    public function add(): Response
+    public function add(CrashMembershipManager $manager): Response
     {
+        $this->Authorization->skipAuthorization();
         $account = $this->currentAccount();
         if ($account === null) {
             return $this->authenticationProblem();
@@ -58,7 +60,7 @@ class CrashesController extends AppController
         }
 
         try {
-            $crash = (new CrashMembershipManager())->create($account, $values);
+            $crash = $manager->create($account, $values);
         } catch (CrashMembershipConflictException $exception) {
             return $this->problemResponse(
                 409,
@@ -84,8 +86,9 @@ class CrashesController extends AppController
      *
      * @return \Cake\Http\Response
      */
-    public function publicIndex(): Response
+    public function publicIndex(CrashJoinService $service): Response
     {
+        $this->Authorization->skipAuthorization();
         if ($this->currentAccount() === null) {
             return $this->authenticationProblem();
         }
@@ -96,8 +99,8 @@ class CrashesController extends AppController
         try {
             $cursor = $values['cursor'] === null
                 ? null
-                : (new CrashJoinService())->decodeCursor($values['cursor']);
-            $page = (new CrashJoinService())->publicCrashes(
+                : $service->decodeCursor($values['cursor']);
+            $page = $service->publicCrashes(
                 $values['limit'],
                 $values['query'],
                 $values['sort'],
@@ -127,8 +130,11 @@ class CrashesController extends AppController
      * @param string $crashId Crash ID.
      * @return \Cake\Http\Response
      */
-    public function publicView(string $crashId): Response
-    {
+    public function publicView(
+        string $crashId,
+        CrashJoinService $service,
+    ): Response {
+        $this->Authorization->skipAuthorization();
         if ($this->currentAccount() === null) {
             return $this->authenticationProblem();
         }
@@ -140,7 +146,7 @@ class CrashesController extends AppController
             ]]);
         }
         try {
-            $data = (new CrashJoinService())->publicCrash((int)$crashId);
+            $data = $service->publicCrash((int)$crashId);
         } catch (CrashNotVisibleException $exception) {
             return $this->problemResponse(
                 404,
@@ -159,8 +165,10 @@ class CrashesController extends AppController
      * @param string $crashId Crash ID.
      * @return \Cake\Http\Response
      */
-    public function delete(string $crashId): Response
-    {
+    public function delete(
+        string $crashId,
+        CrashOwnershipManager $manager,
+    ): Response {
         $account = $this->currentAccount();
         if ($account === null) {
             return $this->authenticationProblem();
@@ -183,7 +191,7 @@ class CrashesController extends AppController
                     'Only the crash owner can delete the crash.',
                 );
             }
-            (new CrashOwnershipManager())->delete($account, (int)$crashId);
+            $manager->delete($account, (int)$crashId);
         } catch (CrashNotVisibleException $exception) {
             return $this->problemResponse(
                 404,
@@ -218,7 +226,6 @@ class CrashesController extends AppController
      */
     private function crashValues(mixed $data): array|Response
     {
-        $errors = [];
         if (!is_array($data) || array_is_list($data)) {
             return $this->validationProblem([[
                 'field' => 'crash',
@@ -226,6 +233,7 @@ class CrashesController extends AppController
                 'message' => 'The request shall contain a crash object.',
             ]]);
         }
+        $errors = [];
         foreach (array_keys($data) as $field) {
             if (!in_array($field, ['name', 'description'], true)) {
                 $errors[] = [
@@ -236,33 +244,26 @@ class CrashesController extends AppController
             }
         }
 
-        $name = $data['name'] ?? null;
-        if (!is_string($name) || trim($name) === '' || mb_strlen(trim($name)) > 255) {
-            $errors[] = [
-                'field' => 'name',
-                'code' => 'invalid',
-                'message' => 'The crash name shall contain 1 to 255 characters.',
-            ];
-        }
-        $description = $data['description'] ?? null;
-        if (
-            $description !== null
-            && (!is_string($description) || mb_strlen($description) > 2000)
-        ) {
-            $errors[] = [
-                'field' => 'description',
-                'code' => 'invalid',
-                'message' => 'The crash description shall contain at most 2000 characters or be null.',
-            ];
+        $values = [
+            'name' => is_string($data['name'] ?? null)
+                ? trim($data['name'])
+                : $data['name'] ?? null,
+            'description' => $data['description'] ?? null,
+        ];
+        /** @var \App\Model\Table\CrashesTable $crashes */
+        $crashes = $this->fetchTable('Crashes');
+        $crash = $crashes->newEntity($values);
+        if ($crash->hasErrors()) {
+            $errors = array_merge(
+                $errors,
+                $this->validationErrors($crash->getErrors()),
+            );
         }
         if ($errors !== []) {
             return $this->validationProblem($errors);
         }
 
-        return [
-            'name' => trim($name),
-            'description' => $description,
-        ];
+        return $values;
     }
 
     /**

@@ -25,8 +25,10 @@ class CrashMembershipsController extends AppController
      * @param string $crashId Crash ID.
      * @return \Cake\Http\Response
      */
-    public function index(string $crashId): Response
-    {
+    public function index(
+        string $crashId,
+        CrashMembershipManager $manager,
+    ): Response {
         $account = $this->currentAccount();
         if ($account === null) {
             return $this->authenticationProblem();
@@ -43,7 +45,7 @@ class CrashMembershipsController extends AppController
                     'The crash does not exist or is not visible to this account.',
                 );
             }
-            $members = (new CrashMembershipManager())->members(
+            $members = $manager->members(
                 $account,
                 $validId,
             );
@@ -64,8 +66,12 @@ class CrashMembershipsController extends AppController
      * @param string $accountId Account ID.
      * @return \Cake\Http\Response
      */
-    public function update(string $crashId, string $accountId): Response
-    {
+    public function update(
+        string $crashId,
+        string $accountId,
+        CrashOwnershipManager $ownership,
+        CrashMembershipManager $manager,
+    ): Response {
         $account = $this->currentAccount();
         if ($account === null) {
             return $this->authenticationProblem();
@@ -99,13 +105,32 @@ class CrashMembershipsController extends AppController
         }
 
         try {
+            /** @var \App\Model\Entity\Crash|null $crash */
+            $crash = $this->fetchTable('Crashes')->find()
+                ->where(['id' => $validCrashId])
+                ->first();
+            if ($crash === null) {
+                throw new CrashNotVisibleException(
+                    'The crash does not exist or is not visible to this account.',
+                );
+            }
+            if (!$this->Authorization->can($crash, 'view')) {
+                throw new CrashNotVisibleException(
+                    'The crash does not exist or is not visible to this account.',
+                );
+            }
+            if (!$this->Authorization->can($crash, 'manage')) {
+                throw new CrashPermissionException(
+                    'The current player shall be a crash owner or moderator.',
+                );
+            }
             $membership = $role === 'owner'
-                ? (new CrashOwnershipManager())->transfer(
+                ? $ownership->transfer(
                     $account,
                     $validCrashId,
                     $validAccountId,
                 )
-                : (new CrashMembershipManager())->changeRole(
+                : $manager->changeRole(
                     $account,
                     $validCrashId,
                     $validAccountId,
@@ -129,8 +154,11 @@ class CrashMembershipsController extends AppController
      * @param string $accountId Account ID.
      * @return \Cake\Http\Response
      */
-    public function delete(string $crashId, string $accountId): Response
-    {
+    public function delete(
+        string $crashId,
+        string $accountId,
+        CrashMembershipManager $manager,
+    ): Response {
         $account = $this->currentAccount();
         if ($account === null) {
             return $this->authenticationProblem();
@@ -145,7 +173,26 @@ class CrashMembershipsController extends AppController
         }
 
         try {
-            (new CrashMembershipManager())->remove(
+            /** @var \App\Model\Entity\Crash|null $crash */
+            $crash = $this->fetchTable('Crashes')->find()
+                ->where(['id' => $validCrashId])
+                ->first();
+            if ($crash === null) {
+                throw new CrashNotVisibleException(
+                    'The crash does not exist or is not visible to this account.',
+                );
+            }
+            if (!$this->Authorization->can($crash, 'view')) {
+                throw new CrashNotVisibleException(
+                    'The crash does not exist or is not visible to this account.',
+                );
+            }
+            if (!$this->Authorization->can($crash, 'manage')) {
+                throw new CrashPermissionException(
+                    'The current player shall be a crash owner or moderator.',
+                );
+            }
+            $manager->remove(
                 $account,
                 $validCrashId,
                 $validAccountId,
@@ -169,8 +216,11 @@ class CrashMembershipsController extends AppController
      * @param string $crashId Crash ID.
      * @return \Cake\Http\Response
      */
-    public function leave(string $crashId): Response
-    {
+    public function leave(
+        string $crashId,
+        CrashMembershipManager $manager,
+    ): Response {
+        $this->Authorization->skipAuthorization();
         $account = $this->currentAccount();
         if ($account === null) {
             return $this->authenticationProblem();
@@ -181,7 +231,7 @@ class CrashMembershipsController extends AppController
         }
 
         try {
-            (new CrashMembershipManager())->leave(
+            $manager->leave(
                 $account,
                 $validCrashId,
             );

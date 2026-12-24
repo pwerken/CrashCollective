@@ -17,18 +17,27 @@ use Cake\Http\Response;
 class PluginAccessKeysController extends AppController
 {
     /**
+     * @return void
+     */
+    public function initialize(): void
+    {
+        parent::initialize();
+        $this->Authorization->skipAuthorization();
+    }
+
+    /**
      * Return the current plugin access key.
      *
      * @return \Cake\Http\Response
      */
-    public function view(): Response
+    public function view(PluginKeyManager $manager): Response
     {
         $account = $this->currentAccount();
         if ($account === null) {
             return $this->authenticationProblem();
         }
 
-        $key = (new PluginKeyManager())->current($account);
+        $key = $manager->current($account);
         if ($key === null) {
             return $this->keyNotFoundProblem();
         }
@@ -41,7 +50,7 @@ class PluginAccessKeysController extends AppController
      *
      * @return \Cake\Http\Response
      */
-    public function add(): Response
+    public function add(PluginKeyManager $manager): Response
     {
         $account = $this->currentAccount();
         if ($account === null) {
@@ -49,7 +58,7 @@ class PluginAccessKeysController extends AppController
         }
 
         try {
-            $key = (new PluginKeyManager())->issue($account);
+            $key = $manager->issue($account);
         } catch (PluginKeyAlreadyExistsException $exception) {
             return $this->problemResponse(
                 409,
@@ -71,14 +80,14 @@ class PluginAccessKeysController extends AppController
      *
      * @return \Cake\Http\Response
      */
-    public function delete(): Response
+    public function delete(PluginKeyManager $manager): Response
     {
         $account = $this->currentAccount();
         if ($account === null) {
             return $this->authenticationProblem();
         }
 
-        (new PluginKeyManager())->revoke($account);
+        $manager->revoke($account);
 
         return $this->response
             ->withStatus(204)

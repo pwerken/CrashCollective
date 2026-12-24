@@ -16,6 +16,15 @@ use Cake\Http\Response;
 class SessionsController extends AppController
 {
     /**
+     * @return void
+     */
+    public function initialize(): void
+    {
+        parent::initialize();
+        $this->Authorization->skipAuthorization();
+    }
+
+    /**
      * Return the current session state.
      *
      * @return \Cake\Http\Response
@@ -41,11 +50,9 @@ class SessionsController extends AppController
      */
     public function delete(): Response
     {
-        /** @var \Authentication\AuthenticationServiceInterface $service */
-        $service = $this->request->getAttribute('authentication');
-        $result = $service->clearIdentity($this->request, $this->response);
+        $this->Authentication->logout();
 
-        return $result['response']->withStatus(204);
+        return $this->response->withStatus(204);
     }
 
     /**

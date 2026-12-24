@@ -16,6 +16,15 @@ use Cake\Http\Response;
 class AccountsController extends AppController
 {
     /**
+     * @return void
+     */
+    public function initialize(): void
+    {
+        parent::initialize();
+        $this->Authorization->skipAuthorization();
+    }
+
+    /**
      * Return the authenticated account.
      *
      * @return \Cake\Http\Response
@@ -64,19 +73,12 @@ class AccountsController extends AppController
                 'message' => 'The request contains an unsupported account field.',
             ]]);
         }
-        if (array_key_exists('commander_display_name', $allowed)) {
-            $commanderDisplayName = $allowed['commander_display_name'];
-            if (
-                !is_string($commanderDisplayName)
-                || trim($commanderDisplayName) === ''
-            ) {
-                return $this->validationProblem([[
-                    'field' => 'commander_display_name',
-                    'code' => 'blank',
-                    'message' => 'The commander display name shall not be blank.',
-                ]]);
-            }
-            $allowed['commander_display_name'] = trim($commanderDisplayName);
+        if (
+            array_key_exists('commander_display_name', $allowed)
+            && is_string($allowed['commander_display_name'])
+        ) {
+            $allowed['commander_display_name'] =
+                trim($allowed['commander_display_name']);
         }
 
         /** @var \App\Model\Table\AccountsTable $accounts */
@@ -86,11 +88,9 @@ class AccountsController extends AppController
         ]);
         $saved = $accounts->save($account);
         if (!$saved instanceof Account) {
-            return $this->validationProblem([[
-                'field' => 'account',
-                'code' => 'invalid',
-                'message' => 'The account preferences are invalid.',
-            ]]);
+            return $this->validationProblem(
+                $this->validationErrors($account->getErrors()),
+            );
         }
 
         return $this->jsonResponse(200, ['data' => $this->accountData($saved)]);

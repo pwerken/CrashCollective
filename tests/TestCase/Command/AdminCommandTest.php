@@ -4,55 +4,24 @@ declare(strict_types=1);
 namespace App\Test\TestCase\Command;
 
 use Cake\Console\TestSuite\ConsoleIntegrationTestTrait;
-use Cake\Datasource\ConnectionManager;
 use Cake\TestSuite\TestCase;
 
 class AdminCommandTest extends TestCase
 {
     use ConsoleIntegrationTestTrait;
 
-    private const SUBJECT = 'admin-command-test';
+    private const ACCOUNT_ID = 900002;
 
-    private int $accountId;
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        $connection = ConnectionManager::get('test');
-        $connection->insert('accounts', [
-            'frontier_subject' => self::SUBJECT,
-            'commander_display_name' => 'Admin Command Commander',
-            'plugin_feed_revision' => 0,
-            'is_admin' => false,
-            'created_at' => date('Y-m-d H:i:s'),
-            'updated_at' => date('Y-m-d H:i:s'),
-        ]);
-        $this->accountId = (int)$connection->selectQuery()
-            ->select(['id'])
-            ->from('accounts')
-            ->where(['frontier_subject' => self::SUBJECT])
-            ->execute()
-            ->fetch('assoc')['id'];
-    }
-
-    protected function tearDown(): void
-    {
-        ConnectionManager::get('test')->delete('accounts', [
-            'frontier_subject' => self::SUBJECT,
-        ]);
-
-        parent::tearDown();
-    }
+    protected array $fixtures = ['app.AdminCommandAccounts'];
 
     public function testGrantAndRevokeAdministratorAccess(): void
     {
-        $this->exec('admin grant ' . $this->accountId);
+        $this->exec('admin grant ' . self::ACCOUNT_ID);
 
         $this->assertExitCode(0);
         $this->assertTrue($this->isAdmin());
 
-        $this->exec('admin revoke ' . $this->accountId);
+        $this->exec('admin revoke ' . self::ACCOUNT_ID);
 
         $this->assertExitCode(0);
         $this->assertFalse($this->isAdmin());
@@ -79,6 +48,6 @@ class AdminCommandTest extends TestCase
         /** @var \App\Model\Table\AccountsTable $accounts */
         $accounts = $this->getTableLocator()->get('Accounts');
 
-        return (bool)$accounts->get($this->accountId)->is_admin;
+        return (bool)$accounts->get(self::ACCOUNT_ID)->is_admin;
     }
 }

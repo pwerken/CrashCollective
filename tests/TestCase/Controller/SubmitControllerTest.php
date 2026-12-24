@@ -18,6 +18,8 @@ class SubmitControllerTest extends TestCase
 {
     use IntegrationTestTrait;
 
+    protected array $fixtures = ['app.SubmitAccounts'];
+
     private const ACCOUNT_SUBJECT = 'submit-account-subject';
     private const SECOND_ACCOUNT_SUBJECT = 'submit-second-account-subject';
     private string $pluginKey;
@@ -39,17 +41,10 @@ class SubmitControllerTest extends TestCase
         $this->testNow = Chronos::getTestNow();
 
         $connection = ConnectionManager::get('test');
-        $connection->delete('accounts', ['frontier_subject' => self::ACCOUNT_SUBJECT]);
         $connection->delete(
             'accounts',
             ['frontier_subject' => self::SECOND_ACCOUNT_SUBJECT],
         );
-        $connection->insert('accounts', [
-            'frontier_subject' => self::ACCOUNT_SUBJECT,
-            'commander_display_name' => 'Test Commander',
-            'created_at' => '2026-12-20 00:00:00',
-            'updated_at' => '2026-12-20 00:00:00',
-        ]);
         $this->pluginKey = (new PluginKeyManager())
             ->issue($this->accountEntity())['access_key'];
     }
@@ -57,7 +52,9 @@ class SubmitControllerTest extends TestCase
     protected function tearDown(): void
     {
         $connection = ConnectionManager::get('test');
-        $connection->delete('accounts', ['frontier_subject' => self::ACCOUNT_SUBJECT]);
+        $connection->delete('accounts', [
+            'frontier_subject' => self::ACCOUNT_SUBJECT,
+        ]);
         $connection->delete(
             'accounts',
             ['frontier_subject' => self::SECOND_ACCOUNT_SUBJECT],

@@ -13,11 +13,20 @@ use Cake\Utility\Security;
 class SubmitController extends AppController
 {
     /**
+     * @return void
+     */
+    public function initialize(): void
+    {
+        parent::initialize();
+        $this->Authorization->skipAuthorization();
+    }
+
+    /**
      * Authenticate and acknowledge a RhinoSpotter upload.
      *
      * @return \Cake\Http\Response
      */
-    public function submit(): Response
+    public function submit(RhinoSpotterUploadService $service): Response
     {
         $requestId = bin2hex(Security::randomBytes(8));
         $this->response = $this->response->withHeader(
@@ -148,7 +157,7 @@ class SubmitController extends AppController
         }
 
         try {
-            $body = (new RhinoSpotterUploadService())->upload($account, $deposits);
+            $body = $service->upload($account, $deposits);
         } catch (InvalidUploadException $exception) {
             $this->logRejected(
                 $requestId,
