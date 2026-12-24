@@ -181,3 +181,11 @@ The local map uses a flat projection. Longitude offsets are scaled by the cosine
 `SpanshProvider` is the abstraction for enabled and disabled providers. `HttpSpanshProvider` reads endpoint configuration from CakePHP `Configure`. `SpanshSystemExtractor` maps one system dump into regular detached `System` and `Body` entities.
 
 Keep HTTP details, field names, and unit conversion inside this boundary. Services and Tables consume domain entities rather than provider-specific data objects.
+
+An upload with missing system or body identity creates one system job. Resolve an addressless upload through the system-name endpoint before fetching the full dump. Fetch `GET /api/dump/<SystemAddress>` once and extract every resolvable landable body from that response.
+
+Read planet type from `subType` and location count from `signals.signals["$PlanetaryMiningLocation_Name;"]`. A present integer count, including zero, is valid only with a valid planet type. Treat the count and planet type as part of the same metadata result.
+
+Read system coordinates from `system.coords`. Read `subType`, location count, `gravity`, `surfaceTemperature`, `volcanismType`, and `radius` from the same body response. Store coordinates in light years, gravity in g, temperature in kelvin, and convert radius from kilometres to metres.
+
+Treat incomplete, malformed, or failed responses as unsuccessful results. Preserve a previous complete result. Do not map a missing value to zero. Persist canonical system coordinates, physical body fields, and `spansh_checked_at` only from a complete extraction.

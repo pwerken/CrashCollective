@@ -4,7 +4,7 @@ This index groups the design documents by topic. The requirements remain the sou
 
 ## 1 Open design issues
 
-- The [REST API design](../../src/Controller/Api/V1/README.md) describes system search as limited to bookmarks, but also includes bodies associated with accessible location records. The [location design](browsing-location-design.md) allows commodity records before deposits exist.
+- The [REST API design](../../src/Controller/Api/V1/README.md) describes system search as limited to bookmarks, but also includes bodies associated with accessible location records. The [bookmark browsing design](bookmark-browsing-design.md) defines the current deposit browsing behavior.
 
 ## 2 Architecture and data
 
@@ -23,6 +23,6 @@ This index groups the design documents by topic. The requirements remain the sou
 - [Browser REST API design](../../src/Controller/Api/V1/README.md)
 - [Controller and RhinoSpotter submit design](../../src/Controller/README.md)
 
-## 5 Bookmarks and location commodities
+## 5 Bookmark browsing
 
-- [Bookmark browsing and location commodities](browsing-location-design.md)
+- [Bookmark browsing](bookmark-browsing-design.md)

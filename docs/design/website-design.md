@@ -388,7 +388,7 @@ Each increment shall include browser tests for its critical path, permission bou
 
 - [Functional requirements](../requirements/README.md)
 - [REST API design](../../src/Controller/Api/V1/README.md)
-- [Bookmark browsing and location commodities](browsing-location-design.md)
+- [Bookmark browsing](bookmark-browsing-design.md)
 - [System architecture](architecture.md)
 - [Account, crash, and bookmark workflows](../../src/Model/Service/README.md)
 - [Frontier PKCE authentication](../../src/Model/Integration/README.md)
