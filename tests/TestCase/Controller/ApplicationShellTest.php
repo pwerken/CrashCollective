@@ -46,6 +46,7 @@ class ApplicationShellTest extends TestCase
             'bookmarks' => ['/bookmarks'],
             'crashes' => ['/crashes'],
             'account' => ['/account'],
+            'administration' => ['/admin'],
         ];
     }
 
@@ -105,6 +106,18 @@ class ApplicationShellTest extends TestCase
             'update account' => ['patch', '/api/v1/account'],
             'issue plugin key' => ['post', '/api/v1/account/plugin-access-key'],
             'revoke plugin key' => ['delete', '/api/v1/account/plugin-access-key'],
+            'remove pending upload' => [
+                'delete',
+                '/api/v1/account/pending-uploads/1',
+            ],
+            'retry pending upload as admin' => [
+                'post',
+                '/api/v1/admin/pending-uploads/1/retry',
+            ],
+            'remove pending upload as admin' => [
+                'delete',
+                '/api/v1/admin/pending-uploads/1',
+            ],
             'create crash' => ['post', '/api/v1/crashes'],
             'join with code' => ['post', '/api/v1/join-requests'],
             'delete crash' => ['delete', '/api/v1/crashes/1'],
@@ -163,6 +176,12 @@ class ApplicationShellTest extends TestCase
             'GET /account/plugin-access-key',
             'POST /account/plugin-access-key',
             'DELETE /account/plugin-access-key',
+            'GET /account/pending-uploads',
+            'DELETE /account/pending-uploads/{id}',
+            'GET /admin/queue',
+            'GET /admin/pending-uploads',
+            'POST /admin/pending-uploads/{id}/retry',
+            'DELETE /admin/pending-uploads/{id}',
             'GET /crashes',
             'POST /crashes',
             'DELETE /crashes/{crashId}',

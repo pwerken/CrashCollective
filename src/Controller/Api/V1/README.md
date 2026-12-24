@@ -29,7 +29,7 @@ Successful single-resource responses use `{"data": ...}`. Cursor-paged collectio
 
 The main representations are:
 
-- **Account:** `id`, `commander_display_name`, and `plugin_downloads_enabled`. Never return Frontier subjects or stored plugin-key material.
+- **Account:** `id`, `commander_display_name`, `plugin_downloads_enabled`, and the read-only `is_admin` flag. Never return Frontier subjects or stored plugin-key material.
 - **Crash:** `id`, `name`, `description`, `is_public`, and the current player's role when authenticated.
 - **Membership:** `account_id`, `role`, and `created_at`.
 - **Bookmark:** stable `id`, `deposit_type`, optional `crash_id`, system and body identity, `location_key`, typed bookmark fields, and display attribution. Keep source and crash deposits separate.
@@ -142,12 +142,25 @@ Pending source uploads are separate operational resources:
 
 | Method and path | Purpose |
 |---|---|
-| `GET /api/v1/account/pending-deposits` | List the current player's pending and failed deposits, with cursor pagination. |
-| `GET /api/v1/account/pending-deposits/{pendingDepositId}` | Read one pending or failed deposit owned by the current player. |
-| `POST /api/v1/account/pending-deposits/{pendingDepositId}/retry` | Explicitly queue one retry for a failed deposit. |
-| `DELETE /api/v1/account/pending-deposits/{pendingDepositId}` | Remove a failed pending deposit. |
+| `GET /api/v1/account/pending-uploads` | List the current player's pending and failed uploads, with cursor pagination. |
+| `DELETE /api/v1/account/pending-uploads/{pendingUploadId}` | Remove a failed pending upload owned by the current player. |
 
-The overview response shall include `pending_deposit_count` only when the count is greater than zero. Pending rows are not returned by bookmark, system, body, location, or facet endpoints. A retry request accepts no body and returns `409 Conflict` unless the row is `failed`. A delete returns `409 Conflict` unless the row is `failed`. Successful retry transitions the row to `pending` and returns `202 Accepted` with a job resource.
+The overview response shall include `pending_deposit_count` only when the count is greater than zero. Pending rows are not returned by bookmark, system, body, location, or facet endpoints. The account response does not include queue IDs, queue references, worker fields, or system-job state.
+
+A delete returns `409 Conflict` unless the row is `failed`. A successful delete returns `204 No Content`. A newer RhinoSpotter upload replaces the current pending or failed state for the same `(account, plugin deposit ID)`. It resets the status to `pending`, clears the previous error, and resets the resolution attempt count. A complete newer upload removes the pending row and follows the source-deposit persistence path.
+
+Only site administrators can inspect or create queue work through the website:
+
+| Method and path | Purpose |
+|---|---|
+| `GET /api/v1/admin/queue` | List sanitized Spansh job state and worker activity. |
+| `GET /api/v1/admin/pending-uploads` | List all pending and failed uploads with account identity labels. |
+| `POST /api/v1/admin/pending-uploads/{pendingUploadId}/retry` | Return a failed upload to pending and create or reuse its Spansh system job. |
+| `DELETE /api/v1/admin/pending-uploads/{pendingUploadId}` | Remove a failed pending upload. |
+
+Retry accepts no request body. It returns `409 Conflict` unless the pending row is `failed`. A successful retry returns `202 Accepted` with the created or reused job ID. Queue rows and their payloads are read-only. The API does not expose arbitrary task creation, payload editing, job-state editing, or worker controls.
+
+Administration responses shall not include `payload_snapshot`, plugin keys, Frontier subjects, raw queue output, or full queue payloads. Every administration action requires the authenticated account's current `is_admin` value.
 
 ## 7 Systems, bodies, and locations
 
@@ -157,9 +170,8 @@ The overview response shall include `pending_deposit_count` only when the count 
 | `GET /api/v1/bodies` | List bodies, optionally filtered by system identity. |
 | `GET /api/v1/bodies/{bodyId}` | Read a body and its known location metadata. |
 | `GET /api/v1/bodies/{bodyId}/locations` | List numbered locations and their known bookmark and commodity data. |
-| `GET /api/v1/jobs/{jobId}` | Read the status and result of a pending-upload job owned by the current player. |
 
-Body metadata is read-only to clients. Spansh jobs start only when an upload has missing identity data or when the owner retries a failed pending upload. A successful system job stores the system and every complete landable body from one dump.
+Body metadata is read-only to clients. Spansh jobs start only when an upload has missing identity data or when an administrator retries a failed pending upload. A successful system job stores the system and every complete landable body from one dump. Regular accounts cannot read job resources.
 
 Apply the metadata completeness and preservation rules in LC-001 through LC-004.
 

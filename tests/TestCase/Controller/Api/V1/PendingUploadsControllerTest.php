@@ -3,7 +3,9 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Controller\Api\V1;
 
+use App\Model\Service\SpanshJobQueue;
 use App\Queue\Task\SpanshSystemTask;
+use App\Test\Support\OpenApiContract;
 use Cake\Datasource\ConnectionManager;
 use Cake\Http\Middleware\CsrfProtectionMiddleware;
 use Cake\TestSuite\IntegrationTestTrait;
@@ -17,6 +19,8 @@ class PendingUploadsControllerTest extends TestCase
     private const USER_SUBJECT = 'pending-upload-user';
     private const OTHER_SUBJECT = 'pending-upload-other';
 
+    private OpenApiContract $contract;
+
     private int $adminId;
 
     private int $userId;
@@ -27,6 +31,7 @@ class PendingUploadsControllerTest extends TestCase
     {
         parent::setUp();
 
+        $this->contract = OpenApiContract::load();
         $this->cleanRows();
         $connection = ConnectionManager::get('test');
         $now = '2026-12-23 12:00:00';
@@ -85,12 +90,37 @@ class PendingUploadsControllerTest extends TestCase
         $this->get('/api/v1/account/pending-uploads');
 
         $this->assertResponseOk();
+        $this->assertContractResponse(
+            '/account/pending-uploads',
+            'get',
+            200,
+        );
         $body = $this->responseBody();
         $this->assertSame(1, $body['meta']['total_count']);
         $this->assertSame($ownPending, $body['data'][0]['id']);
         $this->assertArrayNotHasKey('job_id', $body['data'][0]);
         $this->assertArrayNotHasKey('queue_state', $body['data'][0]);
         $this->assertArrayNotHasKey('payload_snapshot', $body['data'][0]);
+    }
+
+    public function testOverviewShowsPendingCountWithoutJobState(): void
+    {
+        $this->pending(
+            $this->userId,
+            1007,
+            'failed',
+            'Overview System',
+        );
+        $this->authenticate($this->userId);
+
+        $this->get('/api/v1/overview');
+
+        $this->assertResponseOk();
+        $data = $this->responseBody()['data'];
+        $this->assertSame(1, $data['pending_deposit_count']);
+        $this->assertArrayNotHasKey('pending_jobs', $data);
+        $this->assertArrayNotHasKey('queue_state', $data);
+        $this->assertContractResponse('/overview', 'get', 200);
     }
 
     public function testAccountCanRemoveOnlyItsFailedUpload(): void
@@ -140,7 +170,7 @@ class PendingUploadsControllerTest extends TestCase
 
     public function testOnlyAdminCanViewQueueAndAllPendingUploads(): void
     {
-        $this->pending(
+        $failed = $this->pending(
             $this->userId,
             1004,
             'failed',
@@ -150,13 +180,24 @@ class PendingUploadsControllerTest extends TestCase
 
         $this->get('/api/v1/admin/queue');
         $this->assertResponseCode(403);
+        $this->assertContractResponse('/admin/queue', 'get', 403);
         $this->get('/api/v1/admin/pending-uploads');
         $this->assertResponseCode(403);
+        $this->postWithCsrf(
+            '/api/v1/admin/pending-uploads/' . $failed . '/retry',
+        );
+        $this->assertResponseCode(403);
+        $this->assertSame(0, $this->queueCount());
 
         $this->authenticate($this->adminId);
         $this->get('/api/v1/admin/pending-uploads');
 
         $this->assertResponseOk();
+        $this->assertContractResponse(
+            '/admin/pending-uploads',
+            'get',
+            200,
+        );
         $this->assertSame(
             1,
             $this->responseBody()['meta']['total_count'],
@@ -177,13 +218,27 @@ class PendingUploadsControllerTest extends TestCase
         );
         $this->authenticate($this->adminId);
 
+        /** @var \App\Model\Entity\PendingSourceDeposit $stored */
+        $stored = $this->getTableLocator()
+            ->get('PendingSourceDeposits')
+            ->get($pending);
+        $existing = (new SpanshJobQueue())
+            ->pendingSystem($stored);
+
         $this->postWithCsrf(
             '/api/v1/admin/pending-uploads/' . $pending . '/retry',
         );
 
         $this->assertResponseCode(202);
-        $this->assertIsInt($this->responseBody()['data']['job_id']);
-        /** @var \App\Model\Entity\PendingSourceDeposit $stored */
+        $this->assertContractResponse(
+            '/admin/pending-uploads/{id}/retry',
+            'post',
+            202,
+        );
+        $this->assertSame(
+            (int)$existing->id,
+            $this->responseBody()['data']['job_id'],
+        );
         $stored = $this->getTableLocator()
             ->get('PendingSourceDeposits')
             ->get($pending);
@@ -219,6 +274,7 @@ class PendingUploadsControllerTest extends TestCase
         $this->get('/api/v1/admin/queue');
 
         $this->assertResponseOk();
+        $this->assertContractResponse('/admin/queue', 'get', 200);
         $job = $this->responseBody()['data'][0];
         $this->assertSame('pending', $job['state']);
         $this->assertSame('Queue System', $job['system_name']);
@@ -250,6 +306,21 @@ class PendingUploadsControllerTest extends TestCase
             true,
             512,
             JSON_THROW_ON_ERROR,
+        );
+    }
+
+    private function assertContractResponse(
+        string $path,
+        string $method,
+        int $status,
+    ): void {
+        $this->contract->assertResponse(
+            $this,
+            $path,
+            $method,
+            $status,
+            $this->_response->getHeaderLine('Content-Type'),
+            (string)$this->_response->getBody(),
         );
     }
 

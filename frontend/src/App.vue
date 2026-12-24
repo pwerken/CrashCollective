@@ -63,6 +63,7 @@ type Account = {
   id: number;
   commander_display_name: string | null;
   plugin_downloads_enabled: boolean;
+  is_admin: boolean;
 };
 
 type CrashRole = 'owner' | 'moderator' | 'member';
@@ -152,7 +153,42 @@ type Overview = {
   latest_received_at: string | null;
   plugin_key_active: boolean;
   plugin_downloads_enabled: boolean;
+  pending_deposit_count?: number;
   recent_bookmarks: Bookmark[];
+};
+
+type PendingUpload = {
+  id: number;
+  plugin_deposit_id: number;
+  system_address: number | null;
+  system_name: string;
+  body_id: number | null;
+  body_name: string;
+  status: 'pending' | 'failed';
+  last_error: string | null;
+  resolution_attempts: number;
+  updated_at: string | null;
+  received_at: string;
+  account_id?: number;
+  commander_display_name?: string | null;
+};
+
+type QueueJob = {
+  id: number;
+  system_address: number | null;
+  system_name: string | null;
+  state: 'scheduled' | 'pending' | 'running' | 'completed' | 'incomplete' | 'failed';
+  progress: number | null;
+  attempts: number;
+  failure_message: string | null;
+  created_at: string;
+  fetched_at: string | null;
+  completed_at: string | null;
+};
+
+type QueueWorker = {
+  running: number;
+  last_run: string | null;
 };
 
 const pageSize = 25;
@@ -164,7 +200,9 @@ const router = useRouter();
 const authenticated = ref<boolean | null>(null);
 const account = ref<Account | null>(null);
 const signingOut = ref(false);
-const activeView = ref<'overview' | 'search' | 'crashes' | 'settings'>('overview');
+const activeView = ref<'overview' | 'search' | 'crashes' | 'settings' | 'admin'>(
+  'overview',
+);
 const pageHeading = ref<HTMLHeadingElement | null>(null);
 const activeCrashPage = ref<
   | 'list'
@@ -263,8 +301,20 @@ const joinTokenExpiryTime = ref('');
 const crashJoinRequests = ref<CrashJoinRequest[]>([]);
 const loadingCrashJoinRequests = ref(false);
 const decidingJoinRequestId = ref<number | null>(null);
+const pendingUploads = ref<PendingUpload[]>([]);
+const pendingUploadCount = ref(0);
+const loadingPendingUploads = ref(false);
+const removingPendingUploadId = ref<number | null>(null);
+const adminPendingUploads = ref<PendingUpload[]>([]);
+const adminQueueJobs = ref<QueueJob[]>([]);
+const adminWorker = ref<QueueWorker>({ running: 0, last_run: null });
+const adminQueueCount = ref(0);
+const loadingAdmin = ref(false);
+const retryingPendingUploadId = ref<number | null>(null);
+const removingAdminPendingUploadId = ref<number | null>(null);
 const error = ref('');
 let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+let adminRefreshTimer: ReturnType<typeof setTimeout> | undefined;
 let systemRequestId = 0;
 let bodyRequestId = 0;
 let locationRequestId = 0;
@@ -406,7 +456,7 @@ async function loadPluginAccessKey(): Promise<void> {
 async function openSettings(): Promise<void> {
   activeView.value = 'settings';
   resetSettings(account.value);
-  await loadPluginAccessKey();
+  await Promise.all([loadPluginAccessKey(), loadPendingUploads()]);
 }
 
 async function openOverview(): Promise<void> {
@@ -437,6 +487,167 @@ async function openCrashes(): Promise<void> {
   showPluginKey.value = false;
   error.value = '';
   await Promise.all([loadCrashes(), loadAccountJoinRequests()]);
+}
+
+async function openAdmin(): Promise<void> {
+  if (account.value?.is_admin !== true) {
+    activeView.value = 'overview';
+    return;
+  }
+  activeView.value = 'admin';
+  error.value = '';
+  await loadAdminData();
+  scheduleAdminRefresh();
+}
+
+async function loadPendingUploads(): Promise<void> {
+  loadingPendingUploads.value = true;
+  try {
+    const page = await fetchJson<{
+      data: PendingUpload[];
+      meta: { total_count: number };
+    }>('/api/v1/account/pending-uploads?limit=100');
+    pendingUploads.value = page.data;
+    pendingUploadCount.value = page.meta.total_count;
+  } catch (cause) {
+    reportError(cause);
+  } finally {
+    loadingPendingUploads.value = false;
+  }
+}
+
+async function removePendingUpload(upload: PendingUpload): Promise<void> {
+  if (upload.status !== 'failed') {
+    return;
+  }
+  if (!window.confirm(`Remove the failed ${upload.system_name} upload?`)) {
+    return;
+  }
+  removingPendingUploadId.value = upload.id;
+  error.value = '';
+  try {
+    const response = await fetch(
+      `/api/v1/account/pending-uploads/${upload.id}`,
+      {
+        method: 'DELETE',
+        headers: {
+          'X-CSRF-Token': csrfToken(),
+        },
+      },
+    );
+    if (!response.ok) {
+      throw await responseProblem(response);
+    }
+    await Promise.all([loadPendingUploads(), loadOverview()]);
+  } catch (cause) {
+    reportError(cause);
+  } finally {
+    removingPendingUploadId.value = null;
+  }
+}
+
+async function loadAdminData(): Promise<void> {
+  loadingAdmin.value = true;
+  try {
+    const [pending, queue] = await Promise.all([
+      fetchJson<{
+        data: PendingUpload[];
+        meta: { total_count: number };
+      }>('/api/v1/admin/pending-uploads?limit=100'),
+      fetchJson<{
+        data: QueueJob[];
+        meta: {
+          total_count: number;
+          worker: QueueWorker;
+        };
+      }>('/api/v1/admin/queue?limit=100'),
+    ]);
+    adminPendingUploads.value = pending.data;
+    adminQueueJobs.value = queue.data;
+    adminQueueCount.value = queue.meta.total_count;
+    adminWorker.value = queue.meta.worker;
+  } catch (cause) {
+    reportError(cause);
+  } finally {
+    loadingAdmin.value = false;
+  }
+}
+
+function scheduleAdminRefresh(): void {
+  clearTimeout(adminRefreshTimer);
+  if (
+    activeView.value !== 'admin'
+    || !adminQueueJobs.value.some(job =>
+      ['scheduled', 'pending', 'running'].includes(job.state)
+    )
+  ) {
+    return;
+  }
+  adminRefreshTimer = setTimeout(async () => {
+    await loadAdminData();
+    scheduleAdminRefresh();
+  }, 5000);
+}
+
+async function retryPendingUpload(upload: PendingUpload): Promise<void> {
+  if (
+    upload.status !== 'failed'
+    || !window.confirm(`Retry the failed ${upload.system_name} upload?`)
+  ) {
+    return;
+  }
+  retryingPendingUploadId.value = upload.id;
+  error.value = '';
+  try {
+    const response = await fetch(
+      `/api/v1/admin/pending-uploads/${upload.id}/retry`,
+      {
+        method: 'POST',
+        headers: {
+          'X-CSRF-Token': csrfToken(),
+        },
+      },
+    );
+    if (!response.ok) {
+      throw await responseProblem(response);
+    }
+    await loadAdminData();
+    scheduleAdminRefresh();
+  } catch (cause) {
+    reportError(cause);
+  } finally {
+    retryingPendingUploadId.value = null;
+  }
+}
+
+async function removeAdminPendingUpload(upload: PendingUpload): Promise<void> {
+  if (
+    upload.status !== 'failed'
+    || !window.confirm(`Remove the failed ${upload.system_name} upload?`)
+  ) {
+    return;
+  }
+  removingAdminPendingUploadId.value = upload.id;
+  error.value = '';
+  try {
+    const response = await fetch(
+      `/api/v1/admin/pending-uploads/${upload.id}`,
+      {
+        method: 'DELETE',
+        headers: {
+          'X-CSRF-Token': csrfToken(),
+        },
+      },
+    );
+    if (!response.ok) {
+      throw await responseProblem(response);
+    }
+    await loadAdminData();
+  } catch (cause) {
+    reportError(cause);
+  } finally {
+    removingAdminPendingUploadId.value = null;
+  }
 }
 
 function openCrashList(): void {
@@ -1945,7 +2156,13 @@ onMounted(async () => {
         }
       }
     } else if (activeView.value === 'settings') {
-      await loadPluginAccessKey();
+      await Promise.all([loadPluginAccessKey(), loadPendingUploads()]);
+    } else if (activeView.value === 'admin' && account.value?.is_admin === true) {
+      await loadAdminData();
+      scheduleAdminRefresh();
+    } else if (activeView.value === 'admin') {
+      activeView.value = 'overview';
+      await loadOverview();
     } else {
       await loadOverview();
     }
@@ -1960,7 +2177,12 @@ watch(activeView, async view => {
       ? '/crashes'
       : view === 'settings'
         ? '/account'
-        : '/';
+        : view === 'admin'
+          ? '/admin'
+          : '/';
+  if (view !== 'admin') {
+    clearTimeout(adminRefreshTimer);
+  }
   if (route.path !== path) {
     await router.push(path);
   }
@@ -1976,7 +2198,9 @@ watch(
         ? 'crashes'
         : path === '/account'
           ? 'settings'
-          : 'overview';
+          : path === '/admin'
+            ? 'admin'
+            : 'overview';
   },
   { immediate: true },
 );
@@ -2054,6 +2278,7 @@ watch(publicCrashQuery, () => {
 });
 onUnmounted(() => {
   clearTimeout(refreshTimer);
+  clearTimeout(adminRefreshTimer);
   clearTimeout(publicCrashSearchTimer);
 });
 </script>
@@ -2123,6 +2348,15 @@ onUnmounted(() => {
           >
             Account
           </button>
+          <button
+            v-if="account?.is_admin"
+            type="button"
+            class="nav-item"
+            :class="{ active: activeView === 'admin' }"
+            @click="openAdmin"
+          >
+            Administration
+          </button>
         </nav>
         <div class="nav-account">
           <span class="account-name">
@@ -2150,6 +2384,8 @@ onUnmounted(() => {
                     ? 'Crashes'
                     : activeView === 'settings'
                       ? 'Account'
+                      : activeView === 'admin'
+                        ? 'Administration'
                       : 'Overview'
               }}
             </h1>
@@ -2161,6 +2397,8 @@ onUnmounted(() => {
                     ? 'Create, discover, and join crashes, then manage membership.'
                   : activeView === 'settings'
                     ? 'Manage account preferences and RhinoSpotter access.'
+                    : activeView === 'admin'
+                      ? 'Review Spansh jobs and manage failed pending uploads.'
                     : 'Review synchronization status.'
               }}
             </p>
@@ -3098,6 +3336,148 @@ onUnmounted(() => {
 
       </div>
 
+      <div v-else-if="activeView === 'admin'" class="settings">
+        <section class="settings-card" aria-labelledby="queue-status-heading">
+          <div class="settings-heading">
+            <div>
+              <p class="section-kicker">Operations</p>
+              <h2 id="queue-status-heading">Spansh queue</h2>
+            </div>
+            <button
+              type="button"
+              class="secondary"
+              :disabled="loadingAdmin"
+              @click="loadAdminData"
+            >
+              {{ loadingAdmin ? 'Loading...' : 'Reload' }}
+            </button>
+          </div>
+          <div class="admin-status-grid">
+            <p>
+              <strong>{{ adminWorker.running }}</strong>
+              active workers
+            </p>
+            <p>
+              <strong>{{ adminQueueCount }}</strong>
+              Spansh jobs
+            </p>
+            <p v-if="adminWorker.last_run">
+              Last worker activity {{ formatDate(adminWorker.last_run) }}
+            </p>
+          </div>
+          <p v-if="loadingAdmin && adminQueueJobs.length === 0" class="muted">
+            Loading Spansh jobs...
+          </p>
+          <p v-else-if="adminQueueJobs.length === 0" class="muted">
+            No Spansh jobs exist.
+          </p>
+          <div v-else class="table-wrap">
+            <table class="bookmark-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>System</th>
+                  <th>State</th>
+                  <th>Attempts</th>
+                  <th>Created</th>
+                  <th>Completed</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="job in adminQueueJobs" :key="job.id">
+                  <td>{{ job.id }}</td>
+                  <td>
+                    {{ job.system_name || 'Unknown system' }}
+                    <span v-if="job.system_address" class="muted">
+                      ({{ job.system_address }})
+                    </span>
+                  </td>
+                  <td>
+                    {{ job.state }}
+                    <p v-if="job.failure_message" class="muted admin-error">
+                      {{ job.failure_message }}
+                    </p>
+                  </td>
+                  <td>{{ job.attempts }}</td>
+                  <td>{{ formatDate(job.created_at) }}</td>
+                  <td>{{ job.completed_at ? formatDate(job.completed_at) : '-' }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="settings-card" aria-labelledby="pending-upload-admin-heading">
+          <div class="settings-heading">
+            <div>
+              <p class="section-kicker">RhinoSpotter</p>
+              <h2 id="pending-upload-admin-heading">Pending uploads</h2>
+            </div>
+          </div>
+          <p v-if="loadingAdmin && adminPendingUploads.length === 0" class="muted">
+            Loading pending uploads...
+          </p>
+          <p v-else-if="adminPendingUploads.length === 0" class="muted">
+            No pending or failed uploads exist.
+          </p>
+          <div v-else class="table-wrap">
+            <table class="bookmark-table">
+              <thead>
+                <tr>
+                  <th>Account</th>
+                  <th>System and body</th>
+                  <th>State</th>
+                  <th>Attempts</th>
+                  <th>Received</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="upload in adminPendingUploads" :key="upload.id">
+                  <td>
+                    {{ upload.commander_display_name || `Account ${upload.account_id}` }}
+                  </td>
+                  <td>
+                    {{ upload.system_name }} / {{ upload.body_name }}
+                  </td>
+                  <td>
+                    {{ upload.status }}
+                    <p v-if="upload.last_error" class="muted admin-error">
+                      {{ upload.last_error }}
+                    </p>
+                  </td>
+                  <td>{{ upload.resolution_attempts }}</td>
+                  <td>{{ formatDate(upload.received_at) }}</td>
+                  <td>
+                    <div class="settings-actions wrap">
+                      <button
+                        v-if="upload.status === 'failed'"
+                        type="button"
+                        class="secondary"
+                        :disabled="retryingPendingUploadId === upload.id"
+                        @click="retryPendingUpload(upload)"
+                      >
+                        {{ retryingPendingUploadId === upload.id ? 'Retrying...' : 'Retry' }}
+                      </button>
+                      <button
+                        v-if="upload.status === 'failed'"
+                        type="button"
+                        class="remove"
+                        :disabled="removingAdminPendingUploadId === upload.id"
+                        @click="removeAdminPendingUpload(upload)"
+                      >
+                        {{ removingAdminPendingUploadId === upload.id ? 'Removing...' : 'Remove' }}
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+      </div>
+
       <div v-else-if="activeView === 'settings'" class="settings">
         <div class="results-heading">
           <div>
@@ -3215,6 +3595,69 @@ onUnmounted(() => {
             </template>
           </div>
         </section>
+
+        <section class="settings-card" aria-labelledby="pending-uploads-heading">
+          <div class="settings-heading">
+            <div>
+              <p class="section-kicker">RhinoSpotter</p>
+              <h2 id="pending-uploads-heading">
+                Pending uploads
+                <span v-if="pendingUploadCount" class="state-badge">
+                  {{ pendingUploadCount }}
+                </span>
+              </h2>
+            </div>
+            <button
+              type="button"
+              class="secondary"
+              :disabled="loadingPendingUploads"
+              @click="loadPendingUploads"
+            >
+              {{ loadingPendingUploads ? 'Loading...' : 'Reload' }}
+            </button>
+          </div>
+          <p v-if="loadingPendingUploads" class="muted">
+            Loading pending uploads...
+          </p>
+          <p v-else-if="pendingUploads.length === 0" class="muted">
+            No uploads are waiting for resolution.
+          </p>
+          <div v-else class="table-wrap">
+            <table class="bookmark-table">
+              <thead>
+                <tr>
+                  <th>System and body</th>
+                  <th>State</th>
+                  <th>Received</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="upload in pendingUploads" :key="upload.id">
+                  <td>{{ upload.system_name }} / {{ upload.body_name }}</td>
+                  <td>
+                    {{ upload.status }}
+                    <p v-if="upload.last_error" class="muted admin-error">
+                      {{ upload.last_error }}
+                    </p>
+                  </td>
+                  <td>{{ formatDate(upload.received_at) }}</td>
+                  <td>
+                    <button
+                      v-if="upload.status === 'failed'"
+                      type="button"
+                      class="remove"
+                      :disabled="removingPendingUploadId === upload.id"
+                      @click="removePendingUpload(upload)"
+                    >
+                      {{ removingPendingUploadId === upload.id ? 'Removing...' : 'Remove' }}
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
       </div>
 
       <div v-else-if="activeView === 'overview'" class="overview">
@@ -3275,6 +3718,13 @@ onUnmounted(() => {
                       : 'Paused'
                 }}
               </strong>
+            </article>
+            <article
+              v-if="overview.pending_deposit_count"
+              class="summary-card"
+            >
+              <span>Pending uploads</span>
+              <strong>{{ overview.pending_deposit_count }}</strong>
             </article>
           </div>
 

@@ -116,10 +116,10 @@ This milestone delivers a demoable upload and download loop for one test account
    **Check:** A queued substitute-provider job completes and records its status. Failed pending deposits are not retried automatically.
 3. [x] **Lookup rules:** Apply the documented source, incomplete-response, and failure rules for job results.
    **Check:** Tests cover successful, incomplete, and failed cases without changing a previous complete result.
-4. [ ] **Job status:** Show Spansh system-job status in the SPA. Show pending-deposit counts, list failed uploads, and let the owner retry or remove a failed row.
-   **Check:** The user can start a lookup, observe its final state, and manage failed pending deposits.
+4. [ ] **Job status:** Add an admin-only SPA page for Spansh job and worker status. Show each player their pending-upload count and pending or failed uploads. Let a player remove a failed upload. Let only a site administrator retry a failed upload and create or reuse its system job.
+   **Check:** Queue state is never exposed to a regular player. The player can remove a failed upload. An administrator can observe terminal job state and retry a failed upload with one deduplicated system task.
 
-- [ ] **Exit check:** Spansh system-job results follow the source and failure rules, and the worker restarts without losing queued work.
+- [ ] **Exit check:** Spansh system-job results follow the source and failure rules, reuploads replace pending state, regular accounts cannot create queue work, and the worker restarts without losing queued work.
 
 ## 8. Location commodities
 

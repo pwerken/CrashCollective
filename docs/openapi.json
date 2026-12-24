@@ -25,6 +25,9 @@
       "name": "Account"
     },
     {
+      "name": "Administration"
+    },
+    {
       "name": "Crashes"
     }
   ],
@@ -242,6 +245,253 @@
           },
           "403": {
             "$ref": "#/components/responses/CsrfTokenInvalid"
+          }
+        }
+      }
+    },
+    "/account/pending-uploads": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "List the account's pending and failed uploads",
+        "operationId": "listPendingUploads",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The account's pending and failed uploads.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingUploadCollectionResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationProblem"
+          }
+        }
+      }
+    },
+    "/account/pending-uploads/{id}": {
+      "delete": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Remove a failed upload owned by the account",
+        "operationId": "deletePendingUpload",
+        "security": [
+          {
+            "browserSession": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The failed pending upload was removed."
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/CsrfTokenInvalid"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/admin/queue": {
+      "get": {
+        "tags": [
+          "Administration"
+        ],
+        "summary": "List Spansh jobs and queue worker state",
+        "operationId": "listSpanshJobs",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sanitized Spansh job state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueJobCollectionResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationProblem"
+          }
+        }
+      }
+    },
+    "/admin/pending-uploads": {
+      "get": {
+        "tags": [
+          "Administration"
+        ],
+        "summary": "List all pending and failed uploads",
+        "operationId": "adminListPendingUploads",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "All pending and failed uploads.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPendingUploadCollectionResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationProblem"
+          }
+        }
+      }
+    },
+    "/admin/pending-uploads/{id}/retry": {
+      "post": {
+        "tags": [
+          "Administration"
+        ],
+        "summary": "Retry one failed pending upload",
+        "operationId": "retryPendingUpload",
+        "security": [
+          {
+            "browserSession": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "The upload was returned to pending and its system job was queued.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueJobCreatedResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/admin/pending-uploads/{id}": {
+      "delete": {
+        "tags": [
+          "Administration"
+        ],
+        "summary": "Remove one failed pending upload",
+        "operationId": "adminDeletePendingUpload",
+        "security": [
+          {
+            "browserSession": [],
+            "csrfToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The failed pending upload was removed."
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
           }
         }
       }
@@ -2337,6 +2587,355 @@
           }
         }
       },
+      "PendingUpload": {
+        "type": "object",
+        "required": [
+          "id",
+          "plugin_deposit_id",
+          "system_address",
+          "system_name",
+          "body_id",
+          "body_name",
+          "status",
+          "last_error",
+          "resolution_attempts",
+          "updated_at",
+          "received_at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "plugin_deposit_id": {
+            "type": "integer"
+          },
+          "system_address": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "system_name": {
+            "type": "string"
+          },
+          "body_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "body_name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "failed"
+            ]
+          },
+          "last_error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resolution_attempts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PendingUploadCollectionResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PendingUpload"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/CursorMeta"
+          }
+        }
+      },
+      "AdminPendingUpload": {
+        "type": "object",
+        "required": [
+          "id",
+          "plugin_deposit_id",
+          "system_address",
+          "system_name",
+          "body_id",
+          "body_name",
+          "status",
+          "last_error",
+          "resolution_attempts",
+          "updated_at",
+          "received_at",
+          "account_id",
+          "commander_display_name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "plugin_deposit_id": {
+            "type": "integer"
+          },
+          "system_address": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "system_name": {
+            "type": "string"
+          },
+          "body_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "body_name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "failed"
+            ]
+          },
+          "last_error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resolution_attempts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "account_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "commander_display_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "AdminPendingUploadCollectionResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminPendingUpload"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/CursorMeta"
+          }
+        }
+      },
+      "QueueJob": {
+        "type": "object",
+        "required": [
+          "id",
+          "system_address",
+          "system_name",
+          "state",
+          "progress",
+          "attempts",
+          "failure_message",
+          "created_at",
+          "fetched_at",
+          "completed_at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "system_address": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "system_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "scheduled",
+              "pending",
+              "running",
+              "completed",
+              "incomplete",
+              "failed"
+            ]
+          },
+          "progress": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          },
+          "attempts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failure_message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "fetched_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "completed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "QueueJobCollectionResponse": {
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QueueJob"
+            }
+          },
+          "meta": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CursorMeta"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "worker"
+                ],
+                "properties": {
+                  "worker": {
+                    "type": "object",
+                    "required": [
+                      "running",
+                      "last_run"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "running": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "last_run": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "date-time"
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "QueueJobCreatedResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "job_id"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "job_id": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        }
+      },
       "OverviewResponse": {
         "type": "object",
         "required": [
@@ -2385,6 +2984,10 @@
           },
           "plugin_downloads_enabled": {
             "type": "boolean"
+          },
+          "pending_deposit_count": {
+            "type": "integer",
+            "minimum": 1
           },
           "recent_bookmarks": {
             "type": "array",

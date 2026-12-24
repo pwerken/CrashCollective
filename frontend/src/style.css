@@ -424,6 +424,44 @@ button:disabled {
   border-top: 1px solid var(--ed-border);
 }
 
+.admin-status-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.admin-status-grid p {
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--ed-border);
+  border-radius: 0.5rem;
+  background: rgb(12 12 12 / 38%);
+}
+
+.admin-status-grid strong {
+  display: block;
+  color: var(--ed-orange-light);
+  font-size: 1.25rem;
+}
+
+.admin-error {
+  max-width: 28rem;
+  margin: 0.35rem 0 0;
+  white-space: normal;
+}
+
+.state-badge {
+  margin-left: 0.5rem;
+  padding: 0.15rem 0.45rem;
+  border: 1px solid var(--ed-border);
+  border-radius: 999px;
+  color: var(--ed-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
 .crash-manager {
   display: grid;
   gap: 1.25rem;

@@ -10,6 +10,7 @@ use App\Model\Exception\InvalidQueueCursorException;
 use App\Model\Exception\PendingUploadConflictException;
 use App\Model\Service\PendingUploadManager;
 use App\Model\Service\SpanshJobQueue;
+use Authorization\Exception\ForbiddenException;
 use Cake\Datasource\Exception\RecordNotFoundException;
 use Cake\Http\Response;
 
@@ -147,6 +148,8 @@ final class AdminController extends AppController
     {
         $account = $this->currentAccount();
         if ($account === null) {
+            $this->Authorization->skipAuthorization();
+
             return $this->problemResponse(
                 401,
                 'https://crashcollective.invalid/problems/authentication-required',
@@ -154,7 +157,16 @@ final class AdminController extends AppController
                 'The browser API requires an authenticated account.',
             );
         }
-        $this->Authorization->authorize($account, 'administerSite');
+        try {
+            $this->Authorization->authorize($account, 'administerSite');
+        } catch (ForbiddenException) {
+            return $this->problemResponse(
+                403,
+                'https://crashcollective.invalid/problems/forbidden',
+                'Administration access required',
+                'The authenticated account is not a site administrator.',
+            );
+        }
 
         return $account;
     }

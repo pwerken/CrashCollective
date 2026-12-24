@@ -7,7 +7,7 @@ See the [project overview](../README.md) for the project goal and phases, and th
 ## 1 Requirements
 
 - [Accounts and identity](accounts-and-identity.md) (AP-001–AP-026 except AP-020–AP-023)
-- [Plugin access and synchronization](plugin-access-and-synchronization.md) (PS-001–PS-009)
+- [Plugin access and synchronization](plugin-access-and-synchronization.md) (PS-001–PS-010)
 - [Crashes](crashes.md) (CR-001–CR-013)
 - [Bookmarks](bookmarks.md) (OR-001–BR-005)
 - [Location commodities](location-commodities.md) (LC-001–LC-011)

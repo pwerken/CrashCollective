@@ -225,9 +225,15 @@ When a key exists, do not offer generate alongside revoke. The player shall revo
 
 ### 7.2 Pending uploads
 
-Show a pending-upload count on the overview only when the count is greater than zero. The account area shall list failed rows and allow one explicit retry or removal. A row in progress shall show no retry action until the server returns the `failed` state.
+Show a pending-upload count on the overview only when the count is greater than zero. The account area shall list the player's pending and failed rows. A failed row shall offer removal. The account area shall not show queue-job IDs, references, worker state, or retry controls.
 
-### 7.3 Account deletion
+### 7.3 Administration
+
+Show an administration navigation item only for a site administrator. The administration page shall show sanitized Spansh job and worker status and list pending or failed uploads across accounts. A failed upload shall offer administrator retry or removal. State-changing actions shall require confirmation.
+
+The page shall poll while queued work is pending or running. The server remains the authorization boundary. If administrator access is revoked, the next request shall return `403` and expose no further administration data.
+
+### 7.4 Account deletion
 
 Account deletion shall start with a consequence summary. If the player owns crashes, the website shall list each owned crash and direct the player to transfer ownership or delete it. The deletion request shall remain disabled or return a conflict response until no owned crashes remain.
 
@@ -379,7 +385,7 @@ Deliver website work with the milestones in the implementation plan:
 
 1. Extract the signed-in shell, navigation, and reusable status patterns.
 2. Refine the implemented overview, bookmark browser, crashes, and account flows.
-3. Add pending upload and Spansh job status to the same operational status pattern.
+3. Add account pending-upload status and the admin-only Spansh job page.
 4. Add location commodities and scouting views.
 5. Add coverage maps and numbered-location map interactions.
 6. Verify account deletion, role edge cases, and release hardening.

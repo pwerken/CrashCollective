@@ -225,6 +225,30 @@ class SpanshJobWorkerTest extends TestCase
         $this->assertSame(1, $this->rowCount('queued_jobs'));
     }
 
+    public function testOlderCompleteUploadDoesNotRemoveNewerPendingState(): void
+    {
+        $account = $this->account();
+        $service = new RhinoSpotterUploadService();
+        $pending = $this->incompleteDeposit();
+        $pending['updated_at'] = '2026-12-23 20:02:00';
+        $service->upload($account, [$pending]);
+        $complete = $this->incompleteDeposit();
+        $complete['planet_radius'] = 1250000.0;
+        $complete['updated_at'] = '2026-12-23 20:01:00';
+
+        $service->upload($account, [$complete]);
+
+        $this->assertSame(1, $this->accountRowCount(
+            'pending_source_deposits',
+            (int)$account->id,
+        ));
+        $this->assertSame(0, $this->accountRowCount(
+            'deposits',
+            (int)$account->id,
+        ));
+        $this->assertSame(1, $this->rowCount('queued_jobs'));
+    }
+
     public function testOneUnresolvedBodyDoesNotBlockAnotherPendingUpload(): void
     {
         $account = $this->account();

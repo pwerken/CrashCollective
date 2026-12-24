@@ -12,9 +12,9 @@
 
 ## 1.3 Pending uploads
 
-- **PS-005** When an uploaded source bookmark lacks the identity data required for safe processing, the system shall retain its latest state without exposing it as an active source deposit. The system shall resolve the missing data without requiring a plugin change.
+- **PS-005** When an uploaded source bookmark lacks the identity data required for safe processing, the system shall retain its latest state without exposing it as an active source deposit. The system shall replace pending state with a newer upload for the same account and plugin bookmark ID. The system shall resolve the missing data without requiring a plugin change.
 - **PS-006** The system shall mark a pending source bookmark as failed when identity resolution cannot continue. It shall not automatically retry a failed bookmark.
-- **PS-007** The system shall show the current player the pending source-bookmark count when it is greater than zero. It shall let the player view failed pending bookmarks, retry a selected failed bookmark explicitly, and remove a failed bookmark.
+- **PS-007** The system shall show the current player the pending-upload count when it is greater than zero. It shall let the player view their pending or failed uploads and remove a failed upload. The player shall not see queue-job state or create queue work through the website.
 
 ## 1.4 Authorization
 
@@ -23,3 +23,7 @@
 ## 1.5 Download control
 
 - **PS-009** The system shall let a player disable RhinoSpotter feed downloads. Downloads shall default to enabled, and uploads shall remain enabled while downloads are disabled.
+
+## 1.6 Administration
+
+- **PS-010** The system shall give site administrators a website page for sanitized Spansh job status and pending-upload operations. Only a site administrator shall inspect queue jobs or explicitly retry a failed pending upload. The system shall create or reuse one system-resolution job for that retry.

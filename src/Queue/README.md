@@ -8,5 +8,7 @@ Model code creates and deduplicates jobs through `SpanshJobQueue`. Provider and 
 
 Store queued jobs in the configured relational database. Do not add a separate queue service.
 
+Queue status is an administrator operation surface. Normal account APIs shall not expose job IDs, queue references, worker state, or queue payloads. Accounts receive only their pending-upload status.
+
 The deployment starts the worker with `bin/cake queue run` and supervises its process. Process management remains in the [operations documentation](../../docs/operations.md).
 

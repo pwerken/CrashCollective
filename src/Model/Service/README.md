@@ -29,7 +29,9 @@ The bookmark browser composes authorized ORM queries for cursor pages of systems
 
 Build filter controls from authorized aggregate queries over the current scope and other selected filters. Do not derive facets by loading complete bookmark pages. Each facet omits its own active filter so it can offer another compatible value.
 
-Pending uploads are operational staging records. They remain outside bookmark browsing, sharing, matching, and plugin-feed publication until identity resolution promotes them to source deposits. A failed pending row requires explicit player action before another job is queued.
+Pending uploads are operational staging records. They remain outside bookmark browsing, sharing, matching, and plugin-feed publication until identity resolution promotes them to source deposits. A failed pending row is not automatically queued again.
+
+A newer upload replaces the pending or failed row for the same account and plugin bookmark ID. Complete newer state removes the pending row. A normal account may remove a failed row but cannot create queue work or read job state. Administrator retry is the only website path that requeues a failed row.
 
 ## Spansh resolution
 
