@@ -129,12 +129,12 @@ This milestone delivers a demoable upload and download loop for one test account
    **Check:** Website and RhinoSpotter updates replace the player's private set, `materials: []` removes it, and private records remain visible only to the owner.
 3. [ ] **Pending seen-material identity:** When RhinoSpotter uploads a seen-material set whose `system`, `body`, or both names are not yet present in the database, save the upload as pending and create or reuse a Spansh system job. Extend the existing Spansh worker to resolve and process pending seen-material sets as well as pending deposits. Apply the latest complete set after identity resolution, including `materials: []`, and reject older `saved_at` state. Keep unresolved or invalid sets pending or failed without changing an existing private set.
    **Check:** A seen-material upload with a missing system or body creates one pending state version and one Spansh job. The existing worker resolves it and applies all matching pending seen-material sets. Reuploads, stale updates, empty sets, failures, and retries preserve the expected private state.
-4. [ ] **Crash commodity union and plugin projection:** Add shared commodity records, moderator controls, and contributor anonymization. Return one deduplicated, authorized RhinoSpotter download set per system, body, and numbered location. This set shall union the player's private set and all current crash unions. Do not encode a crash ID because the plugin has no crash identity and must receive one material set for a location.
-   **Check:** Crash members see the correct union, RhinoSpotter receives no unauthorized or duplicate data, and non-moderators cannot change restricted records.
+4. [ ] **Crash commodity union and plugin projection:** Add shared commodity records, moderator controls, and contributor anonymization. Return one deduplicated, authorized RhinoSpotter download set per system, body, and numbered location. This set shall union the player's private set and all current crash unions. Apply the account's existing download-disable option to seen-material downloads as well as bookmark downloads. Do not encode a crash ID because the plugin has no crash identity and must receive one material set for a location.
+   **Check:** Crash members see the correct union, RhinoSpotter receives no unauthorized or duplicate data, download-disable users receive no seen-material rows, and non-moderators cannot change restricted records.
 5. [ ] **Scouting summary:** Show known counts, locations, deposits, body metadata, and commodity-record presence.
    **Check:** Scouting tests aggregate only authorized data.
 
-- [ ] **Exit check:** private and shared commodity data passes RhinoSpotter 8.7.3 contract, identity resolution, validation, replacement, deletion, privacy, authorized-union, moderator, anonymization, pagination, and scouting tests.
+- [ ] **Exit check:** private and shared commodity data passes RhinoSpotter 8.7.3 contract, identity resolution, validation, replacement, deletion, privacy, download-disable, authorized-union, moderator, anonymization, pagination, and scouting tests.
 
 ## 9. Team coverage maps
 
