@@ -11,7 +11,7 @@ The container deployment in milestone 11 is the first public release. Milestone 
 ## Implementation progress
 
 - Current milestone: 8. Location commodities.
-- Next target: 8.2 Private commodities.
+- Next target: 8.3 Pending seen-material identity.
 - [x] Publish the browser API contract as an OpenAPI document before implementing real account behavior in milestone 5. Define request and response schemas, validation errors, authentication, and status codes from the [browser API contract](../src/Controller/Api/V1/README.md).
 
 Mark a target complete only after its check passes. Mark a milestone complete only after its exit check passes. Update the current milestone and next target as work progresses.
@@ -125,7 +125,7 @@ This milestone delivers a demoable upload and download loop for one test account
 
 1. [x] **Seen-material contract and commodity catalogue:** Define the RhinoSpotter 8.7.3 `seen_owner` upload and download protocol. Support the advertised feature only after this synchronization flow is complete. Add the planet-type commodity catalogue and shared multi-select validation. Each upload set shall contain only `system`, `body`, integer `location`, the complete `materials` list, and `saved_at`.
    **Check:** Protocol fixtures cover 50-set batches, feature discovery, complete replacement, `materials: []`, stale update rejection, and unsupported catalogue values.
-2. [ ] **Private commodities:** Add private commodity records to read-only browsing and scouting. Apply RhinoSpotter seen-material uploads as complete replacements of the authenticated player's private set. Do not add website controls that create, edit, or remove private records. Keep plugin uploads separate from crash contributions.
+2. [x] **Private commodities:** Add private commodity records to read-only browsing and scouting. Apply RhinoSpotter seen-material uploads as complete replacements of the authenticated player's private set. Do not add website controls that create, edit, or remove private records. Keep plugin uploads separate from crash contributions.
    **Check:** RhinoSpotter updates replace the player's private set, `materials: []` removes it, and private records remain visible only to the owner.
 3. [ ] **Pending seen-material identity:** When RhinoSpotter uploads a seen-material set whose `system`, `body`, or both names are not yet present in the database, save the upload as pending and create or reuse a Spansh system job. Extend the existing Spansh worker to resolve and process pending seen-material sets as well as pending deposits. Apply the latest complete set after identity resolution, including `materials: []`, and reject older `saved_at` state. Keep unresolved or invalid sets pending or failed without changing an existing private set.
    **Check:** A seen-material upload with a missing system or body creates one pending state version and one Spansh job. The existing worker resolves it and applies all matching pending seen-material sets. Reuploads, stale updates, empty sets, failures, and retries preserve the expected private state.
