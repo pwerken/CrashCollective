@@ -63,6 +63,7 @@ class ApplicationTest extends TestCase
         $plugins = $app->getPlugins();
 
         $this->assertTrue($plugins->has('DebugKit'), 'plugins has DebugKit?');
+        $this->assertTrue(Configure::read('DebugKit.ignoreAuthorization'));
     }
 
     /**
