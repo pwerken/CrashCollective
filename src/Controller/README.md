@@ -30,7 +30,7 @@ RhinoSpotter 9.0.0 keeps the existing `access_key`, `deposits`, `rev`, `after`, 
 - Mark a pending upload `failed` after a completed resolver attempt cannot produce all required identity values. Store a concise, account-safe reason and do not queue another attempt automatically.
 - A newer upload for the same `(account, plugin bookmark ID)` replaces the pending state and sets it back to `pending`, allowing one new resolution attempt. An explicit account retry also sets the row to `pending` and queues one job.
 - Do not advertise the optional RhinoSpotter 9.0.0 `maps` feature before implementation milestone 9 completes its requirements and design.
-- During the location commodities milestone, add support for `seen_owner` and advertise it only after the synchronization path is implemented. Map RhinoSpotter seen-material records to the existing location-commodity records, not to deposits.
+- During the location commodities milestone, add support for `seen_owner` and advertise it only after the synchronization path is implemented. The implemented contract is `LocationCommodity\SeenMaterialContract`; it is not yet connected to persistence or response feature discovery. Map RhinoSpotter seen-material records to location-commodity records, not to deposits.
 
 ## Download protocol
 

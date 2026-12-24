@@ -172,7 +172,17 @@ RhinoSpotter merges downloaded deposits by body, commodity, and proximity. It ma
 
 RhinoSpotter does not upload deletion tombstones. Website removal is the authoritative source-deposit deletion path.
 
-Version 9.0.0 can synchronize seen materials through `seen_owner` and coverage maps through `maps`. Do not advertise either optional feature before its CrashCollective milestone implements the full authorized synchronization behavior.
+RhinoSpotter 8.7.3 and later can synchronize seen materials through `seen_owner`. Coverage maps use `maps` from version 9.0.0. Do not advertise either optional feature before its CrashCollective milestone implements the full authorized synchronization behavior.
+
+### Seen-material contract
+
+`SeenMaterialContract` defines the RhinoSpotter 8.7.3 upload shape without adding a database dependency. A `seen` upload contains at most 50 sets. Each set has exactly `system`, `body`, `location`, `materials`, and `saved_at`. `location` is an integer from 1 through 50. `materials` is a complete list and may be empty to remove the private set. The contract rejects duplicate locations within one batch, unsupported or duplicate material names, and timestamps that are not UTC ISO 8601 values.
+
+The contract orders complete sets with `saved_at`. A newer set replaces the stored state. An older set is stale. An identical set is idempotent. A different set with the same timestamp is rejected because its order is ambiguous.
+
+`CommodityCatalogue` keeps the RhinoSpotter material names and the observed subsets for Spansh landable planet types as application data. It returns stable catalogue order and supports shared multi-select validation. It contains no database table or ORM behavior.
+
+Step 8.1 validates this contract and catalogue only. CrashCollective does not advertise `seen_owner`, store seen uploads, create Spansh jobs, or download seen rows until the later synchronization steps.
 
 The local map uses a flat projection. Longitude offsets are scaled by the cosine of the center latitude. Latitude offsets remain vertical. Planet radius converts angular offsets to metres.
 

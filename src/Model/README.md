@@ -248,6 +248,8 @@ Return each accessible source or crash row as its own downloaded deposit; do not
 
 The allowed commodity catalogue is application data keyed by planet type; it does not require a database table.
 
+`CommodityCatalogue` and `SeenMaterialContract` in `LocationCommodity` implement that application data and the RhinoSpotter wire contract in step 8.1. They have no database tables. The persistence model for complete set replacement, empty-set removal, and pending Spansh identity resolution belongs to the later synchronization steps and shall preserve set-level ordering metadata.
+
 ## Operational table
 
 ### `pending_source_deposits`

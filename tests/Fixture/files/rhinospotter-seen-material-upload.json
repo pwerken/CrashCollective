@@ -1,0 +1,19 @@
+[
+    {
+        "system": "Sol",
+        "body": "Earth",
+        "location": 1,
+        "materials": [
+            "Platinum",
+            "Gold"
+        ],
+        "saved_at": "2026-12-24T21:00:00+00:00"
+    },
+    {
+        "system": "Sol",
+        "body": "Earth",
+        "location": 2,
+        "materials": [],
+        "saved_at": "2026-12-24T21:01:00+00:00"
+    }
+]
