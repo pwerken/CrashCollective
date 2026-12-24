@@ -56,16 +56,18 @@ class AccountCommand extends Command
             ->orderByAsc('id')
             ->all();
 
-        $io->out('ID | Commander | Admin | Created');
+        $table = [
+            ['ID', 'Commander', 'Admin', 'Created'],
+        ];
         foreach ($rows as $account) {
-            $io->out(sprintf(
-                '%d | %s | %s | %s',
+            $table[] = [
                 $account->id,
                 (string)($account->commander_display_name ?? ''),
                 $account->is_admin ? 'yes' : 'no',
                 $account->created_at?->toDateTimeString() ?? '',
-            ));
+            ];
         }
+        $io->helper('Table')->output($table);
 
         return static::CODE_SUCCESS;
     }

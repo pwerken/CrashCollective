@@ -41,8 +41,10 @@ class AccountCommandTest extends TestCase
         $this->exec('account');
 
         $this->assertExitCode(0);
-        $this->assertOutputContains('ID | Commander | Admin | Created');
-        $this->assertOutputContains('Account Command Commander | no |');
+        $this->assertOutputContains('ID');
+        $this->assertOutputContains('Commander');
+        $this->assertOutputContains('Account Command Commander');
+        $this->assertOutputContains('no');
     }
 
     public function testExplicitListActionShowsAccounts(): void
