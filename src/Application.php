@@ -18,7 +18,6 @@ namespace App;
 
 use App\Command\StartupCommand;
 use App\Middleware\HostHeaderMiddleware;
-use App\Model\Integration\FrontierIdentityProvider;
 use App\Model\Integration\FrontierOAuthProvider;
 use App\Model\Integration\HttpSpanshProvider;
 use App\Model\Integration\SpanshProvider;
@@ -194,8 +193,8 @@ class Application extends BaseApplication implements
     public function services(ContainerInterface $container): void
     {
         $container->add(
-            FrontierIdentityProvider::class,
-            static fn(): FrontierIdentityProvider => FrontierOAuthProvider::fromConfig(),
+            FrontierOAuthProvider::class,
+            static fn(): FrontierOAuthProvider => FrontierOAuthProvider::fromConfig(),
         );
         $container->add(
             SpanshProvider::class,
@@ -213,7 +212,7 @@ class Application extends BaseApplication implements
         $container->add(StartupCommand::class)
             ->addArgument(ContainerStartupCoordinator::class);
         $container->add(FrontierAccountService::class)
-            ->addArgument(FrontierIdentityProvider::class);
+            ->addArgument(FrontierOAuthProvider::class);
     }
 
     /**

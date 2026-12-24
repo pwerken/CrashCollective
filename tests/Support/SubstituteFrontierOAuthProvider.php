@@ -4,9 +4,9 @@ declare(strict_types=1);
 namespace App\Test\Support;
 
 use App\Model\Integration\FrontierIdentityClaims;
-use App\Model\Integration\FrontierIdentityProvider;
+use App\Model\Integration\FrontierOAuthProvider;
 
-final class SubstituteFrontierIdentityProvider implements FrontierIdentityProvider
+final class SubstituteFrontierOAuthProvider extends FrontierOAuthProvider
 {
     /**
      * @var list<array{0: string, 1: string, 2: string}>

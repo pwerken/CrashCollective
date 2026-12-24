@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Model\Integration;
 
+use App\Model\Exception\FrontierOAuthException;
 use Cake\Core\Configure;
 use Cake\Http\Client;
 use JsonException;
@@ -11,7 +12,7 @@ use Psr\Http\Client\ClientExceptionInterface;
 /**
  * Exchanges configured OAuth requests with the Frontier identity provider.
  */
-final class FrontierOAuthProvider implements FrontierIdentityProvider
+class FrontierOAuthProvider
 {
     /**
      * @param string $clientId OAuth client ID.
@@ -48,7 +49,7 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
             ] as $requiredValue
         ) {
             if ($requiredValue === '') {
-                throw new FrontierIdentityProviderException(
+                throw new FrontierOAuthException(
                     'Frontier sign-in is not configured.',
                 );
             }
@@ -81,7 +82,11 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
     }
 
     /**
-     * @inheritDoc
+     * Build the provider authorization URL.
+     *
+     * @param string $state Opaque authorization state.
+     * @param string $codeVerifier PKCE code verifier.
+     * @return string
      */
     public function authorizationUrl(string $state, string $codeVerifier): string
     {
@@ -100,7 +105,12 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
     }
 
     /**
-     * @inheritDoc
+     * Exchange a callback for verified Frontier identity claims.
+     *
+     * @param string $authorizationCode Provider authorization code.
+     * @param string $state Opaque authorization state.
+     * @param string $codeVerifier PKCE code verifier.
+     * @return \App\Model\Integration\FrontierIdentityClaims
      */
     public function exchange(
         string $authorizationCode,
@@ -119,13 +129,13 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
                 'code_verifier' => $codeVerifier,
             ]);
         } catch (ClientExceptionInterface $exception) {
-            throw new FrontierIdentityProviderException(
+            throw new FrontierOAuthException(
                 'The Frontier token exchange failed.',
                 previous: $exception,
             );
         }
         if (!$tokenResponse->isOk()) {
-            throw new FrontierIdentityProviderException(
+            throw new FrontierOAuthException(
                 sprintf(
                     'The Frontier token exchange failed with status %d%s.',
                     $tokenResponse->getStatusCode(),
@@ -136,7 +146,7 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
         $token = $this->decodeResponse($tokenResponse->getStringBody());
         $accessToken = $token['access_token'] ?? null;
         if (!is_string($accessToken) || $accessToken === '') {
-            throw new FrontierIdentityProviderException(
+            throw new FrontierOAuthException(
                 'The Frontier token response did not contain an access token.',
             );
         }
@@ -152,13 +162,13 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
                 ],
             );
         } catch (ClientExceptionInterface $exception) {
-            throw new FrontierIdentityProviderException(
+            throw new FrontierOAuthException(
                 'The Frontier identity request failed.',
                 previous: $exception,
             );
         }
         if (!$identityResponse->isOk()) {
-            throw new FrontierIdentityProviderException(
+            throw new FrontierOAuthException(
                 sprintf(
                     'The Frontier identity request failed with status %d%s.',
                     $identityResponse->getStatusCode(),
@@ -172,7 +182,7 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
             !is_string($issuer)
             || $issuer !== 'https://auth.frontierstore.net'
         ) {
-            throw new FrontierIdentityProviderException(
+            throw new FrontierOAuthException(
                 'The Frontier identity response has an invalid issuer.',
             );
         }
@@ -181,13 +191,13 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
             (!is_int($expiresAt) && !is_numeric($expiresAt))
             || (int)$expiresAt <= time()
         ) {
-            throw new FrontierIdentityProviderException(
+            throw new FrontierOAuthException(
                 'The Frontier identity response has expired.',
             );
         }
         $user = $identity['usr'] ?? null;
         if (!is_array($user)) {
-            throw new FrontierIdentityProviderException(
+            throw new FrontierOAuthException(
                 'The Frontier identity response did not contain user details.',
             );
         }
@@ -196,7 +206,7 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
             (!is_string($customerId) && !is_int($customerId))
             || trim((string)$customerId) === ''
         ) {
-            throw new FrontierIdentityProviderException(
+            throw new FrontierOAuthException(
                 'The Frontier identity response did not contain a customer ID.',
             );
         }
@@ -218,7 +228,7 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
                 $codeVerifier,
             ) !== 1
         ) {
-            throw new FrontierIdentityProviderException(
+            throw new FrontierOAuthException(
                 'The PKCE code verifier is invalid.',
             );
         }
@@ -251,7 +261,7 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
     {
         $fullBaseUrl = (string)Configure::read('App.fullBaseUrl', '');
         if ($fullBaseUrl === '') {
-            throw new FrontierIdentityProviderException(
+            throw new FrontierOAuthException(
                 'The application base URL is not configured.',
             );
         }
@@ -301,14 +311,14 @@ final class FrontierOAuthProvider implements FrontierIdentityProvider
         try {
             $decoded = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
         } catch (JsonException $exception) {
-            throw new FrontierIdentityProviderException(
+            throw new FrontierOAuthException(
                 'The Frontier provider returned invalid JSON.',
                 previous: $exception,
             );
         }
 
         if (!is_array($decoded)) {
-            throw new FrontierIdentityProviderException(
+            throw new FrontierOAuthException(
                 'The Frontier provider returned an invalid response.',
             );
         }

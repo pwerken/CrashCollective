@@ -3,8 +3,8 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-use App\Model\Integration\FrontierIdentityProvider;
-use App\Model\Integration\FrontierIdentityProviderException;
+use App\Model\Exception\FrontierOAuthException;
+use App\Model\Integration\FrontierOAuthProvider;
 use App\Model\Service\FrontierAccountService;
 use Cake\Http\Response;
 use Cake\Log\Log;
@@ -33,10 +33,10 @@ class FrontierController extends AppController
     /**
      * Redirect the visitor to Frontier for authorization.
      *
-     * @param \App\Model\Integration\FrontierIdentityProvider $provider Provider.
+     * @param \App\Model\Integration\FrontierOAuthProvider $provider Provider.
      * @return \Cake\Http\Response
      */
-    public function start(FrontierIdentityProvider $provider): Response
+    public function start(FrontierOAuthProvider $provider): Response
     {
         $state = bin2hex(Security::randomBytes(32));
         $codeVerifier = rtrim(
@@ -56,7 +56,7 @@ class FrontierController extends AppController
             return $this->redirect(
                 $provider->authorizationUrl($state, $codeVerifier),
             );
-        } catch (FrontierIdentityProviderException $exception) {
+        } catch (FrontierOAuthException $exception) {
             Log::warning('Frontier sign-in provider failure: ' . $exception->getMessage());
 
             return $this->problemResponse(
@@ -71,11 +71,11 @@ class FrontierController extends AppController
     /**
      * Complete a Frontier sign-in callback.
      *
-     * @param \App\Model\Integration\FrontierIdentityProvider $provider Provider.
+     * @param \App\Model\Integration\FrontierOAuthProvider $provider Provider.
      * @return \Cake\Http\Response
      */
     public function callback(
-        FrontierIdentityProvider $provider,
+        FrontierOAuthProvider $provider,
         FrontierAccountService $service,
     ): Response {
         $state = $this->request->getQuery('state');
@@ -123,7 +123,7 @@ class FrontierController extends AppController
                 $state,
                 $codeVerifier,
             );
-        } catch (FrontierIdentityProviderException $exception) {
+        } catch (FrontierOAuthException $exception) {
             Log::warning(
                 'Frontier sign-in provider failure: '
                 . $exception->getMessage(),

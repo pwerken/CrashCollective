@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Model\Integration;
 
-use App\Model\Integration\FrontierIdentityProviderException;
+use App\Model\Exception\FrontierOAuthException;
 use App\Model\Integration\FrontierOAuthProvider;
 use Cake\Core\Configure;
 use Cake\Http\Client;
@@ -158,7 +158,7 @@ class FrontierOAuthProviderTest extends TestCase
             new Response(['HTTP/1.1 502 Bad Gateway'], 'Provider failure'),
         );
 
-        $this->expectException(FrontierIdentityProviderException::class);
+        $this->expectException(FrontierOAuthException::class);
         $this->expectExceptionMessage(
             'The Frontier token exchange failed with status 502.',
         );
@@ -181,7 +181,7 @@ class FrontierOAuthProviderTest extends TestCase
             ],
         ]);
 
-        $this->expectException(FrontierIdentityProviderException::class);
+        $this->expectException(FrontierOAuthException::class);
         $this->expectExceptionMessage(
             'The Frontier identity response has an invalid issuer.',
         );
@@ -204,7 +204,7 @@ class FrontierOAuthProviderTest extends TestCase
             ],
         ]);
 
-        $this->expectException(FrontierIdentityProviderException::class);
+        $this->expectException(FrontierOAuthException::class);
         $this->expectExceptionMessage(
             'The Frontier identity response has expired.',
         );

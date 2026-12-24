@@ -6,7 +6,7 @@ namespace App\Test\TestCase\Model\Service;
 use App\Model\Entity\Account;
 use App\Model\Integration\FrontierIdentityClaims;
 use App\Model\Service\FrontierAccountService;
-use App\Test\Support\SubstituteFrontierIdentityProvider;
+use App\Test\Support\SubstituteFrontierOAuthProvider;
 use Cake\Datasource\ConnectionManager;
 use Cake\TestSuite\TestCase;
 
@@ -40,7 +40,7 @@ class FrontierAccountServiceTest extends TestCase
 
     public function testCreatesAccountFromFrontierSubject(): void
     {
-        $provider = new SubstituteFrontierIdentityProvider(
+        $provider = new SubstituteFrontierOAuthProvider(
             new FrontierIdentityClaims('frontier-linker-new'),
         );
 
@@ -70,12 +70,12 @@ class FrontierAccountServiceTest extends TestCase
 
     public function testReturningSubjectSignsIn(): void
     {
-        $firstProvider = new SubstituteFrontierIdentityProvider(
+        $firstProvider = new SubstituteFrontierOAuthProvider(
             new FrontierIdentityClaims('frontier-linker-returning'),
         );
         $firstAccount = (new FrontierAccountService($firstProvider))
             ->signIn('first-code', 'first-state', self::CODE_VERIFIER);
-        $returningProvider = new SubstituteFrontierIdentityProvider(
+        $returningProvider = new SubstituteFrontierOAuthProvider(
             new FrontierIdentityClaims('frontier-linker-returning'),
         );
 
@@ -88,12 +88,12 @@ class FrontierAccountServiceTest extends TestCase
     public function testDifferentSubjectsCreateDifferentAccounts(): void
     {
         $first = (new FrontierAccountService(
-            new SubstituteFrontierIdentityProvider(
+            new SubstituteFrontierOAuthProvider(
                 new FrontierIdentityClaims('frontier-linker-existing'),
             ),
         ))->signIn('first-code', 'first-state', self::CODE_VERIFIER);
         $other = (new FrontierAccountService(
-            new SubstituteFrontierIdentityProvider(
+            new SubstituteFrontierOAuthProvider(
                 new FrontierIdentityClaims('frontier-linker-other'),
             ),
         ))->signIn('other-code', 'other-state', self::CODE_VERIFIER);
@@ -103,7 +103,7 @@ class FrontierAccountServiceTest extends TestCase
 
     public function testFirstSignInRequiresOnlyStableSubject(): void
     {
-        $provider = new SubstituteFrontierIdentityProvider(
+        $provider = new SubstituteFrontierOAuthProvider(
             new FrontierIdentityClaims('frontier-linker-unverified'),
         );
 

@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace App\Model\Service;
 
 use App\Model\Entity\Account;
-use App\Model\Integration\FrontierIdentityProvider;
+use App\Model\Integration\FrontierOAuthProvider;
 use App\Model\Table\AccountsTable;
 use Cake\ORM\TableRegistry;
 
@@ -16,11 +16,10 @@ final class FrontierAccountService
     private AccountsTable $accounts;
 
     /**
-     * @param \App\Model\Integration\FrontierIdentityProvider $provider Frontier
-     *        identity provider.
+     * @param \App\Model\Integration\FrontierOAuthProvider $provider Frontier OAuth provider.
      */
     public function __construct(
-        private FrontierIdentityProvider $provider,
+        private FrontierOAuthProvider $provider,
     ) {
         /** @var \App\Model\Table\AccountsTable $accounts */
         $accounts = TableRegistry::getTableLocator()->get('Accounts');
