@@ -4,8 +4,10 @@ declare(strict_types=1);
 namespace App\Test\TestCase\Model\Service;
 
 use App\Model\Entity\Account;
+use App\Model\Entity\System;
 use App\Model\Integration\DisabledSpanshProvider;
 use App\Model\Integration\SpanshProvider;
+use App\Model\Integration\SpanshSystemExtractor;
 use App\Model\Service\RhinoSpotterUploadService;
 use App\Model\Service\SpanshJobQueue;
 use App\Model\Service\SpanshJobWorker;
@@ -198,7 +200,7 @@ class SpanshJobWorkerTest extends TestCase
         );
     }
 
-    public function testIncompleteResultPreservesCompleteBodyMetadata(): void
+    public function testIncompleteResultPreservesCompleteBodyData(): void
     {
         $worker = new SpanshJobWorker($this->provider($this->completeDump()));
         $payload = [
@@ -230,7 +232,7 @@ class SpanshJobWorkerTest extends TestCase
         $this->assertEquals($checkedAt, $after->spansh_checked_at);
     }
 
-    public function testFailedRequestPreservesCompleteBodyMetadata(): void
+    public function testFailedRequestPreservesCompleteBodyData(): void
     {
         $worker = new SpanshJobWorker($this->provider($this->completeDump()));
         $payload = [
@@ -250,12 +252,12 @@ class SpanshJobWorkerTest extends TestCase
                 return true;
             }
 
-            public function systemByAddress(int $systemAddress): array
+            public function systemByAddress(int $systemAddress): ?System
             {
                 throw new RuntimeException('Spansh unavailable.');
             }
 
-            public function systemByName(string $systemName): array
+            public function systemByName(string $systemName): ?System
             {
                 throw new RuntimeException('Spansh unavailable.');
             }
@@ -397,11 +399,17 @@ class SpanshJobWorkerTest extends TestCase
      */
     private function provider(array $dump): SpanshProvider
     {
-        return new class ($dump) implements SpanshProvider {
+        $system = (new SpanshSystemExtractor())->extractSystem(
+            $dump,
+            self::SYSTEM_ADDRESS,
+            'Spansh Job System',
+        );
+
+        return new class ($system) implements SpanshProvider {
             /**
-             * @param array<string, mixed> $dump Spansh dump.
+             * @param \App\Model\Entity\System|null $system Extracted system.
              */
-            public function __construct(private array $dump)
+            public function __construct(private ?System $system)
             {
             }
 
@@ -410,14 +418,14 @@ class SpanshJobWorkerTest extends TestCase
                 return true;
             }
 
-            public function systemByAddress(int $systemAddress): array
+            public function systemByAddress(int $systemAddress): ?System
             {
-                return $this->dump;
+                return $this->system;
             }
 
-            public function systemByName(string $systemName): array
+            public function systemByName(string $systemName): ?System
             {
-                return $this->dump;
+                return $this->system;
             }
         };
     }

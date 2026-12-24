@@ -4,9 +4,8 @@ declare(strict_types=1);
 namespace App\Model\Service;
 
 use App\Model\Entity\PendingSourceDeposit;
-use App\Model\Integration\SpanshBodyMetadataExtractor;
+use App\Model\Entity\System;
 use App\Model\Integration\SpanshProvider;
-use App\Model\Integration\SpanshSystemMetadata;
 use App\Model\Table\AccountsTable;
 use App\Model\Table\BodiesTable;
 use App\Model\Table\PendingSourceDepositsTable;
@@ -59,7 +58,7 @@ final class SpanshJobWorker
      * Resolve one system and all pending uploads that need it.
      *
      * @param array<string, mixed> $payload System job payload.
-     * @return bool True when every matching pending upload has complete metadata.
+     * @return bool True when every matching pending upload has complete Spansh data.
      */
     public function resolveSystem(array $payload): bool
     {
@@ -71,22 +70,17 @@ final class SpanshJobWorker
         $systemName = $this->string($payload, 'system_name');
 
         try {
-            $dump = $systemAddress === null
+            $system = $systemAddress === null
                 ? $this->provider->systemByName($systemName)
                 : $this->provider->systemByAddress($systemAddress);
-            $metadata = (new SpanshBodyMetadataExtractor())->extractSystem(
-                $dump,
-                $systemAddress,
-                $systemName,
-            );
-            if ($metadata === null) {
+            if ($system === null) {
                 throw new UnexpectedValueException(
                     'Spansh did not return complete system data.',
                 );
             }
-            $this->storeSystem($metadata);
+            $this->storeSystem($system);
 
-            return $this->processPendingUploads($metadata);
+            return $this->processPendingUploads($system);
         } catch (Throwable $exception) {
             $this->failMatchingPending(
                 $systemAddress,
@@ -101,25 +95,25 @@ final class SpanshJobWorker
     /**
      * Store the system and every complete landable body from the dump.
      *
-     * @param \App\Model\Integration\SpanshSystemMetadata $metadata System metadata.
+     * @param \App\Model\Entity\System $system Spansh system.
      * @return void
      */
-    private function storeSystem(SpanshSystemMetadata $metadata): void
+    private function storeSystem(System $system): void
     {
         $this->bodies->getConnection()->transactional(
-            function () use ($metadata): void {
-                $system = $this->systems->findOrCreateIdentity(
-                    $metadata->systemAddress,
-                    $metadata->systemName,
+            function () use ($system): void {
+                $storedSystem = $this->systems->findOrCreateIdentity(
+                    (int)$system->system_address,
+                    (string)$system->name,
                 );
-                $this->systems->patchEntity($system, [
-                    'coordinate_x' => $metadata->systemX,
-                    'coordinate_y' => $metadata->systemY,
-                    'coordinate_z' => $metadata->systemZ,
+                $this->systems->patchEntity($storedSystem, [
+                    'coordinate_x' => $system->coordinate_x,
+                    'coordinate_y' => $system->coordinate_y,
+                    'coordinate_z' => $system->coordinate_z,
                     'spansh_checked_at' => Chronos::now(),
                 ]);
-                $this->systems->saveOrFail($system);
-                foreach ($metadata->bodies as $body) {
+                $this->systems->saveOrFail($storedSystem);
+                foreach ($system->bodies as $body) {
                     $this->bodies->storeSpanshBody($body);
                 }
             },
@@ -129,27 +123,27 @@ final class SpanshJobWorker
     /**
      * Process every pending upload resolved by the stored system.
      *
-     * @param \App\Model\Integration\SpanshSystemMetadata $metadata System metadata.
+     * @param \App\Model\Entity\System $system Spansh system.
      * @return bool True when every pending upload resolved completely.
      */
     private function processPendingUploads(
-        SpanshSystemMetadata $metadata,
+        System $system,
     ): bool {
         $complete = true;
         $pendingUploads = $this->pending->find()
             ->where([
                 'status' => 'pending',
                 'OR' => [
-                    ['system_address' => $metadata->systemAddress],
+                    ['system_address' => $system->system_address],
                     [
                         'system_address IS' => null,
-                        'system_name' => $metadata->systemName,
+                        'system_name' => $system->name,
                     ],
                 ],
             ])
             ->all();
         foreach ($pendingUploads as $pending) {
-            if (!$this->processPendingUpload($pending, $metadata)) {
+            if (!$this->processPendingUpload($pending, $system)) {
                 $complete = false;
             }
         }
@@ -159,21 +153,21 @@ final class SpanshJobWorker
 
     /**
      * @param \App\Model\Entity\PendingSourceDeposit $pending Pending upload.
-     * @param \App\Model\Integration\SpanshSystemMetadata $metadata System metadata.
-     * @return bool True when the body identity and scouting metadata are complete.
+     * @param \App\Model\Entity\System $system Spansh system.
+     * @return bool True when the body identity and scouting data are complete.
      */
     private function processPendingUpload(
         PendingSourceDeposit $pending,
-        SpanshSystemMetadata $metadata,
+        System $system,
     ): bool {
         try {
             $body = null;
-            foreach ($metadata->bodies as $candidate) {
+            foreach ($system->bodies as $candidate) {
                 if (
-                    $candidate->bodyName === $pending->body_name
+                    $candidate->body === $pending->body_name
                     && (
                         $pending->body_id === null
-                        || (int)$pending->body_id === $candidate->bodyId
+                        || (int)$pending->body_id === $candidate->body_id
                     )
                 ) {
                     $body = $candidate;
@@ -196,14 +190,14 @@ final class SpanshJobWorker
                     'The pending bookmark payload is invalid.',
                 );
             }
-            $deposit['system_address'] = $metadata->systemAddress;
-            $deposit['body_id'] = $body->bodyId;
+            $deposit['system_address'] = $system->system_address;
+            $deposit['body_id'] = $body->body_id;
             $deposit['planet_radius'] = $body->radius;
             /** @var \App\Model\Entity\Account $account */
             $account = $this->accounts->get((int)$pending->account_id);
             (new RhinoSpotterUploadService())->upload($account, [$deposit]);
 
-            return $body->hasCompleteMetadata();
+            return $body->hasCompleteSpanshData();
         } catch (Throwable $exception) {
             $this->pending->patchEntity($pending, [
                 'status' => 'failed',

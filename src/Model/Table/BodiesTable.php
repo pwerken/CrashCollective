@@ -4,14 +4,11 @@ declare(strict_types=1);
 namespace App\Model\Table;
 
 use App\Model\Entity\Body;
-use App\Model\Integration\SpanshBodyMetadata;
-use App\Model\Integration\SpanshSystemBody;
 use App\Model\Integration\UploadedBodyIdentity;
 use Cake\Chronos\Chronos;
 use Cake\ORM\Table;
 use Cake\ORM\TableRegistry;
 use Cake\Validation\Validator;
-use InvalidArgumentException;
 
 class BodiesTable extends Table
 {
@@ -119,83 +116,36 @@ class BodiesTable extends Table
     }
 
     /**
-     * Store one complete explicit Spansh metadata result.
-     *
-     * @param \App\Model\Entity\Body $body Stored body.
-     * @param \App\Model\Integration\SpanshBodyMetadata $metadata Spansh result.
-     * @return \App\Model\Entity\Body
-     */
-    public function storeSpanshMetadata(
-        Body $body,
-        SpanshBodyMetadata $metadata,
-    ): Body {
-        if (
-            (int)$body->body_id !== $metadata->bodyId
-            || $body->body !== $metadata->bodyName
-        ) {
-            throw new InvalidArgumentException(
-                'The Spansh metadata does not identify the stored body.',
-            );
-        }
-        $this->patchEntity($body, [
-            'planet_type' => $metadata->planetType,
-            'location_count' => $metadata->locationCount,
-            'spansh_checked_at' => Chronos::now(),
-            'gravity' => $metadata->gravity,
-            'surface_temperature' => $metadata->surfaceTemperature,
-            'volcanism' => $metadata->volcanism,
-            'radius' => $metadata->radius,
-        ]);
-        /** @var \App\Model\Table\SystemsTable $systems */
-        $systems = TableRegistry::getTableLocator()->get('Systems');
-        $system = $systems->get((int)$body->system_address);
-        if ((int)$system->system_address !== $metadata->systemAddress) {
-            throw new InvalidArgumentException(
-                'The Spansh metadata does not identify the stored system.',
-            );
-        }
-        $systems->patchEntity($system, [
-            'coordinate_x' => $metadata->systemX,
-            'coordinate_y' => $metadata->systemY,
-            'coordinate_z' => $metadata->systemZ,
-            'spansh_checked_at' => Chronos::now(),
-        ]);
-        $systems->saveOrFail($system);
-
-        return $this->saveOrFail($body);
-    }
-
-    /**
      * Create or update a body from a complete Spansh result.
      *
-     * @param \App\Model\Integration\SpanshSystemBody $metadata Spansh result.
+     * @param \App\Model\Entity\Body $spanshBody Spansh body.
      * @return \App\Model\Entity\Body
      */
     public function storeSpanshBody(
-        SpanshSystemBody $metadata,
+        Body $spanshBody,
     ): Body {
         $identityKey = $this->identityKey(
-            $metadata->systemAddress,
-            $metadata->bodyId,
+            (int)$spanshBody->system_address,
+            (int)$spanshBody->body_id,
         );
         $body = $this->find()
             ->where(['identity_key' => $identityKey])
             ->first();
         $values = [
             'identity_key' => $identityKey,
-            'body_id' => $metadata->bodyId,
-            'body' => $metadata->bodyName,
-            'system_address' => $metadata->systemAddress,
-            'radius' => $metadata->radius,
+            'body_id' => $spanshBody->body_id,
+            'body' => $spanshBody->body,
+            'system_address' => $spanshBody->system_address,
+            'radius' => $spanshBody->radius,
         ];
-        if ($metadata->hasCompleteMetadata()) {
+        if ($spanshBody->hasCompleteSpanshData()) {
             $values += [
-                'planet_type' => $metadata->planetType,
-                'location_count' => $metadata->locationCount,
+                'planet_type' => $spanshBody->planet_type,
+                'location_count' => $spanshBody->location_count,
                 'spansh_checked_at' => Chronos::now(),
-                'gravity' => $metadata->gravity,
-                'surface_temperature' => $metadata->surfaceTemperature,
-                'volcanism' => $metadata->volcanism,
+                'gravity' => $spanshBody->gravity,
+                'surface_temperature' => $spanshBody->surface_temperature,
+                'volcanism' => $spanshBody->volcanism,
             ];
         } elseif (
             $body !== null

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Model\Integration;
 
+use App\Model\Entity\System;
 use Cake\Http\Client;
 use RuntimeException;
 
@@ -18,6 +19,7 @@ final class HttpSpanshProvider implements SpanshProvider
         private string $dumpUrl,
         private string $searchUrl,
         ?Client $client = null,
+        private SpanshSystemExtractor $extractor = new SpanshSystemExtractor(),
     ) {
         $this->client = $client ?? new Client([
             'timeout' => 20,
@@ -55,28 +57,28 @@ final class HttpSpanshProvider implements SpanshProvider
 
     /**
      * @param int $systemAddress Spansh system address.
-     * @return array<string, mixed>
+     * @return \App\Model\Entity\System|null
      */
-    public function systemByAddress(int $systemAddress): array
+    public function systemByAddress(int $systemAddress): ?System
     {
-        return $this->get(str_replace(
+        return $this->extractor->extractSystem($this->get(str_replace(
             '{system_address}',
             rawurlencode((string)$systemAddress),
             $this->dumpUrl,
-        ));
+        )), $systemAddress, '');
     }
 
     /**
      * @param string $systemName Exact system name.
-     * @return array<string, mixed>
+     * @return \App\Model\Entity\System|null
      */
-    public function systemByName(string $systemName): array
+    public function systemByName(string $systemName): ?System
     {
-        return $this->get(str_replace(
+        return $this->extractor->extractSystem($this->get(str_replace(
             '{system_name}',
             rawurlencode($systemName),
             $this->searchUrl,
-        ));
+        )), null, $systemName);
     }
 
     /**

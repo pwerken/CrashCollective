@@ -39,4 +39,17 @@ class Body extends Entity
         'volcanism' => true,
         'radius' => true,
     ];
+
+    /**
+     * Check whether Spansh returned complete scouting data for this body.
+     *
+     * @return bool
+     */
+    public function hasCompleteSpanshData(): bool
+    {
+        return $this->planet_type !== null
+            && $this->location_count !== null
+            && $this->gravity !== null
+            && $this->surface_temperature !== null;
+    }
 }

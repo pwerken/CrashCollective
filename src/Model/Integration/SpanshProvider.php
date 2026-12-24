@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace App\Model\Integration;
 
+use App\Model\Entity\System;
+
 interface SpanshProvider
 {
     /**
@@ -12,13 +14,13 @@ interface SpanshProvider
 
     /**
      * @param int $systemAddress Spansh system address.
-     * @return array<string, mixed>
+     * @return \App\Model\Entity\System|null
      */
-    public function systemByAddress(int $systemAddress): array;
+    public function systemByAddress(int $systemAddress): ?System;
 
     /**
      * @param string $systemName Exact system name.
-     * @return array<string, mixed>
+     * @return \App\Model\Entity\System|null
      */
-    public function systemByName(string $systemName): array;
+    public function systemByName(string $systemName): ?System;
 }

@@ -5,6 +5,14 @@ namespace App\Model\Entity;
 
 use Cake\ORM\Entity;
 
+/**
+ * @property int $system_address
+ * @property string $name
+ * @property float|null $coordinate_x
+ * @property float|null $coordinate_y
+ * @property float|null $coordinate_z
+ * @property list<\App\Model\Entity\Body> $bodies
+ */
 class System extends Entity
 {
     /**
@@ -19,5 +27,6 @@ class System extends Entity
         'coordinate_y' => true,
         'coordinate_z' => true,
         'spansh_checked_at' => true,
+        'bodies' => true,
     ];
 }

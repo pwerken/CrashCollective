@@ -3,17 +3,17 @@ declare(strict_types=1);
 
 namespace App\Test\TestCase\Model\Integration;
 
-use App\Model\Integration\SpanshBodyMetadata;
-use App\Model\Integration\SpanshBodyMetadataExtractor;
+use App\Model\Entity\Body;
+use App\Model\Integration\SpanshSystemExtractor;
 use App\Model\Integration\UploadedBodyIdentity;
 use Cake\Datasource\ConnectionManager;
 use Cake\TestSuite\TestCase;
 
-class SpanshBodyMetadataExtractorTest extends TestCase
+class SpanshSystemExtractorTest extends TestCase
 {
-    public function testExtractsTheRequiredBodyMetadata(): void
+    public function testExtractsTheSystemAndBodyData(): void
     {
-        $result = (new SpanshBodyMetadataExtractor())->extract(
+        $system = (new SpanshSystemExtractor())->extractSystem(
             $this->dump([
                 'coords' => ['x' => 1.25, 'y' => -2.5, 'z' => 3.75],
                 'bodyId' => 8,
@@ -31,20 +31,22 @@ class SpanshBodyMetadataExtractorTest extends TestCase
                 ],
             ]),
             10477373803,
-            8,
-            'Col 173 Sector LY-Q d5-13 A 1',
+            'Col 173 Sector LY-Q d5-13',
         );
 
-        $this->assertNotNull($result);
-        $this->assertSame(10477373803, $result->systemAddress);
-        $this->assertSame(8, $result->bodyId);
-        $this->assertSame(1.25, $result->systemX);
-        $this->assertSame(-2.5, $result->systemY);
-        $this->assertSame(3.75, $result->systemZ);
-        $this->assertSame('Rocky ice body', $result->planetType);
-        $this->assertSame(12, $result->locationCount);
+        $this->assertNotNull($system);
+        $this->assertSame(10477373803, $system->system_address);
+        $this->assertSame(1.25, $system->coordinate_x);
+        $this->assertSame(-2.5, $system->coordinate_y);
+        $this->assertSame(3.75, $system->coordinate_z);
+        $this->assertCount(1, $system->bodies);
+        $result = $system->bodies[0];
+        $this->assertInstanceOf(Body::class, $result);
+        $this->assertSame(8, $result->body_id);
+        $this->assertSame('Rocky ice body', $result->planet_type);
+        $this->assertSame(12, $result->location_count);
         $this->assertSame(0.42, $result->gravity);
-        $this->assertSame(180.5, $result->surfaceTemperature);
+        $this->assertSame(180.5, $result->surface_temperature);
         $this->assertSame(
             'Minor Silicate Vapour Geysers',
             $result->volcanism,
@@ -52,9 +54,9 @@ class SpanshBodyMetadataExtractorTest extends TestCase
         $this->assertSame(2439700.0, $result->radius);
     }
 
-    public function testRejectsIncompleteOrInvalidMetadata(): void
+    public function testRejectsIncompleteOrInvalidData(): void
     {
-        $extractor = new SpanshBodyMetadataExtractor();
+        $extractor = new SpanshSystemExtractor();
         $base = [
             'bodyId' => 8,
             'name' => 'Target Body',
@@ -92,18 +94,23 @@ class SpanshBodyMetadataExtractorTest extends TestCase
             ]),
         ];
         foreach ($invalid as $body) {
-            $this->assertNull($extractor->extract(
+            $system = $extractor->extractSystem(
                 $this->dump($body),
-                123456,
-                8,
+                10477373803,
                 'Target Body',
-            ));
+            );
+            $this->assertNotNull($system);
+            if ($system->bodies !== []) {
+                $this->assertFalse(
+                    $system->bodies[0]->hasCompleteSpanshData(),
+                );
+            }
         }
     }
 
     public function testAcceptsAnExplicitZeroCount(): void
     {
-        $result = (new SpanshBodyMetadataExtractor())->extract(
+        $system = (new SpanshSystemExtractor())->extractSystem(
             $this->dump([
                 'coords' => ['x' => 1.0, 'y' => 2.0, 'z' => 3.0],
                 'bodyId' => 8,
@@ -119,16 +126,16 @@ class SpanshBodyMetadataExtractorTest extends TestCase
                     ],
                 ],
             ]),
-            123456,
-            8,
-            'Target Body',
+            10477373803,
+            'Col 173 Sector LY-Q d5-13',
         );
 
-        $this->assertNotNull($result);
-        $this->assertSame(0, $result->locationCount);
+        $this->assertNotNull($system);
+        $this->assertCount(1, $system->bodies);
+        $this->assertSame(0, $system->bodies[0]->location_count);
     }
 
-    public function testStoresCompleteMetadataOnTheBody(): void
+    public function testStoresCompleteSpanshDataOnTheBody(): void
     {
         $connection = ConnectionManager::get('test');
         /** @var \App\Model\Table\BodiesTable $bodies */
@@ -156,31 +163,17 @@ class SpanshBodyMetadataExtractorTest extends TestCase
             'radius' => 1500000.0,
             'system_address' => $systemAddress,
         ]);
-        $body = $bodies->find()
-            ->innerJoinWith('Systems')
-            ->where([
-                'Systems.system_address' => 123456,
-                'Bodies.body_id' => 8,
-            ])
-            ->firstOrFail();
-
-        $saved = $bodies->storeSpanshMetadata(
-            $body,
-            new SpanshBodyMetadata(
-                123456,
-                8,
-                'Metadata Body',
-                1.25,
-                -2.5,
-                3.75,
-                'High metal content body',
-                9,
-                0.4,
-                250.0,
-                null,
-                1500000.0,
-            ),
-        );
+        $saved = $bodies->storeSpanshBody(new Body([
+            'system_address' => 123456,
+            'body_id' => 8,
+            'body' => 'Metadata Body',
+            'planet_type' => 'High metal content body',
+            'location_count' => 9,
+            'gravity' => 0.4,
+            'surface_temperature' => 250.0,
+            'volcanism' => null,
+            'radius' => 1500000.0,
+        ]));
 
         $this->assertSame('High metal content body', $saved->planet_type);
         $this->assertSame(9, $saved->location_count);
@@ -188,11 +181,6 @@ class SpanshBodyMetadataExtractorTest extends TestCase
         $this->assertSame(250.0, $saved->surface_temperature);
         $this->assertNull($saved->volcanism);
         $this->assertSame(1500000.0, $saved->radius);
-        $savedSystem = $this->getTableLocator()->get('Systems')
-            ->get((int)$saved->system_address);
-        $this->assertSame(1.25, $savedSystem->coordinate_x);
-        $this->assertSame(-2.5, $savedSystem->coordinate_y);
-        $this->assertSame(3.75, $savedSystem->coordinate_z);
         $this->assertNotNull($saved->spansh_checked_at);
         $uploadedBody = new UploadedBodyIdentity(
             123456,
@@ -220,6 +208,8 @@ class SpanshBodyMetadataExtractorTest extends TestCase
 
         return [
             'system' => [
+                'id64' => 10477373803,
+                'name' => 'Col 173 Sector LY-Q d5-13',
                 'coords' => $coords,
                 'bodies' => [$body],
             ],
