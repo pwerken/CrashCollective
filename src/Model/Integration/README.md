@@ -1,10 +1,14 @@
-# Frontier public-client PKCE authentication
+# External integrations
 
-## 1 Purpose
+This folder isolates external protocols and response mapping. Integration classes do not own local transactions or HTTP controller responses. Services decide when to call a provider and how provider results affect local records.
+
+## Frontier public-client PKCE authentication
+
+### Purpose
 
 This document describes the Frontier Developments OAuth 2.0 authorization-code flow with PKCE S256 for a public client. It does not require a client secret.
 
-## 2 Required registration
+### Required registration
 
 The client operator shall register the callback URL with Frontier. The callback URL sent in the authorization request and token request shall exactly match the registered URL.
 
@@ -16,7 +20,7 @@ The Frontier public client shall have:
 
 The client does not require or use a client secret.
 
-## 3 Endpoints
+### Endpoints
 
 ```text
 Authorization: https://auth.frontierstore.net/auth
@@ -24,7 +28,7 @@ Token:         https://auth.frontierstore.net/token
 Identity:      https://auth.frontierstore.net/decode
 ```
 
-## 4 Authorization request
+### Authorization request
 
 The client starts sign-in by sending the user to the authorization endpoint.
 
@@ -54,7 +58,7 @@ The authorization redirect contains:
 
 Request `capi` in addition to `auth` only when the client also needs Companion API access.
 
-## 5 Callback validation
+### Callback validation
 
 Frontier redirects the user agent to the registered callback URL.
 
@@ -71,7 +75,7 @@ For a successful callback, the client shall:
 
 This `state` check protects the login CSRF boundary. PKCE protects the authorization code.
 
-## 6 Token exchange
+### Token exchange
 
 The client sends a form-encoded `POST` request to Frontier's token endpoint. The request contains:
 
@@ -87,7 +91,7 @@ Frontier shall return an `access_token`. It may also return a refresh token. Sto
 
 The client shall handle standard OAuth error responses. It shall not log authorization codes or tokens.
 
-## 7 Identity request
+### Identity request
 
 The client sends a `GET` request to Frontier's decode endpoint. It sets:
 
@@ -106,7 +110,7 @@ The stable Frontier subject is `usr.customer_id`. Other clients can use this ID 
 
 The `auth` scope may return account identity information. CrashCollective shall use only `usr.customer_id`. The integration shall ignore all other personal provider claims and retain access tokens only while the current sign-in exchange requires them.
 
-## 8 Security properties
+### Security properties
 
 The Frontier flow requires:
 
@@ -121,9 +125,57 @@ The Frontier flow requires:
 - No logging of authorization codes, verifier values, access tokens, or refresh tokens.
 - Expiry and issuer validation for decoded identity data.
 
-## 9 Rejected alternatives
+### Rejected alternatives
 
 - A client-secret flow is rejected because a public client cannot keep the secret confidential.
 - Plain PKCE is rejected because Frontier supports the stronger S256 method.
 - Email-based identity matching is rejected because `usr.customer_id` is the stable Frontier subject.
 - The `capi` scope shall not be requested unless Companion API access is required.
+
+## RhinoSpotter protocol findings
+
+These notes record compatibility findings for RhinoSpotter 9.0.0. The plugin contract is implemented by the submit controller and model services.
+
+The inspected plugin contains the contract in `docs/UPLOAD.md` and `docs/API.md`. Its relevant implementation is in `rs_core/upload.py`, `rs_core/team.py`, `rs_core/database.py`, and `rs_api.py`. Verify these notes when the supported plugin version changes.
+
+### Bookmark identity
+
+- An upload `id` belongs to the commander's local RhinoSpotter database. It is not globally unique.
+- Identify a source bookmark by `(authenticated account, plugin bookmark ID)`.
+- A shared crash copy has an independent server identity.
+- Download IDs must be globally unique server integers for the life of a deposit.
+- RhinoSpotter 9.0.0 matches body and commodity within 120 m.
+- `spotted_by` is display attribution. Server-side authorization and provenance remain in CrashCollective.
+
+### Wire representation
+
+Uploads use `POST /submit` with `access_key` and a `deposits` batch of up to 50. A successful response advertises downloads with integer `rev`. Download probes use empty `deposits`, the previous `after` cursor, and requested features.
+
+The exposed bookmark fields are:
+
+| Category | Fields |
+| --- | --- |
+| System and body | `system`, `system_address`, `body`, `body_id` |
+| Location | `location`, `latitude`, `longitude`, `heading`, `planet_radius` |
+| Deposit | `material`, `rigs`, `amount`, `density`, `terrain` |
+| State and times | `depleted`, `depleted_at`, `mined_again_at`, `marked_at`, `updated_at` |
+| Source identity | `commander`, `id` |
+| Download data | `team`, `server_id`, `depleted_by`, `deleted_on_server` |
+
+RhinoSpotter calls the commodity field `material` in its API and upload format. The local plugin database calls it `commodity`.
+
+### Plugin merge behavior
+
+RhinoSpotter merges downloaded deposits by body, commodity, and proximity. It may retain one server ID for a locally merged bookmark. The server therefore returns each accessible source or crash deposit separately and re-upserts accessible matches after deletion tombstones.
+
+RhinoSpotter does not upload deletion tombstones. Website removal is the authoritative source-deposit deletion path.
+
+Version 9.0.0 can synchronize seen materials through `seen_owner` and coverage maps through `maps`. Do not advertise either optional feature before its CrashCollective milestone implements the full authorized synchronization behavior.
+
+The local map uses a flat projection. Longitude offsets are scaled by the cosine of the center latitude. Latitude offsets remain vertical. Planet radius converts angular offsets to metres.
+
+## Spansh
+
+`SpanshProvider` is the abstraction for enabled and disabled providers. `HttpSpanshProvider` reads endpoint configuration from CakePHP `Configure`. `SpanshSystemExtractor` maps one system dump into regular detached `System` and `Body` entities.
+
+Keep HTTP details, field names, and unit conversion inside this boundary. Services and Tables consume domain entities rather than provider-specific data objects.

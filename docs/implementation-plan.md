@@ -12,7 +12,7 @@ The container deployment in milestone 11 is the first public release. Milestone 
 
 - Current milestone: 7. Body metadata and scouting data.
 - Next target: 7.4 Job status. Show Spansh system-job status in the SPA and let players manage failed pending uploads.
-- [x] Publish the browser API contract as an OpenAPI document before implementing real account behavior in milestone 5. Define request and response schemas, validation errors, authentication, and status codes from the [REST API design](design/rest-api-design.md).
+- [x] Publish the browser API contract as an OpenAPI document before implementing real account behavior in milestone 5. Define request and response schemas, validation errors, authentication, and status codes from the [browser API contract](../src/Controller/Api/V1/README.md).
 
 Mark a target complete only after its check passes. Mark a milestone complete only after its exit check passes. Update the current milestone and next target as work progresses.
 

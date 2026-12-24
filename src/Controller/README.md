@@ -1,4 +1,12 @@
-# RhinoSpotter /submit endpoint design
+# Controllers and the RhinoSpotter submit contract
+
+This folder contains CakePHP HTTP controllers.
+
+Controllers own routes, request envelopes, HTTP status translation, response rendering, and calls into authorized application workflows. They do not own synchronization, membership, sharing, credential, or external-provider rules. Browser API controllers live in [Api/V1](Api/V1/README.md).
+
+`SubmitController` is the RhinoSpotter compatibility boundary. It authenticates plugin access, delegates upload and feed work to model services, and preserves the existing plugin protocol.
+
+## RhinoSpotter `/submit` endpoint design
 
 Design for CrashCollective's RhinoSpotter-compatible `/submit` endpoint, based on RhinoSpotter 9.0.0.
 RhinoSpotter 9.0.0 keeps the existing `access_key`, `deposits`, `rev`, `after`, `features`, and `deleted` bookmark behavior.

@@ -6,7 +6,7 @@
 - **LC-002** After a successful Spansh system lookup, the system shall keep the fetched metadata without refreshing it automatically.
 - **LC-003** If Spansh does not provide the complete body metadata, the system shall show the lookup as incomplete and shall leave both stored values unchanged.
 - **LC-004** If Spansh does not provide a valid count or the lookup fails, the system shall not record zero as a successful result. An explicit integer zero in a complete response shall be valid.
-- **LC-006** The system shall compare numbered mining locations with the body's known location count and uploaded bookmarks to help players identify locations worth scouting or mapping. See [data-model.md](../design/data-model.md) for how the system stores location and commodity records.
+- **LC-006** The system shall compare numbered mining locations with the body's known location count and uploaded bookmarks to help players identify locations worth scouting or mapping. See the [logical data model](../../src/Model/README.md) for how the system stores location and commodity records.
 
 ## 1.2 Private commodity records
 

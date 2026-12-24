@@ -1,6 +1,19 @@
-# Data model
+# Model
 
-This is the logical database schema: table and field names, relationships, and constraints are explicit, while SQL types, indexes, and database-specific DDL are deferred to implementation. Unless stated otherwise, `id` is an internal primary key, `?` marks a nullable field, and `*_id` fields reference the named table. Tables with a complete composite key do not need an additional `id`. RhinoSpotter's external `system_address` and `body_id` are values, not foreign keys.
+This folder contains the CakePHP domain model:
+
+- [Entity](Entity/README.md) records and value-level behavior.
+- [Table](Table/README.md) associations, validation, rules, persistence, and queries.
+- [Service](Service/README.md) transactional product workflows.
+- [Integration](Integration/README.md) external provider protocols.
+- `Exception` typed application and provider failures.
+- [Behavior](Behavior/README.md) reusable Table behavior.
+
+Controllers and queue tasks call model services or Tables. Tables do not coordinate external providers. Entities do not query or persist themselves.
+
+## Data model
+
+The logical database schema records table and field names, relationships, and constraints. SQL types, indexes, and database-specific DDL remain in migrations. Unless stated otherwise, `id` is an internal primary key, `?` marks a nullable field, and `*_id` fields reference the named table. Tables with a complete composite key do not need an additional `id`. RhinoSpotter's external `system_address` and `body_id` are values, not foreign keys.
 
 ## Relationship overview
 
