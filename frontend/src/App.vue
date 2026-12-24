@@ -38,6 +38,8 @@ type BodySummary = {
 type LocationSummary = {
   location_key: number;
   bookmark_count: number;
+  has_commodity_record: boolean;
+  materials: string[];
 };
 
 type CursorCollection<T> = {
@@ -4067,6 +4069,16 @@ onUnmounted(() => {
                             <span class="node-count">
                               {{ location.bookmark_count }}
                               {{ location.bookmark_count === 1 ? 'bookmark' : 'bookmarks' }}
+                            </span>
+                            <span
+                              v-if="location.has_commodity_record"
+                              class="node-count"
+                            >
+                              <template v-if="location.materials.length">
+                                · Seen:
+                                {{ location.materials.join(', ') }}
+                              </template>
+                              <template v-else>· Seen set is empty</template>
                             </span>
                           </button>
                         </div>

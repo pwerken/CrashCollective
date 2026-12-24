@@ -152,6 +152,8 @@ The location view shall also show:
 - Private commodity record and supported crash commodity data.
 - A scouting summary that distinguishes mapped deposits, known locations, and commodity reports.
 
+The website shall show private commodity records read-only. RhinoSpotter remains the only source for private commodity creation, replacement, and removal.
+
 The website shall not provide a galaxy-wide map.
 
 ## 6 Crash workflows

@@ -3189,7 +3189,9 @@
         "type": "object",
         "required": [
           "location_key",
-          "bookmark_count"
+          "bookmark_count",
+          "has_commodity_record",
+          "materials"
         ],
         "properties": {
           "location_key": {
@@ -3198,7 +3200,16 @@
           },
           "bookmark_count": {
             "type": "integer",
-            "minimum": 1
+            "minimum": 0
+          },
+          "has_commodity_record": {
+            "type": "boolean"
+          },
+          "materials": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },

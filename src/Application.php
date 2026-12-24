@@ -28,6 +28,7 @@ use App\Model\Service\CrashOwnershipManager;
 use App\Model\Service\FrontierAccountService;
 use App\Model\Service\PendingUploadManager;
 use App\Model\Service\PluginKeyManager;
+use App\Model\Service\RhinoSpotterSeenMaterialService;
 use App\Model\Service\RhinoSpotterUploadService;
 use App\Model\Service\SourceBookmarkRemover;
 use App\Model\Service\SpanshJobQueue;
@@ -212,6 +213,7 @@ class Application extends BaseApplication implements
         $container->add(PendingUploadManager::class)
             ->addArgument(SpanshJobQueue::class);
         $container->add(RhinoSpotterUploadService::class);
+        $container->add(RhinoSpotterSeenMaterialService::class);
         $container->add(SourceBookmarkRemover::class);
         $container->add(ContainerStartupCoordinator::class);
         $container->add(StartupCommand::class)

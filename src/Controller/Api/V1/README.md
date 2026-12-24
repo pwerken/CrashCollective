@@ -34,7 +34,7 @@ The main representations are:
 - **Membership:** `account_id`, `role`, and `created_at`.
 - **Bookmark:** stable `id`, `deposit_type`, optional `crash_id`, system and body identity, `location_key`, typed bookmark fields, and display attribution. Keep source and crash deposits separate.
 - **Join request:** `id`, `crash_id`, `join_method`, `status`, request time, and decision fields when applicable. Never return token digests.
-- **Location commodity report:** `body_id`, positive `location_key`, and the complete selected commodity set. Shared crash responses contain the crash-owned union, not the player's private set.
+- **Location commodity report:** `body_id`, positive `location_key`, and the complete synchronized commodity set. Shared crash responses contain the crash-owned union, not the player's private set. The browser API does not accept website commodity writes.
 
 ### 2.1 Authorization and status behavior
 
@@ -183,12 +183,10 @@ Apply the metadata completeness and preservation rules in LC-001 through LC-004.
 |---|---|
 | `GET /api/v1/commodity-catalogue?planet_type={type}` | List allowed commodities for a planet type. |
 | `GET /api/v1/bodies/{bodyId}/locations/{locationKey}/commodities` | Read the current player's private commodity set. |
-| `PUT /api/v1/bodies/{bodyId}/locations/{locationKey}/commodities` | Replace the current player's complete private commodity set. |
-| `DELETE /api/v1/bodies/{bodyId}/locations/{locationKey}/commodities` | Remove the current player's private commodity set. |
 | `GET /api/v1/crashes/{crashId}/bodies/{bodyId}/locations/{locationKey}/commodities` | Read the crash-owned union, for current members only. |
 | `POST /api/v1/crashes/{crashId}/bodies/{bodyId}/locations/{locationKey}/commodities` | Add selected commodities to the crash-owned union and record the contributor. |
 | `DELETE /api/v1/crashes/{crashId}/bodies/{bodyId}/locations/{locationKey}/commodities/{commodityKey}` | Remove a commodity from the crash union. Moderators only. |
 
-Commodity writes must match the body's planet type catalogue. Private commodity reports are limited to numbered locations. A player's submitted crash records become crash-owned copies; later changes to the private set do not change the crash union. Members can contribute; only moderators can remove shared entries.
+Private commodity reports are created and replaced only by RhinoSpotter. They are limited to numbered locations and are read-only in the website. A player's submitted crash records become crash-owned copies; later changes to the private set do not change the crash union. Members can contribute; only moderators can remove shared entries.
 
-Private report `PUT` requests replace the full set, for example `{"commodities": ["Painite", "Platinum"]}`. Crash contribution `POST` requests accept the same shape. Reject unknown commodities and invalid location keys with `422`.
+The catalogue remains the validation source for RhinoSpotter material names.

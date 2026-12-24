@@ -13,6 +13,7 @@ use Cake\ORM\Entity;
  * @property string|null $plugin_key_digest
  * @property \Cake\Chronos\Chronos|null $plugin_key_issued_at
  * @property int $plugin_feed_revision
+ * @property int $plugin_seen_revision
  * @property bool $plugin_downloads_enabled
  * @property bool $is_admin
  * @property \Cake\Chronos\Chronos $created_at
@@ -41,5 +42,6 @@ class Account extends Entity
         'plugin_key_ciphertext',
         'plugin_key_digest',
         'plugin_feed_revision',
+        'plugin_seen_revision',
     ];
 }

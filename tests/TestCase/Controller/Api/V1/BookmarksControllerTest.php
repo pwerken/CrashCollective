@@ -95,6 +95,9 @@ class BookmarksControllerTest extends TestCase
             $this->accountId(self::ACCOUNT_SUBJECT),
             $this->accountId(self::OTHER_ACCOUNT_SUBJECT),
         ];
+        $connection->delete('location_materials', [
+            'account_id IN' => $accountIds,
+        ]);
         $connection->delete('plugin_feed_events', ['account_id IN' => $accountIds]);
         $connection->delete('deposits', ['account_id IN' => $accountIds]);
         $connection->delete('bodies', [
@@ -363,6 +366,68 @@ class BookmarksControllerTest extends TestCase
         $this->assertSame(['Medium'], $facets['amounts']);
         $this->assertSame([5, 6], $facets['rigs']);
         $this->assertContractResponse('/bookmark-facets', 'get', 200);
+    }
+
+    public function testPrivateSeenOnlyBodiesAndLocationsAreBrowsable(): void
+    {
+        $bodyId = $this->createHierarchyBody(
+            'browser-hierarchy-seen-only',
+            10491,
+            'Seen Only System',
+            8,
+            'Seen Only Body',
+        );
+        $accountId = $this->accountId(self::ACCOUNT_SUBJECT);
+        $connection = ConnectionManager::get('test');
+        foreach (['Gold', 'Platinum'] as $material) {
+            $connection->insert('location_materials', [
+                'account_id' => $accountId,
+                'body_record_id' => $bodyId,
+                'location_key' => 4,
+                'material_key' => $material,
+                'material' => $material,
+                'saved_at' => date('Y-m-d H:i:s'),
+                'revision' => 1,
+                'deleted' => 0,
+                'created_at' => date('Y-m-d H:i:s'),
+                'updated_at' => date('Y-m-d H:i:s'),
+            ]);
+        }
+        $this->get('/api/v1/systems?query=Seen%20Only');
+        $this->assertResponseOk();
+        $systems = $this->responseBody()['data'];
+        $this->assertCount(1, $systems);
+        $this->assertSame('Seen Only System', $systems[0]['system_name']);
+        $this->assertSame(1, $systems[0]['body_count']);
+        $this->assertSame(0, $systems[0]['bookmark_count']);
+
+        $this->get('/api/v1/bodies?system_name=Seen%20Only%20System');
+        $this->assertResponseOk();
+        $bodies = $this->responseBody()['data'];
+        $this->assertCount(1, $bodies);
+        $this->assertSame(1, $bodies[0]['location_count']);
+        $this->assertSame(0, $bodies[0]['bookmark_count']);
+
+        $this->get("/api/v1/bodies/{$bodyId}/locations");
+        $this->assertResponseOk();
+        $locations = $this->responseBody()['data'];
+        $this->assertCount(1, $locations);
+        $this->assertSame(4, $locations[0]['location_key']);
+        $this->assertSame(0, $locations[0]['bookmark_count']);
+        $this->assertTrue($locations[0]['has_commodity_record']);
+        $this->assertSame(
+            ['Gold', 'Platinum'],
+            $locations[0]['materials'],
+        );
+
+        $this->session([
+            'CrashCollective.account_id' => $this->accountId(
+                self::OTHER_ACCOUNT_SUBJECT,
+            ),
+        ]);
+        $this->get('/api/v1/systems?query=Seen%20Only');
+        $this->assertResponseOk();
+        $this->assertSame([], $this->responseBody()['data']);
     }
 
     public function testSystemFilterMatchesTextAsItIsTyped(): void

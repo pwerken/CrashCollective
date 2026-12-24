@@ -229,50 +229,52 @@ final class BookmarkBrowser
         array $filters = [],
     ): array {
         $after = $cursor === null ? null : $this->decodeSystemCursor($cursor);
-        $totalQuery = $this->browserQuery($account, $filters)
-            ->select(['Systems.system_address', 'Systems.name'])
-            ->groupBy(['Systems.system_address', 'Systems.name'])
-            ->disableHydration();
-        $query = $this->browserQuery($account, $filters);
-        if ($after !== null) {
-            if ($after['address'] === null) {
-                $query->where([
-                    'OR' => [
-                        ['Systems.name >' => $after['name']],
-                        [
-                            'Systems.name' => $after['name'],
-                        ],
-                    ],
-                ]);
-            } else {
-                $query->where([
-                    'OR' => [
-                        ['Systems.name >' => $after['name']],
-                        [
-                            'Systems.name' => $after['name'],
-                            'Systems.system_address >' => $after['address'],
-                        ],
-                    ],
-                ]);
-            }
-        }
-
-        $rows = $query
+        $depositRows = $this->browserQuery($account, $filters)
             ->select([
                 'system_address' => 'Systems.system_address',
                 'system_name' => 'Systems.name',
-                'body_count' => $query->expr('COUNT(DISTINCT Bodies.id)'),
-                'bookmark_count' => $query->func()->count('Deposits.id'),
+                'body_id' => 'Bodies.id',
+                'bookmark_count' => $this->browserQuery($account, $filters)
+                    ->func()
+                    ->count('Deposits.id'),
             ])
-            ->groupBy(['Systems.system_address', 'Systems.name'])
-            ->orderBy([
-                'Systems.name' => 'ASC',
-                'Systems.system_address' => 'ASC',
+            ->groupBy([
+                'Systems.system_address',
+                'Systems.name',
+                'Bodies.id',
             ])
-            ->limit($limit + 1)
             ->disableHydration()
             ->all()
             ->toArray();
+        $rows = $this->mergeSystemRows(
+            $depositRows,
+            $this->privateSystemBodyRows($account, $filters),
+        );
+        $rows = array_values(array_filter(
+            $rows,
+            static function (array $row) use ($after): bool {
+                if ($after === null) {
+                    return true;
+                }
+                $nameOrder = strcasecmp(
+                    (string)$row['system_name'],
+                    $after['name'],
+                );
+                if ($nameOrder !== 0) {
+                    return $nameOrder > 0;
+                }
+                if ($after['address'] === null) {
+                    return false;
+                }
+
+                return (int)$row['system_address'] > $after['address'];
+            },
+        ));
+        $totalCount = count($this->mergeSystemRows(
+            $depositRows,
+            $this->privateSystemBodyRows($account, $filters),
+        ));
+        $rows = array_slice($rows, 0, $limit + 1);
         $page = $this->pageRows($rows, $limit);
         $last = end($page);
 
@@ -294,7 +296,7 @@ final class BookmarkBrowser
                         : (int)$last['system_address'],
                 ])
                 : null,
-            'total_count' => $totalQuery->all()->count(),
+            'total_count' => $totalCount,
         ];
     }
 
@@ -326,24 +328,29 @@ final class BookmarkBrowser
         if ($exactSystemName !== null) {
             $query->where(['Systems.name' => $exactSystemName]);
         }
-        $rows = $query
+        $depositRows = $query
             ->select([
                 'body_record_id' => 'Bodies.id',
                 'body_id' => 'Bodies.body_id',
                 'body_name' => 'Bodies.body',
-                'location_count' => $query->expr(
-                    'COUNT(DISTINCT Deposits.location)',
-                ),
+                'location_key' => 'Deposits.location',
                 'bookmark_count' => $query->func()->count('Deposits.id'),
             ])
             ->groupBy([
                 'Bodies.id',
                 'Bodies.body_id',
                 'Bodies.body',
+                'Deposits.location',
             ])
             ->disableHydration()
             ->all()
             ->toArray();
+        $materialRows = $this->privateBodyRows(
+            $account,
+            $queryFilters,
+            $exactSystemName,
+        );
+        $rows = $this->mergeBodyRows($depositRows, $materialRows);
         usort(
             $rows,
             static function (array $left, array $right): int {
@@ -379,7 +386,12 @@ final class BookmarkBrowser
      * @param int $bodyRecordId Internal body record ID.
      * @param array<string, int|string> $filters Browser filters.
      * @return array{
-     *     data: list<array{location_key: int, bookmark_count: int}>,
+     *     data: list<array{
+     *       location_key: int,
+     *       bookmark_count: int,
+     *       has_commodity_record: bool,
+     *       materials: list<string>
+     *     }>,
      *     next_cursor: string|null,
      *     total_count: int
      * }
@@ -393,25 +405,309 @@ final class BookmarkBrowser
             $account,
             $filters + ['body_record_id' => $bodyRecordId],
         );
-        $rows = $query
+        $depositRows = $query
             ->select([
                 'location_key' => 'Deposits.location',
                 'bookmark_count' => $query->func()->count('Deposits.id'),
             ])
             ->groupBy(['Deposits.location'])
-            ->orderBy(['Deposits.location' => 'ASC'])
             ->disableHydration()
             ->all()
             ->toArray();
+        $materialQuery = $this->privateMaterialQuery(
+            $account,
+            $filters + ['body_record_id' => $bodyRecordId],
+        );
+        $materialRows = $materialQuery === null
+            ? []
+            : $materialQuery
+                ->select([
+                    'LocationMaterials.location_key',
+                    'LocationMaterials.material',
+                    'LocationMaterials.deleted',
+                ])
+                ->orderBy([
+                    'LocationMaterials.location_key' => 'ASC',
+                    'LocationMaterials.material' => 'ASC',
+                ])
+                ->disableHydration()
+                ->all()
+                ->toArray();
+        $rows = [];
+        foreach ($depositRows as $row) {
+            $location = (int)$row['location_key'];
+            $rows[$location] = [
+                'location_key' => $location,
+                'bookmark_count' => (int)$row['bookmark_count'],
+                'has_commodity_record' => false,
+                'materials' => [],
+            ];
+        }
+        foreach ($materialRows as $row) {
+            $location = (int)$row['location_key'];
+            if (!isset($rows[$location])) {
+                $rows[$location] = [
+                    'location_key' => $location,
+                    'bookmark_count' => 0,
+                    'has_commodity_record' => false,
+                    'materials' => [],
+                ];
+            }
+            $rows[$location]['has_commodity_record'] = true;
+            if (
+                !$row['deleted']
+                && is_string($row['material'])
+            ) {
+                $rows[$location]['materials'][] = $row['material'];
+            }
+        }
+        ksort($rows, SORT_NUMERIC);
 
         return [
-            'data' => array_map(static fn(array $row): array => [
-                'location_key' => (int)$row['location_key'],
-                'bookmark_count' => (int)$row['bookmark_count'],
-            ], $rows),
+            'data' => array_values($rows),
             'next_cursor' => null,
             'total_count' => count($rows),
         ];
+    }
+
+    /**
+     * @param array<string, int|string> $filters Browser filters.
+     * @return bool
+     */
+    private function privateMaterialsAllowed(array $filters): bool
+    {
+        $scope = (string)($filters['scope'] ?? 'all');
+        if (
+            !in_array($scope, ['all', 'personal'], true)
+            || isset($filters['crash_id'])
+        ) {
+            return false;
+        }
+
+        return !isset($filters['density'])
+            && !isset($filters['amount'])
+            && !isset($filters['rigs']);
+    }
+
+    /**
+     * @param \App\Model\Entity\Account $account Account.
+     * @param array<string, int|string> $filters Browser filters.
+     * @return \Cake\ORM\Query\SelectQuery|null
+     */
+    private function privateMaterialQuery(
+        Account $account,
+        array $filters,
+    ): ?SelectQuery {
+        if (!$this->privateMaterialsAllowed($filters)) {
+            return null;
+        }
+        /** @var \App\Model\Table\LocationMaterialsTable $materials */
+        $materials = TableRegistry::getTableLocator()
+            ->get('LocationMaterials');
+        $query = $materials->find()
+            ->contain(['Bodies' => ['Systems']])
+            ->where([
+                'LocationMaterials.account_id' => $account->id,
+                'LocationMaterials.deleted' => 0,
+            ]);
+        if (isset($filters['body_record_id'])) {
+            $query->where([
+                'LocationMaterials.body_record_id' =>
+                    $filters['body_record_id'],
+            ]);
+        }
+        if (isset($filters['system_address'])) {
+            $query->where([
+                'Bodies.system_address' => $filters['system_address'],
+            ]);
+        }
+        if (isset($filters['system_name'])) {
+            $query->where(['Systems.name LIKE' =>
+                '%' . $filters['system_name'] . '%']);
+        }
+        if (isset($filters['body_id'])) {
+            $query->where(['Bodies.body_id' => $filters['body_id']]);
+        }
+        if (isset($filters['location_key'])) {
+            $query->where([
+                'LocationMaterials.location_key' => $filters['location_key'],
+            ]);
+        }
+        if (isset($filters['commodity'])) {
+            $query->where([
+                'LocationMaterials.material' => $filters['commodity'],
+            ]);
+        }
+
+        return $query;
+    }
+
+    /**
+     * @param \App\Model\Entity\Account $account Account.
+     * @param array<string, int|string> $filters Browser filters.
+     * @return list<array<string, int|string>>
+     */
+    private function privateSystemBodyRows(
+        Account $account,
+        array $filters,
+    ): array {
+        $query = $this->privateMaterialQuery($account, $filters);
+        if ($query === null) {
+            return [];
+        }
+
+        return $query
+            ->select([
+                'system_address' => 'Systems.system_address',
+                'system_name' => 'Systems.name',
+                'body_id' => 'Bodies.id',
+            ])
+            ->groupBy([
+                'Systems.system_address',
+                'Systems.name',
+                'Bodies.id',
+            ])
+            ->disableHydration()
+            ->all()
+            ->toArray();
+    }
+
+    /**
+     * @param list<array<string, int|string>> $depositRows Deposit summaries.
+     * @param list<array<string, int|string>> $materialRows Material summaries.
+     * @return list<array<string, int|string|null>>
+     */
+    private function mergeSystemRows(
+        array $depositRows,
+        array $materialRows,
+    ): array {
+        $systems = [];
+        foreach ($depositRows as $row) {
+            $key = (string)$row['system_address'] . ':' . $row['system_name'];
+            $systems[$key] ??= [
+                'system_address' => $row['system_address'],
+                'system_name' => $row['system_name'],
+                'body_ids' => [],
+                'bookmark_count' => 0,
+            ];
+            $systems[$key]['body_ids'][(int)$row['body_id']] = true;
+            $systems[$key]['bookmark_count'] += (int)$row['bookmark_count'];
+        }
+        foreach ($materialRows as $row) {
+            $key = (string)$row['system_address'] . ':' . $row['system_name'];
+            $systems[$key] ??= [
+                'system_address' => $row['system_address'],
+                'system_name' => $row['system_name'],
+                'body_ids' => [],
+                'bookmark_count' => 0,
+            ];
+            $systems[$key]['body_ids'][(int)$row['body_id']] = true;
+        }
+        $rows = array_values(array_map(
+            static fn(array $system): array => [
+                'system_address' => $system['system_address'],
+                'system_name' => $system['system_name'],
+                'body_count' => count($system['body_ids']),
+                'bookmark_count' => $system['bookmark_count'],
+            ],
+            $systems,
+        ));
+        usort($rows, static function (
+            array $left,
+            array $right,
+        ): int {
+            $name = strcasecmp(
+                (string)$left['system_name'],
+                (string)$right['system_name'],
+            );
+
+            return $name !== 0
+                ? $name
+                : (int)$left['system_address']
+                    <=> (int)$right['system_address'];
+        });
+
+        return $rows;
+    }
+
+    /**
+     * @param \App\Model\Entity\Account $account Account.
+     * @param array<string, int|string> $filters Browser filters.
+     * @param string|null $exactSystemName Exact system name.
+     * @return list<array<string, int|string>>
+     */
+    private function privateBodyRows(
+        Account $account,
+        array $filters,
+        ?string $exactSystemName,
+    ): array {
+        $query = $this->privateMaterialQuery($account, $filters);
+        if ($query === null) {
+            return [];
+        }
+        if ($exactSystemName !== null) {
+            $query->where(['Systems.name' => $exactSystemName]);
+        }
+
+        return $query
+            ->select([
+                'body_record_id' => 'Bodies.id',
+                'body_id' => 'Bodies.body_id',
+                'body_name' => 'Bodies.body',
+                'location_key' => 'LocationMaterials.location_key',
+            ])
+            ->groupBy([
+                'Bodies.id',
+                'Bodies.body_id',
+                'Bodies.body',
+                'LocationMaterials.location_key',
+            ])
+            ->disableHydration()
+            ->all()
+            ->toArray();
+    }
+
+    /**
+     * @param list<array<string, int|string>> $depositRows Deposit summaries.
+     * @param list<array<string, int|string>> $materialRows Material locations.
+     * @return list<array<string, int|string|null>>
+     */
+    private function mergeBodyRows(
+        array $depositRows,
+        array $materialRows,
+    ): array {
+        $bodies = [];
+        foreach ($depositRows as $row) {
+            $id = (int)$row['body_record_id'];
+            $bodies[$id] ??= [
+                'body_record_id' => $id,
+                'body_id' => $row['body_id'],
+                'body_name' => $row['body_name'],
+                'bookmark_count' => 0,
+                'location_keys' => [],
+            ];
+            $bodies[$id]['bookmark_count'] += (int)$row['bookmark_count'];
+            $bodies[$id]['location_keys'][(int)$row['location_key']] = true;
+        }
+        foreach ($materialRows as $row) {
+            $id = (int)$row['body_record_id'];
+            $bodies[$id] ??= [
+                'body_record_id' => $id,
+                'body_id' => $row['body_id'],
+                'body_name' => $row['body_name'],
+                'bookmark_count' => 0,
+                'location_keys' => [],
+            ];
+            $bodies[$id]['location_keys'][(int)$row['location_key']] =
+                true;
+        }
+        foreach ($bodies as &$body) {
+            $body['location_count'] = count($body['location_keys']);
+            unset($body['location_keys']);
+        }
+        unset($body);
+
+        return array_values($bodies);
     }
 
     /**

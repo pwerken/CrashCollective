@@ -10,7 +10,7 @@
 
 ## 1.2 Private commodity records
 
-- **LC-005** Because location commodity presence is available in-game but not through the journal or APIs, the system shall let players record the full set through the website or RhinoSpotter's seen-material synchronization. Website records shall use multiple selections from the catalogue for that planet type. The system shall not record quantities.
+- **LC-005** Because location commodity presence is available in-game but not through the journal or APIs, the system shall let players synchronize the full set from RhinoSpotter. The website shall show the synchronized set read-only and shall not create or edit location commodity records. The system shall not record quantities.
 - **LC-007** The system shall keep location commodity records separate from plugin-uploaded deposits.
 - **LC-008** The system shall let players keep location commodity records private or share them with a crash.
 

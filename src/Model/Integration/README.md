@@ -176,13 +176,13 @@ RhinoSpotter 8.7.3 and later can synchronize seen materials through `seen_owner`
 
 ### Seen-material contract
 
-`SeenMaterialContract` defines the RhinoSpotter 8.7.3 upload shape without adding a database dependency. A `seen` upload contains at most 50 sets. Each set has exactly `system`, `body`, `location`, `materials`, and `saved_at`. `location` is an integer from 1 through 50. `materials` is a complete list and may be empty to remove the private set. The contract rejects duplicate locations within one batch, unsupported or duplicate material names, and timestamps that are not UTC ISO 8601 values.
+`RhinoSpotterSeenMaterialService` owns the RhinoSpotter 8.7.3 upload shape. A `seen` upload contains at most 50 sets. Each set has exactly `system`, `body`, `location`, `materials`, and `saved_at`. `location` is an integer from 1 through 50. `materials` is a complete list and may be empty to remove the private set. The service rejects duplicate locations within one batch, unsupported or duplicate material names, and timestamps that are not UTC ISO 8601 values.
 
-The contract orders complete sets with `saved_at`. A newer set replaces the stored state. An older set is stale. An identical set is idempotent. A different set with the same timestamp is rejected because its order is ambiguous.
+The service orders complete sets with `saved_at`. A newer set replaces the stored state. An older set is stale. An identical set is idempotent. A different set with the same timestamp is rejected because its order is ambiguous.
 
 `CommodityCatalogue` keeps the RhinoSpotter material names and the observed subsets for Spansh landable planet types as application data. It returns stable catalogue order and supports shared multi-select validation. It contains no database table or ORM behavior.
 
-Step 8.1 validates this contract and catalogue only. CrashCollective does not advertise `seen_owner`, store seen uploads, create Spansh jobs, or download seen rows until the later synchronization steps.
+Step 8.2 stores known private sets in `location_materials`, presents them read-only in the website, and stages unknown system or body names in `pending_location_materials`. The `seen_owner` response feature remains disabled until step 8.3 adds Spansh queue jobs and promotes pending sets.
 
 The local map uses a flat projection. Longitude offsets are scaled by the cosine of the center latitude. Latitude offsets remain vertical. Planet radius converts angular offsets to metres.
 

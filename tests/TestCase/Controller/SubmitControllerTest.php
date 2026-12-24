@@ -630,6 +630,107 @@ class SubmitControllerTest extends TestCase
         );
     }
 
+    public function testSeenMaterialUploadStoresPrivateSet(): void
+    {
+        $deposit = $this->fixtureDeposit();
+        $this->upload([$deposit]);
+        $this->assertResponseOk();
+
+        $payload = [
+            'access_key' => $this->pluginKey,
+            'deposits' => [],
+            'seen' => [[
+                'system' => $deposit['system'],
+                'body' => $deposit['body'],
+                'location' => (int)$deposit['location'],
+                'materials' => ['Platinum', 'Gold'],
+                'saved_at' => '2026-12-24T21:00:00+00:00',
+            ]],
+        ];
+        $this->requestAsJson();
+        $this->post(
+            '/submit',
+            (string)json_encode($payload, JSON_THROW_ON_ERROR),
+        );
+
+        $this->assertResponseOk();
+        $response = json_decode(
+            (string)$this->_response->getBody(),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+        $this->assertSame([], $response['deposits']);
+        $this->assertSame(1, $response['seen_counts']['uploaded']);
+        $this->assertSame(1, $response['seen_rev']);
+        $rows = ConnectionManager::get('test')->selectQuery()
+            ->select(['material', 'deleted'])
+            ->from('location_materials')
+            ->where(['account_id' => $this->accountId()])
+            ->orderByAsc('material')
+            ->execute()
+            ->fetchAll('assoc');
+        $this->assertSame(['Gold', 'Platinum'], array_column(
+            $rows,
+            'material',
+        ));
+        $this->assertSame([false, false], array_map(
+            static fn(array $row): bool => (bool)$row['deleted'],
+            $rows,
+        ));
+    }
+
+    public function testSeenMaterialProbeReturnsRowsAndHonorsDisabledDownloads(): void
+    {
+        $deposit = $this->fixtureDeposit();
+        $this->upload([$deposit]);
+        $this->assertResponseOk();
+        $this->uploadSeen([[
+            'system' => $deposit['system'],
+            'body' => $deposit['body'],
+            'location' => (int)$deposit['location'],
+            'materials' => ['Gold'],
+            'saved_at' => '2026-12-24T21:00:00+00:00',
+        ]]);
+        $this->assertResponseOk();
+
+        $page = $this->probeSeen(0);
+        $this->assertSame(1, $page['seen_rev']);
+        $this->assertFalse($page['seen_more']);
+        $this->assertCount(1, $page['seen']);
+        $this->assertTrue($page['seen'][0]['mine']);
+        $this->assertSame('Gold', $page['seen'][0]['material']);
+
+        $accounts = $this->getTableLocator()->get('Accounts');
+        $account = $this->accountEntity();
+        $accounts->patchEntity($account, ['plugin_downloads_enabled' => false], [
+            'fields' => ['plugin_downloads_enabled'],
+        ]);
+        $this->assertNotFalse($accounts->save($account));
+
+        $paused = $this->probeSeen(0);
+        $this->assertSame(0, $paused['seen_rev']);
+        $this->assertSame([], $paused['seen']);
+        $this->assertFalse($paused['seen_more']);
+    }
+
+    public function testSeenMaterialUploadRequiresDepositsToBeEmpty(): void
+    {
+        $this->requestAsJson();
+        $this->post('/submit', (string)json_encode([
+            'access_key' => $this->pluginKey,
+            'deposits' => [$this->fixtureDeposit()],
+            'seen' => [],
+        ], JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION));
+
+        $this->assertResponseCode(400);
+        $response = json_decode(
+            (string)$this->_response->getBody(),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+        $this->assertSame('invalid_seen', $response['error']['code']);
+    }
+
     public function testDisabledDownloadsPauseFeedWithoutSkippingEvents(): void
     {
         $this->upload([$this->numberedFixtureDeposits(1)[0]]);
@@ -1488,6 +1589,20 @@ class SubmitControllerTest extends TestCase
     }
 
     /**
+     * @param list<array<string, mixed>> $sets Seen-material sets.
+     * @return void
+     */
+    private function uploadSeen(array $sets): void
+    {
+        $this->requestAsJson();
+        $this->post('/submit', (string)json_encode([
+            'access_key' => $this->pluginKey,
+            'deposits' => [],
+            'seen' => $sets,
+        ], JSON_THROW_ON_ERROR));
+    }
+
+    /**
      * Upload deposits at a deterministic server receipt time.
      *
      * @param string $receivedAt Server receipt time.
@@ -1577,6 +1692,29 @@ class SubmitControllerTest extends TestCase
     private function probe(int $cursor): array
     {
         return $this->probeWithFeatures($cursor, []);
+    }
+
+    /**
+     * @param int $cursor Exclusive seen revision.
+     * @return array<string, mixed>
+     */
+    private function probeSeen(int $cursor): array
+    {
+        $this->requestAsJson();
+        $this->post('/submit', (string)json_encode([
+            'access_key' => $this->pluginKey,
+            'deposits' => [],
+            'after' => 0,
+            'seen_after' => $cursor,
+        ], JSON_THROW_ON_ERROR));
+
+        $this->assertResponseOk();
+
+        return json_decode(
+            (string)$this->_response->getBody(),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
     }
 
     /**

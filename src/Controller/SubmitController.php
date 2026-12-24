@@ -5,6 +5,7 @@ namespace App\Controller;
 
 use App\Model\Exception\InvalidFeedCursorException;
 use App\Model\Exception\InvalidUploadException;
+use App\Model\Service\RhinoSpotterSeenMaterialService;
 use App\Model\Service\RhinoSpotterUploadService;
 use Cake\Http\Response;
 use Cake\Log\Log;
@@ -26,8 +27,10 @@ class SubmitController extends AppController
      *
      * @return \Cake\Http\Response
      */
-    public function submit(RhinoSpotterUploadService $service): Response
-    {
+    public function submit(
+        RhinoSpotterUploadService $service,
+        RhinoSpotterSeenMaterialService $seenService,
+    ): Response {
         $requestId = bin2hex(Security::randomBytes(8));
         $this->response = $this->response->withHeader(
             'X-Request-Id',
@@ -79,6 +82,72 @@ class SubmitController extends AppController
             ]);
         }
 
+        $requestData = $this->request->getData();
+        $hasSeen = is_array($requestData)
+            && array_key_exists('seen', $requestData);
+        if ($hasSeen) {
+            if ($deposits !== []) {
+                return $this->jsonResponse(400, [
+                    'error' => [
+                        'code' => 'invalid_seen',
+                        'message' => 'A seen upload shall contain no deposits.',
+                    ],
+                ]);
+            }
+            $seen = $this->request->getData('seen');
+            if (!is_array($seen) || !array_is_list($seen)) {
+                return $this->jsonResponse(400, [
+                    'error' => [
+                        'code' => 'invalid_seen',
+                        'message' => 'The seen field shall be an array.',
+                    ],
+                ]);
+            }
+            try {
+                $counts = $seenService->upload($account, $seen);
+            } catch (InvalidUploadException $exception) {
+                $this->logRejected(
+                    $requestId,
+                    'invalid_seen',
+                    accountId: (int)$account->id,
+                    depositCount: count($seen),
+                    index: $exception->index,
+                );
+
+                return $this->jsonResponse(400, [
+                    'error' => [
+                        'code' => 'invalid_seen',
+                        'message' => $exception->getMessage(),
+                        'index' => $exception->index,
+                    ],
+                ]);
+            }
+
+            Log::info($this->eventMessage([
+                'result' => 'success',
+                'request_id' => $requestId,
+                'status' => 200,
+                'account_id' => (int)$account->id,
+                'action' => 'seen-upload',
+                'seen_count' => count($seen),
+                'accepted' => $counts['accepted'],
+                'pending' => $counts['pending'],
+                'skipped' => $counts['skipped'],
+            ]), ['scope' => 'submit']);
+
+            return $this->jsonResponse(200, [
+                'rev' => $this->fetchTable('PluginFeedEvents')
+                    ->currentRevision((int)$account->id),
+                'deposits' => [],
+                'more' => false,
+                'seen_counts' => [
+                    'uploaded' => count($seen),
+                    'skipped' => 0,
+                ],
+                'seen_rev' => $seenService->currentRevision($account),
+            ]);
+        }
+
         if ($deposits === []) {
             $after = $this->afterCursor();
             if ($after === null) {
@@ -101,6 +170,29 @@ class SubmitController extends AppController
                     'The after field shall not exceed the current revision.',
                 );
             }
+            $seenAfter = $this->seenAfterCursor();
+            if (
+                $this->request->getData('seen_after') !== null
+                && $seenAfter === null
+            ) {
+                return $this->jsonResponse(400, [
+                    'error' => [
+                        'code' => 'invalid_seen_after',
+                        'message' => 'The seen_after field shall be a non-negative integer.',
+                    ],
+                ]);
+            }
+            if (
+                $seenAfter !== null
+                && $seenAfter > $seenService->currentRevision($account)
+            ) {
+                return $this->jsonResponse(400, [
+                    'error' => [
+                        'code' => 'invalid_seen_after',
+                        'message' => 'The seen_after field shall not exceed the current revision.',
+                    ],
+                ]);
+            }
             if (!$account->plugin_downloads_enabled) {
                 Log::info($this->eventMessage([
                     'result' => 'success',
@@ -115,11 +207,20 @@ class SubmitController extends AppController
                     'downloads_enabled' => 'false',
                 ]), ['scope' => 'submit']);
 
-                return $this->jsonResponse(200, [
+                $body = [
                     'rev' => $after,
                     'deposits' => [],
                     'more' => false,
-                ]);
+                ];
+                if ($seenAfter !== null) {
+                    $body += [
+                        'seen' => [],
+                        'seen_rev' => $seenAfter,
+                        'seen_more' => false,
+                    ];
+                }
+
+                return $this->jsonResponse(200, $body);
             }
             try {
                 $page = $this->fetchTable('PluginFeedEvents')->pageAfter(
@@ -137,6 +238,9 @@ class SubmitController extends AppController
                 return $this->invalidCursorResponse($exception->getMessage());
             }
 
+            $seenPage = $seenAfter === null
+                ? null
+                : $seenService->page($account, $seenAfter);
             Log::info($this->eventMessage([
                 'result' => 'success',
                 'request_id' => $requestId,
@@ -149,11 +253,16 @@ class SubmitController extends AppController
                 'more' => $page['more'] ? 'true' : 'false',
             ]), ['scope' => 'submit']);
 
-            return $this->jsonResponse(200, [
+            $body = [
                 'rev' => $page['revision'],
                 'deposits' => $page['deposits'],
                 'more' => $page['more'],
-            ]);
+            ];
+            if ($seenPage !== null) {
+                $body += $seenPage;
+            }
+
+            return $this->jsonResponse(200, $body);
         }
 
         try {
@@ -292,6 +401,29 @@ class SubmitController extends AppController
             return null;
         }
 
+        $cursor = filter_var(
+            $value,
+            FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => 0]],
+        );
+
+        return $cursor === false ? null : $cursor;
+    }
+
+    /**
+     * Read the optional seen-material download cursor.
+     *
+     * @return int|null
+     */
+    private function seenAfterCursor(): ?int
+    {
+        $value = $this->request->getData('seen_after');
+        if ($value === null) {
+            return null;
+        }
+        if (!is_int($value) && !is_string($value)) {
+            return null;
+        }
         $cursor = filter_var(
             $value,
             FILTER_VALIDATE_INT,

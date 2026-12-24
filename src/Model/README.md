@@ -112,41 +112,25 @@ erDiagram
     ACCOUNTS {
         int id PK
     }
-    CRASHES {
-        int id PK
-    }
     BODIES {
         int id PK
     }
-    LOCATIONS {
-        int id PK
-        int body_record_id FK
-    }
-    PLAYER_LOCATION_COMMODITIES {
+    LOCATION_MATERIALS {
         int id PK
         int account_id FK
-        int location_id FK
+        int body_record_id FK
+        int location_key
+        string material
     }
-    CRASH_LOCATION_COMMODITIES {
+    PENDING_LOCATION_MATERIALS {
         int id PK
-        int crash_id FK
-        int location_id FK
-    }
-    CRASH_LOCATION_COMMODITY_CONTRIBUTIONS {
-        int id PK
-        int crash_location_commodity_id FK
-        int player_location_commodity_id FK
-        int contributor_account_id FK
+        int account_id FK
+        int location_key
     }
 
-    BODIES ||--o{ LOCATIONS : has
-    LOCATIONS ||--o{ PLAYER_LOCATION_COMMODITIES : records
-    ACCOUNTS ||--o{ PLAYER_LOCATION_COMMODITIES : reports
-    CRASHES ||--o{ CRASH_LOCATION_COMMODITIES : owns
-    LOCATIONS ||--o{ CRASH_LOCATION_COMMODITIES : records
-    CRASH_LOCATION_COMMODITIES ||--o{ CRASH_LOCATION_COMMODITY_CONTRIBUTIONS : has_sources
-    PLAYER_LOCATION_COMMODITIES o|--o{ CRASH_LOCATION_COMMODITY_CONTRIBUTIONS : source_report
-    ACCOUNTS o|--o{ CRASH_LOCATION_COMMODITY_CONTRIBUTIONS : contributor
+    BODIES ||--o{ LOCATION_MATERIALS : contains
+    ACCOUNTS ||--o{ LOCATION_MATERIALS : reports
+    ACCOUNTS ||--o{ PENDING_LOCATION_MATERIALS : stages
 ```
 
 Each deposit belongs to either an account as a source deposit or a crash as a crash deposit, not both. `PLUGIN_FEED_EVENTS.deposit_id` is not a foreign key to `DEPOSITS`; it preserves deletion tombstones. `QUEUE_JOBS` is operational and has no domain-table relationship, so it is not shown.
@@ -226,29 +210,23 @@ Return each accessible source or crash row as its own downloaded deposit; do not
 
 ## Location commodities
 
-### `locations`
+### `location_materials`
 
-- Fields: `id`, `body_record_id`, `location_key`
-- Constraints: unique `(body_record_id, location_key)`. Rows associate website-entered or RhinoSpotter-synchronized commodity-presence records with a numbered location; uploaded deposits do not reference this table. `location_key` is a positive integer and must not exceed `bodies.location_count` when the count is set. Locations with no commodity records need no row.
+- Fields: `id`, `account_id`, `body_record_id`, `location_key`, `material_key`, `material`, `saved_at`, `revision`, `deleted`, `created_at`, `updated_at`
+- Constraints: unique `(account_id, body_record_id, location_key, material_key)`.
+- One row exists per material in the compact private state. `material` is `NULL` only for the explicit active empty-set marker. `material_key` uses an internal marker for that row so the database uniqueness constraint remains portable.
+- `deleted` rows retain the latest compact tombstone for RhinoSpotter's retry-safe seen cursor. Current browsing includes only rows where `deleted` is false.
+- The service replaces one complete set in one transaction. It updates `saved_at` and allocates one account `plugin_seen_revision` for each accepted location change.
 
-### `player_location_commodities`
+### `pending_location_materials`
 
-- Fields: `id`, `account_id`, `location_id`, `commodity`
-- Constraints: unique `(account_id, location_id, commodity)`. These are private account-owned presence reports; multiple rows allow a player to record the full set of commodities at a location.
-
-### `crash_location_commodities`
-
-- Fields: `id`, `crash_id`, `location_id`, `commodity`
-- Constraints: unique `(crash_id, location_id, commodity)`. Each row is part of the crash-owned union and can be edited or removed only by a crash moderator.
-
-### `crash_location_commodity_contributions`
-
-- Fields: `id`, `crash_location_commodity_id`, `player_location_commodity_id?`, `contributor_account_id?`, `contributed_at`, `anonymized_at?`
-- Constraints: retain contribution links when a private source report is deleted; null the source reference and anonymize the account on account deletion.
+- Fields: `id`, `account_id`, `system_name`, `body_name`, `location_key`, `payload_snapshot`, `saved_at`, `status`, `processing_job_id?`, `claimed_at?`, `version`, `last_error?`, `resolution_attempts`, `received_at`, `created_at`, `updated_at`
+- Constraints: unique `(account_id, system_name, body_name, location_key)`.
+- These rows hold complete unresolved RhinoSpotter sets. They remain outside current browsing and downloads. Step 8.3 owns queue creation and promotion after Spansh resolution.
 
 The allowed commodity catalogue is application data keyed by planet type; it does not require a database table.
 
-`CommodityCatalogue` and `SeenMaterialContract` in `LocationCommodity` implement that application data and the RhinoSpotter wire contract in step 8.1. They have no database tables. The persistence model for complete set replacement, empty-set removal, and pending Spansh identity resolution belongs to the later synchronization steps and shall preserve set-level ordering metadata.
+`CommodityCatalogue` in `LocationCommodity` implements the application data. `RhinoSpotterSeenMaterialService` owns wire parsing, ordering, persistence, and private seen-feed pagination. The website has read-only access to synchronized private records.
 
 ## Operational table
 
