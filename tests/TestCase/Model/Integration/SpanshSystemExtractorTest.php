@@ -4,8 +4,8 @@ declare(strict_types=1);
 namespace App\Test\TestCase\Model\Integration;
 
 use App\Model\Entity\Body;
+use App\Model\Entity\System;
 use App\Model\Integration\SpanshSystemExtractor;
-use App\Model\Integration\UploadedBodyIdentity;
 use Cake\Datasource\ConnectionManager;
 use Cake\TestSuite\TestCase;
 
@@ -182,14 +182,17 @@ class SpanshSystemExtractorTest extends TestCase
         $this->assertNull($saved->volcanism);
         $this->assertSame(1500000.0, $saved->radius);
         $this->assertNotNull($saved->spansh_checked_at);
-        $uploadedBody = new UploadedBodyIdentity(
-            123456,
-            'Metadata System',
-            8,
-            'Metadata Body',
-            900000.0,
-        );
-        $storedUpload = $bodies->storeUploadIdentity($uploadedBody);
+        $uploadedBody = new Body([
+            'system_address' => 123456,
+            'body_id' => 8,
+            'body' => 'Metadata Body',
+            'radius' => 900000.0,
+            'system_record' => new System([
+                'system_address' => 123456,
+                'name' => 'Metadata System',
+            ]),
+        ]);
+        $storedUpload = $bodies->storeUploadBody($uploadedBody);
         $this->assertSame(1500000.0, $storedUpload->radius);
         $connection->delete('bodies', [
             'body_id' => 8,

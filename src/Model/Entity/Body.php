@@ -18,6 +18,7 @@ use Cake\ORM\Entity;
  * @property float|null $surface_temperature
  * @property string|null $volcanism
  * @property float $radius
+ * @property \App\Model\Entity\System $system_record
  */
 class Body extends Entity
 {
@@ -38,6 +39,7 @@ class Body extends Entity
         'surface_temperature' => true,
         'volcanism' => true,
         'radius' => true,
+        'system_record' => true,
     ];
 
     /**

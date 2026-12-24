@@ -4,11 +4,12 @@ declare(strict_types=1);
 namespace App\Model\Service;
 
 use App\Model\Entity\Account;
+use App\Model\Entity\Body;
 use App\Model\Entity\Deposit;
 use App\Model\Entity\PendingSourceDeposit;
+use App\Model\Entity\System;
 use App\Model\Exception\InvalidDateTimeException;
 use App\Model\Exception\InvalidUploadException;
-use App\Model\Integration\UploadedBodyIdentity;
 use App\Model\Table\BodiesTable;
 use App\Model\Table\DepositsTable;
 use App\Model\Table\PendingSourceDepositsTable;
@@ -84,7 +85,7 @@ final class RhinoSpotterUploadService
      * @param array<mixed> $deposits Uploaded deposits.
      * @return list<array{
      *   pending: bool,
-     *   body: \App\Model\Integration\UploadedBodyIdentity|null,
+     *   body: \App\Model\Entity\Body|null,
      *   deposit: \App\Model\Entity\Deposit|\App\Model\Entity\PendingSourceDeposit
      * }>
      */
@@ -145,13 +146,17 @@ final class RhinoSpotterUploadService
                 && $bodyValues['body_id'] !== null
                 && $bodyValues['radius'] !== null;
             $body = $complete
-                ? new UploadedBodyIdentity(
-                    (int)$bodyValues['system_address'],
-                    (string)$bodyValues['system'],
-                    (int)$bodyValues['body_id'],
-                    (string)$bodyValues['body'],
-                    (float)$bodyValues['radius'],
-                )
+                ? new Body([
+                    'system_address' => (int)$bodyValues['system_address'],
+                    'body_id' => (int)$bodyValues['body_id'],
+                    'body' => (string)$bodyValues['body'],
+                    'radius' => (float)$bodyValues['radius'],
+                    'system_record' => new System([
+                        'system_address' =>
+                            (int)$bodyValues['system_address'],
+                        'name' => (string)$bodyValues['system'],
+                    ]),
+                ])
                 : null;
 
             try {
@@ -342,9 +347,7 @@ final class RhinoSpotterUploadService
                         continue;
                     }
 
-                    $storedBody = $this->bodies->storeUploadIdentity(
-                        $upload['body'],
-                    );
+                    $storedBody = $this->bodies->storeUploadBody($upload['body']);
                     if ($storedDeposit === null) {
                         $storedDeposit = $uploadedDeposit;
                         $changed = true;

@@ -4,7 +4,6 @@ declare(strict_types=1);
 namespace App\Model\Table;
 
 use App\Model\Entity\Body;
-use App\Model\Integration\UploadedBodyIdentity;
 use Cake\Chronos\Chronos;
 use Cake\ORM\Table;
 use Cake\ORM\TableRegistry;
@@ -58,20 +57,21 @@ class BodiesTable extends Table
     /**
      * Store the body represented by an uploaded deposit.
      *
-     * @param \App\Model\Integration\UploadedBodyIdentity $uploadedBody Uploaded body identity.
+     * @param \App\Model\Entity\Body $uploadedBody Uploaded body.
      * @return \App\Model\Entity\Body
      */
-    public function storeUploadIdentity(UploadedBodyIdentity $uploadedBody): Body
+    public function storeUploadBody(Body $uploadedBody): Body
     {
+        $uploadedSystem = $uploadedBody->system_record;
         $identityKey = $this->identityKey(
-            $uploadedBody->systemAddress,
-            $uploadedBody->bodyId,
+            (int)$uploadedBody->system_address,
+            (int)$uploadedBody->body_id,
         );
         /** @var \App\Model\Table\SystemsTable $systems */
         $systems = TableRegistry::getTableLocator()->get('Systems');
         $system = $systems->findOrCreateIdentity(
-            $uploadedBody->systemAddress,
-            $uploadedBody->systemName,
+            (int)$uploadedSystem->system_address,
+            (string)$uploadedSystem->name,
         );
         $body = $this->find()
             ->select([
@@ -88,8 +88,8 @@ class BodiesTable extends Table
             ->first();
         $values = [
             'identity_key' => $identityKey,
-            'body_id' => $uploadedBody->bodyId,
-            'body' => $uploadedBody->bodyName,
+            'body_id' => $uploadedBody->body_id,
+            'body' => $uploadedBody->body,
             'radius' => $uploadedBody->radius,
             'system_address' => $system->system_address,
         ];
