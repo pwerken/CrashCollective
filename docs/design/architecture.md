@@ -11,6 +11,6 @@ This document records the architecture decisions and the boundaries they establi
 
 ## Deployment boundary
 
-The deployment may replace application processes and images without replacing database or other durable data. See the [operations documentation](../operations/README.md) for the container, process, configuration, persistence, and backup boundaries.
+The deployment may replace application processes and images without replacing database or other durable data. See the [operations documentation](../operations.md) for the container, process, configuration, persistence, and backup boundaries.
 
 The application implements the [functional requirements](../requirements/README.md). Code ownership and source-folder responsibilities are documented beside the application code in [src/README.md](../../src/README.md). The [logical model](../../src/Model/README.md) is documented with the model layer.

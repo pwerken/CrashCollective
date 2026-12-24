@@ -11,5 +11,5 @@ Design and delivery planning are complete. Implementation is in progress. Track 
 - [Functional requirements](requirements/README.md)
 - [Glossary](glossary.md)
 - [Design documentation](design/README.md)
-- [Operations documentation](operations/README.md)
+- [Operations documentation](operations.md)
 - [Implementation plan](implementation-plan.md)

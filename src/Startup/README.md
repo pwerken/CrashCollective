@@ -8,5 +8,5 @@ Run migrations once before the web and worker processes start. Abort startup whe
 
 Do not place normal request workflows in startup code. Call model services only for explicit startup reconciliation work.
 
-Container startup order and process supervision are documented in [operations](../../docs/operations/README.md).
+Container startup order and process supervision are documented in [operations](../../docs/operations.md).
 
