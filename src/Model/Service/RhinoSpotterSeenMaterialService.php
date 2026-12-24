@@ -59,7 +59,8 @@ final class RhinoSpotterSeenMaterialService
      */
     public function upload(Account $account, array $sets): array
     {
-        $parsed = $this->parseBatch($sets);
+        $materialNames = $this->catalogue->names();
+        $parsed = $this->parseBatch($sets, $materialNames);
         $result = ['accepted' => 0, 'pending' => 0, 'skipped' => 0];
 
         $this->materials->getConnection()->transactional(
@@ -196,6 +197,7 @@ final class RhinoSpotterSeenMaterialService
 
     /**
      * @param list<mixed> $sets Raw seen sets.
+     * @param list<string> $materialNames Ordered catalogue names.
      * @return list<array{
      *   index: int,
      *   system: string,
@@ -205,7 +207,7 @@ final class RhinoSpotterSeenMaterialService
      *   saved_at: \DateTimeImmutable
      * }>
      */
-    private function parseBatch(array $sets): array
+    private function parseBatch(array $sets, array $materialNames): array
     {
         if (count($sets) > self::MAX_SETS_PER_REQUEST) {
             throw new InvalidUploadException(
@@ -217,7 +219,7 @@ final class RhinoSpotterSeenMaterialService
         $parsed = [];
         $identities = [];
         foreach ($sets as $index => $raw) {
-            $set = $this->parseSet($raw, $index);
+            $set = $this->parseSet($raw, $index, $materialNames);
             $identity = $this->identity(
                 $set['system'],
                 $set['body'],
@@ -239,6 +241,7 @@ final class RhinoSpotterSeenMaterialService
     /**
      * @param mixed $raw Raw set.
      * @param int $index Set index.
+     * @param list<string> $materialNames Ordered catalogue names.
      * @return array{
      *   index: int,
      *   system: string,
@@ -248,8 +251,11 @@ final class RhinoSpotterSeenMaterialService
      *   saved_at: \DateTimeImmutable
      * }
      */
-    private function parseSet(mixed $raw, int $index): array
-    {
+    private function parseSet(
+        mixed $raw,
+        int $index,
+        array $materialNames,
+    ): array {
         if (!is_array($raw) || array_is_list($raw)) {
             throw new InvalidUploadException(
                 $index,
@@ -290,8 +296,9 @@ final class RhinoSpotterSeenMaterialService
                 'The materials field shall be an array.',
             );
         }
-        $materials = $this->catalogue->validSelection(
+        $materials = $this->catalogue->validSelectionFromNames(
             $raw['materials'],
+            $materialNames,
         );
         if ($materials === null) {
             throw new InvalidUploadException(

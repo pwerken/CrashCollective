@@ -59,13 +59,6 @@ class MaterialsTable extends Table
         );
         $rules->add(
             $rules->isUnique(
-                ['abbreviation'],
-                'This material abbreviation already exists.',
-            ),
-            'unique_abbreviation',
-        );
-        $rules->add(
-            $rules->isUnique(
                 ['sort_order'],
                 'This material sort order already exists.',
             ),
@@ -97,6 +90,20 @@ class MaterialsTable extends Table
      */
     public function validSelection(array $names): ?array
     {
+        return $this->validSelectionFromNames($names, $this->names());
+    }
+
+    /**
+     * Validate a selection from a previously loaded catalogue.
+     *
+     * @param list<mixed> $names Submitted material names.
+     * @param list<string> $ordered Ordered catalogue names.
+     * @return list<string>|null Null when values are invalid or duplicated.
+     */
+    public function validSelectionFromNames(
+        array $names,
+        array $ordered,
+    ): ?array {
         if (!array_is_list($names)) {
             return null;
         }
@@ -107,7 +114,6 @@ class MaterialsTable extends Table
             }
             $selection[$name] = true;
         }
-        $ordered = $this->names();
         foreach (array_keys($selection) as $name) {
             if (!in_array($name, $ordered, true)) {
                 return null;

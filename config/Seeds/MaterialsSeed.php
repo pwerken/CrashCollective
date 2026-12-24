@@ -61,7 +61,7 @@ class MaterialsSeed extends BaseSeed
             $values,
             array_keys($values),
         ));
-        $this->table('materials')->insertOrSkip($rows)->save();
+        $this->table('materials')->insert($rows)->save();
     }
 
     /**
@@ -69,6 +69,6 @@ class MaterialsSeed extends BaseSeed
      */
     public function isIdempotent(): bool
     {
-        return true;
+        return false;
     }
 }

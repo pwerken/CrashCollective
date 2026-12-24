@@ -21,10 +21,6 @@ class CreateMaterials extends BaseMigration
                 'name' => 'materials_name_unique',
                 'unique' => true,
             ])
-            ->addIndex(['abbreviation'], [
-                'name' => 'materials_abbreviation_unique',
-                'unique' => true,
-            ])
             ->addIndex(['sort_order'], [
                 'name' => 'materials_sort_order_unique',
                 'unique' => true,
