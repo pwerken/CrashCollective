@@ -22,14 +22,6 @@ Do not move domain workflow rules into controllers, entities, middleware, or fro
 
 Table classes own ORM associations, validation, queries, and model events. Entity classes represent records. Services coordinate cross-record workflows. Integration classes isolate external protocols.
 
-## Temporary classes
-
-Mark a placeholder directly in its class PHPDoc. State that it is temporary, name the future responsibility, define what remains outside its boundary, and identify the milestone that permits implementation.
-
-Do not keep a placeholder inventory in this README. A placeholder shall not contain behavior, constructor dependencies, or framework wiring before implementation starts. Remove or merge it when CakePHP or an existing application class already owns the planned role.
-
-Do not create placeholder wrappers for framework pagination, validation, response envelopes, CSRF, or ORM marshalling.
-
 For project-wide architecture and deployment decisions, see [docs/design/architecture.md](../docs/design/architecture.md). For confirmed product behavior, see [docs/requirements.md](../docs/requirements.md).
 
 
