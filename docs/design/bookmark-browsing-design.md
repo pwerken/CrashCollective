@@ -8,4 +8,3 @@
 - Browse by system, body, and the `location` stored on deposits. Present numbered deposit locations as list views. Use `location = 0` as an unassigned bucket. Deposit locations are values on deposits, not separate domain records.
 - Use typed fields for filtering and preserve the original uploaded payload for display of other supported fields.
 - Keep personal bookmarks and each crash's independent bookmark collection distinguishable in the website, even if RhinoSpotter merges matching downloads locally.
-
