@@ -44,7 +44,8 @@ class AccountsTable extends Table
             ->requirePresence('frontier_subject', 'create')
             ->allowEmptyString('commander_display_name')
             ->maxLength('commander_display_name', 255)
-            ->boolean('plugin_downloads_enabled');
+            ->boolean('plugin_downloads_enabled')
+            ->boolean('is_admin');
     }
 
     /**
