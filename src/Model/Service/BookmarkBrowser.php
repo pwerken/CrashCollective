@@ -31,6 +31,7 @@ final class BookmarkBrowser
      *     crash_count: int,
      *     latest_received_at: string|null,
      *     plugin_key_active: bool,
+     *     pending_deposit_count?: int,
      *     recent_bookmarks: list<array<string, bool|float|int|string|null>>
      * }
      */
@@ -71,7 +72,13 @@ final class BookmarkBrowser
             $recent,
         ));
 
-        return [
+        /** @var \App\Model\Table\PendingSourceDepositsTable $pending */
+        $pending = TableRegistry::getTableLocator()
+            ->get('PendingSourceDeposits');
+        $pendingDepositCount = $pending->find()
+            ->where(['account_id' => $accountId])
+            ->count();
+        $overview = [
             'bookmark_count' => $bookmarkCount,
             'system_count' => $systems,
             'crash_count' => $crashCount,
@@ -80,6 +87,11 @@ final class BookmarkBrowser
             'plugin_downloads_enabled' => (bool)$account->plugin_downloads_enabled,
             'recent_bookmarks' => $recentBookmarks,
         ];
+        if ($pendingDepositCount > 0) {
+            $overview['pending_deposit_count'] = $pendingDepositCount;
+        }
+
+        return $overview;
     }
 
     /**

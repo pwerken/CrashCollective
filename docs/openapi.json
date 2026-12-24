@@ -2232,7 +2232,8 @@
         "required": [
           "id",
           "commander_display_name",
-          "plugin_downloads_enabled"
+          "plugin_downloads_enabled",
+          "is_admin"
         ],
         "additionalProperties": false,
         "properties": {
@@ -2248,6 +2249,9 @@
             "maxLength": 255
           },
           "plugin_downloads_enabled": {
+            "type": "boolean"
+          },
+          "is_admin": {
             "type": "boolean"
           }
         }

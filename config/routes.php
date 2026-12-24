@@ -164,6 +164,30 @@ return function (RouteBuilder $routes): void {
                 'controller' => 'PluginAccessKeys',
                 'action' => 'delete',
             ]);
+            $v1->get('/account/pending-uploads', [
+                'controller' => 'PendingUploads',
+                'action' => 'index',
+            ]);
+            $v1->delete('/account/pending-uploads/{id}', [
+                'controller' => 'PendingUploads',
+                'action' => 'delete',
+            ])->setPass(['id']);
+            $v1->get('/admin/queue', [
+                'controller' => 'Admin',
+                'action' => 'queue',
+            ]);
+            $v1->get('/admin/pending-uploads', [
+                'controller' => 'Admin',
+                'action' => 'pending',
+            ]);
+            $v1->post('/admin/pending-uploads/{id}/retry', [
+                'controller' => 'Admin',
+                'action' => 'retry',
+            ])->setPass(['id']);
+            $v1->delete('/admin/pending-uploads/{id}', [
+                'controller' => 'Admin',
+                'action' => 'remove',
+            ])->setPass(['id']);
         });
     });
 
@@ -188,4 +212,5 @@ return function (RouteBuilder $routes): void {
     $routes->get('/bookmarks', ['controller' => 'Spa', 'action' => 'index']);
     $routes->get('/crashes', ['controller' => 'Spa', 'action' => 'index']);
     $routes->get('/account', ['controller' => 'Spa', 'action' => 'index']);
+    $routes->get('/admin', ['controller' => 'Spa', 'action' => 'index']);
 };

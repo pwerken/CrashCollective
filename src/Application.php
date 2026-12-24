@@ -27,8 +27,10 @@ use App\Model\Service\CrashMembershipManager;
 use App\Model\Service\CrashOwnershipManager;
 use App\Model\Service\FrontierAccountService;
 use App\Model\Service\PluginKeyManager;
+use App\Model\Service\PendingUploadManager;
 use App\Model\Service\RhinoSpotterUploadService;
 use App\Model\Service\SourceBookmarkRemover;
+use App\Model\Service\SpanshJobQueue;
 use App\Model\Service\SpanshJobWorker;
 use App\Startup\ContainerStartupCoordinator;
 use Authentication\AuthenticationService;
@@ -206,6 +208,9 @@ class Application extends BaseApplication implements
         $container->add(CrashMembershipManager::class);
         $container->add(CrashOwnershipManager::class);
         $container->add(PluginKeyManager::class);
+        $container->add(SpanshJobQueue::class);
+        $container->add(PendingUploadManager::class)
+            ->addArgument(SpanshJobQueue::class);
         $container->add(RhinoSpotterUploadService::class);
         $container->add(SourceBookmarkRemover::class);
         $container->add(ContainerStartupCoordinator::class);
