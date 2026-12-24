@@ -16,11 +16,19 @@ Use CakePHP conventions before adding application abstractions:
 
 `Application.php` is the composition root. It loads plugins, configures middleware, and registers services for controllers, commands, tasks, and tests.
 
+## Framework use
+
+Do not implement behavior that CakePHP already provides. Use framework conventions and APIs for entity creation, marshalling, persistence, transactions, validation, and request or response handling.
+
+Add custom code only when the product requires behavior that the framework does not provide or the framework behavior is not safe for the product. Check the installed CakePHP version and plugins before choosing an extension point.
+
 ## Boundaries
 
 Do not move domain workflow rules into controllers, entities, middleware, or frontend code. Do not add repository wrappers around one Table. Keep operations that share a transaction in one use-case operation.
 
 Table classes own ORM associations, validation, queries, and model events. Entity classes represent records. Services coordinate cross-record workflows. Integration classes isolate external protocols.
+
+Use the Authentication and Authorization components for browser identity and resource policy checks. Keep ORM access on Tables, validation on Tables, and reusable service injection in the CakePHP container. Do not add repository wrappers around one Table.
 
 For project-wide architecture and deployment decisions, see [docs/design/architecture.md](../docs/design/architecture.md). For confirmed product behavior, see [functional requirements](../docs/requirements/README.md).
 

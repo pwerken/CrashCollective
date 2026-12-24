@@ -34,7 +34,7 @@ The plugin API and website should use the same authorization and domain rules. I
 
 ## Code organization
 
-Code ownership, folder responsibilities, and placeholder rules live beside the application code in [src/README.md](../../src/README.md). The [logical model](../../src/Model/README.md) lives with the model layer.
+Code ownership and folder responsibilities live beside the application code in [src/README.md](../../src/README.md). The [logical model](../../src/Model/README.md) lives with the model layer.
 
 Pending uploads are operational staging records. They remain outside bookmark browsing, sharing, matching, and plugin-feed publication until identity resolution promotes them to source deposits. A failed pending row requires explicit player action before another job is queued.
 

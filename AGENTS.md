@@ -18,6 +18,12 @@
 ## Decision checks
 
 - If a requested change appears to conflict with established best practices, default behavior, or framework guidance, pause and ask the user to confirm before proceeding. Briefly explain the conflict and the standard alternative.
+- Check the installed CakePHP version and plugins before choosing a framework extension point.
+- Keep authorization enforcement enabled. Every action shall authorize a resource or explicitly skip authorization for an intentional public or account-self-scoped operation.
+- Let Table validation own persisted field rules. Let controllers own request envelopes, HTTP translation, and field-specific error responses.
+- Inject reusable services into controller actions and commands through the CakePHP container.
+- Use CakePHP fixtures for stable shared test data.
+- Run a read-only CakePHP architecture review after major framework or plugin upgrades and after new cross-cutting controller, identity, authorization, validation, or test-data patterns.
 
 ## Implementation workflow
 
@@ -26,6 +32,7 @@
 - Rebase the feature branch onto `main` before you merge it. Merge with fast-forward only.
 - Delete a feature branch after it is merged into `main`.
 - Follow the Conventional Commits 1.0.0 specification for all commit messages.
+- Run `composer check` before work is complete. It covers PHP tests, coding standards, Vue checks, and the production frontend build.
 
 ## Requirements writing
 
