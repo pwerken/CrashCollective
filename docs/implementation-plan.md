@@ -11,7 +11,7 @@ The container deployment in milestone 11 is the first public release. Milestone 
 ## Implementation progress
 
 - Current milestone: 8. Location commodities.
-- Next target: 8.1 Commodity catalogue.
+- Next target: 8.2 Private commodities.
 - [x] Publish the browser API contract as an OpenAPI document before implementing real account behavior in milestone 5. Define request and response schemas, validation errors, authentication, and status codes from the [browser API contract](../src/Controller/Api/V1/README.md).
 
 Mark a target complete only after its check passes. Mark a milestone complete only after its exit check passes. Update the current milestone and next target as work progresses.
@@ -123,7 +123,7 @@ This milestone delivers a demoable upload and download loop for one test account
 
 ## 8. Location commodities
 
-1. [ ] **Seen-material contract and commodity catalogue:** Define the RhinoSpotter 8.7.3 `seen_owner` upload and download protocol. Support the advertised feature only after this synchronization flow is complete. Add the planet-type commodity catalogue and shared multi-select validation. Each upload set shall contain only `system`, `body`, integer `location`, the complete `materials` list, and `saved_at`.
+1. [x] **Seen-material contract and commodity catalogue:** Define the RhinoSpotter 8.7.3 `seen_owner` upload and download protocol. Support the advertised feature only after this synchronization flow is complete. Add the planet-type commodity catalogue and shared multi-select validation. Each upload set shall contain only `system`, `body`, integer `location`, the complete `materials` list, and `saved_at`.
    **Check:** Protocol fixtures cover 50-set batches, feature discovery, complete replacement, `materials: []`, stale update rejection, and unsupported catalogue values.
 2. [ ] **Private commodities:** Add private commodity records to browsing and scouting. Apply RhinoSpotter seen-material uploads as complete replacements of the authenticated player's private set. Keep plugin uploads separate from website crash contributions.
    **Check:** Website and RhinoSpotter updates replace the player's private set, `materials: []` removes it, and private records remain visible only to the owner.
