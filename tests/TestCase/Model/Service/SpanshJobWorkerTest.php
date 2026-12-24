@@ -135,6 +135,96 @@ class SpanshJobWorkerTest extends TestCase
         );
     }
 
+    public function testNewerUploadReplacesFailedPendingStateAndReusesJob(): void
+    {
+        $account = $this->account();
+        $service = new RhinoSpotterUploadService();
+        $service->upload($account, [$this->incompleteDeposit()]);
+        $pendingTable = $this->getTableLocator()
+            ->get('PendingSourceDeposits');
+        /** @var \App\Model\Entity\PendingSourceDeposit $pending */
+        $pending = $pendingTable->find()->firstOrFail();
+        $pendingTable->patchEntity($pending, [
+            'status' => 'failed',
+            'last_error' => 'Previous failure.',
+            'resolution_attempts' => 3,
+        ]);
+        $pendingTable->saveOrFail($pending);
+        $replacement = $this->incompleteDeposit();
+        $replacement['material'] = 'Alexandrite';
+        $replacement['updated_at'] = '2026-12-23 20:01:00';
+
+        $service->upload($account, [$replacement]);
+
+        $stored = $pendingTable->find()->firstOrFail();
+        $this->assertSame('pending', $stored->status);
+        $this->assertNull($stored->last_error);
+        $this->assertSame(0, $stored->resolution_attempts);
+        $this->assertSame(
+            'Alexandrite',
+            json_decode(
+                (string)$stored->payload_snapshot,
+                true,
+                512,
+                JSON_THROW_ON_ERROR,
+            )['material'],
+        );
+        $this->assertSame(1, $this->rowCount('queued_jobs'));
+    }
+
+    public function testNewerUploadQueuesChangedSystemForSamePendingId(): void
+    {
+        $account = $this->account();
+        $service = new RhinoSpotterUploadService();
+        $service->upload($account, [$this->incompleteDeposit()]);
+        $replacement = $this->incompleteDeposit();
+        $replacement['system_address'] = 999999;
+        $replacement['system'] = 'Replacement System';
+        $replacement['body'] = 'Replacement Body';
+        $replacement['body_id'] = 99;
+        $replacement['updated_at'] = '2026-12-23 20:01:00';
+
+        $service->upload($account, [$replacement]);
+
+        /** @var \App\Model\Entity\PendingSourceDeposit $stored */
+        $stored = $this->getTableLocator()
+            ->get('PendingSourceDeposits')
+            ->find()
+            ->firstOrFail();
+        $this->assertSame(999999, $stored->system_address);
+        $this->assertSame('Replacement System', $stored->system_name);
+        $this->assertSame(2, $this->rowCount('queued_jobs'));
+    }
+
+    public function testOlderPendingUploadDoesNotReplaceNewerState(): void
+    {
+        $account = $this->account();
+        $service = new RhinoSpotterUploadService();
+        $deposit = $this->incompleteDeposit();
+        $deposit['updated_at'] = '2026-12-23 20:02:00';
+        $deposit['material'] = 'Bromellite';
+        $service->upload($account, [$deposit]);
+        $older = $this->incompleteDeposit();
+        $older['material'] = 'Monazite';
+        $older['updated_at'] = '2026-12-23 20:01:00';
+
+        $service->upload($account, [$older]);
+
+        /** @var \App\Model\Entity\PendingSourceDeposit $stored */
+        $stored = $this->getTableLocator()
+            ->get('PendingSourceDeposits')
+            ->find()
+            ->firstOrFail();
+        $payload = json_decode(
+            (string)$stored->payload_snapshot,
+            true,
+            512,
+            JSON_THROW_ON_ERROR,
+        );
+        $this->assertSame('Bromellite', $payload['material']);
+        $this->assertSame(1, $this->rowCount('queued_jobs'));
+    }
+
     public function testOneUnresolvedBodyDoesNotBlockAnotherPendingUpload(): void
     {
         $account = $this->account();

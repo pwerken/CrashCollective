@@ -305,31 +305,79 @@ final class RhinoSpotterUploadService
                                     $uploadedDeposit->plugin_deposit_id,
                             ])
                             ->first();
+                        $storedSource = $this->deposits->findSource(
+                            (int)$uploadedDeposit->account_id,
+                            (int)$uploadedDeposit->plugin_deposit_id,
+                        );
                         if (
-                            $storedPending !== null
-                            && $this->isOlder(
-                                $uploadedDeposit,
-                                $storedPending,
+                            (
+                                $storedPending !== null
+                                && $this->isOlder(
+                                    $uploadedDeposit,
+                                    $storedPending,
+                                )
+                            )
+                            || (
+                                $storedSource !== null
+                                && $this->isOlder(
+                                    $uploadedDeposit,
+                                    $storedSource,
+                                )
                             )
                         ) {
                             continue;
                         }
                         if ($storedPending === null) {
-                            $queueIdentityJob = true;
                             $storedPending = $uploadedDeposit;
                         } else {
-                            $queueIdentityJob = $storedPending->status === 'failed';
                             $this->pending->patchEntity(
                                 $storedPending,
-                                $uploadedDeposit->toArray(),
+                                $uploadedDeposit->toArray() + [
+                                    'last_error' => null,
+                                ],
                             );
+                            $storedPending->last_error = null;
+                            $storedPending->status = 'pending';
+                            $storedPending->resolution_attempts = 0;
                         }
                         $storedPending = $this->pending->saveOrFail(
                             $storedPending,
                         );
-                        if ($queueIdentityJob) {
-                            $this->spanshJobs->pendingSystem($storedPending);
+                        $this->spanshJobs->pendingSystem($storedPending);
+                        continue;
+                    }
+                    $storedDeposit = $this->deposits->findSource(
+                        (int)$uploadedDeposit->account_id,
+                        (int)$uploadedDeposit->plugin_deposit_id,
+                    );
+                    $storedPending = $this->pending->find()
+                        ->where([
+                            'account_id' => $uploadedDeposit->account_id,
+                            'plugin_deposit_id' =>
+                                $uploadedDeposit->plugin_deposit_id,
+                        ])
+                        ->first();
+                    if (
+                        (
+                            $storedPending !== null
+                            && $this->isOlder(
+                                $uploadedDeposit,
+                                $storedPending,
+                            )
+                        )
+                        || (
+                            $storedDeposit !== null
+                            && $this->isOlder(
+                                $uploadedDeposit,
+                                $storedDeposit,
+                            )
+                        )
+                    ) {
+                        if ($storedDeposit !== null) {
+                            $storedSources[(int)$storedDeposit->id] =
+                                $storedDeposit;
                         }
+
                         continue;
                     }
                     $this->pending->deleteAll([
@@ -337,15 +385,6 @@ final class RhinoSpotterUploadService
                         'plugin_deposit_id' =>
                             $uploadedDeposit->plugin_deposit_id,
                     ]);
-                    $storedDeposit = $this->deposits->findSource(
-                        (int)$uploadedDeposit->account_id,
-                        (int)$uploadedDeposit->plugin_deposit_id,
-                    );
-                    if ($storedDeposit !== null && $this->isOlder($uploadedDeposit, $storedDeposit)) {
-                        $storedSources[(int)$storedDeposit->id] = $storedDeposit;
-
-                        continue;
-                    }
 
                     $storedBody = $this->bodies->storeUploadBody($upload['body']);
                     if ($storedDeposit === null) {
