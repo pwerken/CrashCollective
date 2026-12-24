@@ -123,16 +123,16 @@ This milestone delivers a demoable upload and download loop for one test account
 
 ## 8. Location commodities
 
-1. [ ] **Commodity catalogue:** Add the planet-type catalogue and shared multi-select validation.
-   **Check:** Catalogue validation tests reject unsupported values.
-2. [ ] **Private commodities:** Add private commodity records to browsing and scouting. Synchronize the complete set with RhinoSpotter 9.0.0 seen-material uploads and downloads.
-   **Check:** Website and RhinoSpotter updates replace the owner's private set, empty sets remove it, and private records remain visible only to their owner.
-3. [ ] **Crash commodity union:** Add shared commodity records, moderator controls, contributor anonymization, and authorized RhinoSpotter seen-material downloads. Define the plugin mapping for records from multiple crashes before implementation.
-   **Check:** Crash members see the correct union, RhinoSpotter receives only authorized data, and non-moderators cannot change restricted records.
+1. [ ] **Seen-material contract and commodity catalogue:** Define the RhinoSpotter 8.7.3 `seen_owner` upload and download protocol. Support the advertised feature only after this synchronization flow is complete. Add the planet-type commodity catalogue and shared multi-select validation. Each upload set shall contain only `system`, `body`, integer `location`, the complete `materials` list, and `saved_at`.
+   **Check:** Protocol fixtures cover 50-set batches, feature discovery, complete replacement, `materials: []`, stale update rejection, and unsupported catalogue values.
+2. [ ] **Private commodities:** Add private commodity records to browsing and scouting. Apply RhinoSpotter seen-material uploads as complete replacements of the authenticated player's private set. Keep plugin uploads separate from website crash contributions.
+   **Check:** Website and RhinoSpotter updates replace the player's private set, `materials: []` removes it, and private records remain visible only to the owner.
+3. [ ] **Crash commodity union and plugin projection:** Add shared commodity records, moderator controls, and contributor anonymization. Return one deduplicated, authorized RhinoSpotter download set per system, body, and numbered location. This set shall union the player's private set and all current crash unions. Do not encode a crash ID because the plugin has no crash identity and must receive one material set for a location.
+   **Check:** Crash members see the correct union, RhinoSpotter receives no unauthorized or duplicate data, and non-moderators cannot change restricted records.
 4. [ ] **Scouting summary:** Show known counts, locations, deposits, body metadata, and commodity-record presence.
    **Check:** Scouting tests aggregate only authorized data.
 
-- [ ] **Exit check:** private and shared commodity data passes validation, website and RhinoSpotter synchronization, privacy, union, moderator, anonymization, and scouting tests.
+- [ ] **Exit check:** private and shared commodity data passes RhinoSpotter 8.7.3 contract, validation, replacement, deletion, privacy, authorized-union, moderator, anonymization, pagination, and scouting tests.
 
 ## 9. Team coverage maps
 
