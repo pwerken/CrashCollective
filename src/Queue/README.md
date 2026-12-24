@@ -6,3 +6,7 @@ Tasks read the plugin payload, obtain application services through the container
 
 Model code creates and deduplicates jobs through `SpanshJobQueue`. Provider and database failures remain terminal. A completed run with unresolved identities or incomplete metadata reports an `incomplete` result.
 
+Store queued jobs in the configured relational database. Do not add a separate queue service.
+
+The deployment starts the worker with `bin/cake queue run` and supervises its process. Process management remains in the [operations documentation](../../docs/operations/README.md).
+
