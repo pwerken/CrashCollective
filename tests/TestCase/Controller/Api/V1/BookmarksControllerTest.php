@@ -108,6 +108,7 @@ class BookmarksControllerTest extends TestCase
             123456,
             987654,
             10491,
+            10492,
         ]]);
         $connection->delete('accounts', ['frontier_subject IN' => [
             self::ACCOUNT_SUBJECT,
@@ -450,6 +451,37 @@ class BookmarksControllerTest extends TestCase
             array_column($this->responseBody()['data'], 'system_name'),
         );
         $this->assertContractResponse('/systems', 'get', 200);
+    }
+
+    public function testMaterialSystemFilterEscapesLikeWildcards(): void
+    {
+        $bodyId = $this->createHierarchyBody(
+            'browser-hierarchy-seen-literal',
+            10492,
+            'Seen 100%_System',
+            9,
+            'Seen Wildcard Body',
+        );
+        ConnectionManager::get('test')->insert('location_materials', [
+            'account_id' => $this->accountId(self::ACCOUNT_SUBJECT),
+            'body_record_id' => $bodyId,
+            'location_key' => 1,
+            'material_key' => 'Gold',
+            'material' => 'Gold',
+            'saved_at' => date('Y-m-d H:i:s'),
+            'revision' => 1,
+            'deleted' => 0,
+            'created_at' => date('Y-m-d H:i:s'),
+            'updated_at' => date('Y-m-d H:i:s'),
+        ]);
+
+        $this->get('/api/v1/systems?query=' . urlencode('100%_'));
+
+        $this->assertResponseOk();
+        $this->assertSame(
+            ['Seen 100%_System'],
+            array_column($this->responseBody()['data'], 'system_name'),
+        );
     }
 
     public function testCollectionDoesNotReturnAnotherAccountsMatchingBookmark(): void

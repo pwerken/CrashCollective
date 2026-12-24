@@ -731,6 +731,34 @@ class SubmitControllerTest extends TestCase
         $this->assertSame('invalid_seen', $response['error']['code']);
     }
 
+    public function testSeenMaterialUploadReportsStaleSetsAsSkipped(): void
+    {
+        $deposit = $this->fixtureDeposit();
+        $this->upload([$deposit]);
+        $this->assertResponseOk();
+        $set = [
+            'system' => $deposit['system'],
+            'body' => $deposit['body'],
+            'location' => (int)$deposit['location'],
+            'materials' => ['Gold'],
+            'saved_at' => '2026-12-24T21:00:00+00:00',
+        ];
+        $this->uploadSeen([$set]);
+        $this->assertResponseOk();
+        $this->uploadSeen([array_replace($set, [
+            'saved_at' => '2026-12-24T20:59:59+00:00',
+        ])]);
+
+        $this->assertResponseOk();
+        $response = json_decode(
+            (string)$this->_response->getBody(),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        );
+        $this->assertSame(0, $response['seen_counts']['uploaded']);
+        $this->assertSame(1, $response['seen_counts']['skipped']);
+    }
+
     public function testDisabledDownloadsPauseFeedWithoutSkippingEvents(): void
     {
         $this->upload([$this->numberedFixtureDeposits(1)[0]]);

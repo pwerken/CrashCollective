@@ -7,6 +7,7 @@ use App\Model\Entity\Account;
 use App\Model\Entity\Deposit;
 use App\Model\Exception\InvalidBookmarkCursorException;
 use Cake\Chronos\Chronos;
+use Cake\Database\Expression\QueryExpression;
 use Cake\ORM\Query\SelectQuery;
 use Cake\ORM\TableRegistry;
 use DateTimeInterface;
@@ -522,8 +523,25 @@ final class BookmarkBrowser
             ]);
         }
         if (isset($filters['system_name'])) {
-            $query->where(['Systems.name LIKE' =>
-                '%' . $filters['system_name'] . '%']);
+            $search = '%' . mb_strtolower(
+                str_replace(
+                    ['!', '%', '_'],
+                    ['!!', '!%', '!_'],
+                    (string)$filters['system_name'],
+                ),
+            ) . '%';
+            $query->where(
+                static function (
+                    QueryExpression $expression,
+                    SelectQuery $select,
+                ) use ($search): QueryExpression {
+                    $select->bind(':material_system_search', $search, 'string');
+
+                    return $expression->add(
+                        "LOWER(Systems.name) LIKE :material_system_search ESCAPE '!'",
+                    );
+                },
+            );
         }
         if (isset($filters['body_id'])) {
             $query->where(['Bodies.body_id' => $filters['body_id']]);

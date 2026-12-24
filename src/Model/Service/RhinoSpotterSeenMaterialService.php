@@ -61,6 +61,7 @@ final class RhinoSpotterSeenMaterialService
         $this->materials->getConnection()->transactional(
             function () use ($account, $parsed, &$result): void {
                 foreach ($parsed as $set) {
+                    $this->lockAccountForMaterialWrite($account);
                     $body = $this->knownBody($set);
                     if ($body === null) {
                         $this->storePending($account, $set);
@@ -345,6 +346,30 @@ final class RhinoSpotterSeenMaterialService
         Body $body,
         array $set,
     ): bool {
+        $pending = $this->pending->find()
+            ->where([
+                'account_id' => $account->id,
+                'system_name' => $set['system'],
+                'body_name' => $set['body'],
+                'location_key' => $set['location'],
+            ])
+            ->first();
+        if (
+            $pending instanceof PendingLocationMaterial
+            && $set['saved_at'] < $pending->saved_at
+        ) {
+            return false;
+        }
+        if (
+            $pending instanceof PendingLocationMaterial
+            && $set['saved_at'] == $pending->saved_at
+            && $set['materials'] !== $this->pendingMaterials($pending)
+        ) {
+            throw new InvalidUploadException(
+                $set['index'],
+                'A different seen set has the same saved_at value.',
+            );
+        }
         $rows = $this->materials->find()
             ->where([
                 'account_id' => $account->id,
@@ -657,6 +682,19 @@ final class RhinoSpotterSeenMaterialService
                 'The saved_at field shall be an ISO 8601 timestamp.',
             );
         }
+        $errors = DateTimeImmutable::getLastErrors();
+        if (
+            is_array($errors)
+            && (
+                $errors['warning_count'] > 0
+                || $errors['error_count'] > 0
+            )
+        ) {
+            throw new InvalidUploadException(
+                $index,
+                'The saved_at field shall be a valid ISO 8601 timestamp.',
+            );
+        }
         if ($date->getOffset() !== 0) {
             throw new InvalidUploadException(
                 $index,
@@ -665,6 +703,27 @@ final class RhinoSpotterSeenMaterialService
         }
 
         return $date->setTimezone(new DateTimeZone('UTC'));
+    }
+
+    /**
+     * Serialize material changes for one account before comparing state.
+     *
+     * @param \App\Model\Entity\Account $account Account.
+     * @return void
+     */
+    private function lockAccountForMaterialWrite(Account $account): void
+    {
+        /** @var \App\Model\Table\AccountsTable $accounts */
+        $accounts = TableRegistry::getTableLocator()->get('Accounts');
+        $updated = $accounts->updateAll(
+            ['updated_at' => Chronos::now()],
+            ['id' => $account->id],
+        );
+        if ($updated !== 1) {
+            throw new LogicException(
+                'The location material account does not exist.',
+            );
+        }
     }
 
     /**

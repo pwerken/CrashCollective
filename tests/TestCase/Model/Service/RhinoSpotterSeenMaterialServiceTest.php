@@ -126,6 +126,44 @@ class RhinoSpotterSeenMaterialServiceTest extends TestCase
         );
     }
 
+    public function testOlderKnownRetryCannotReplaceNewerPendingSet(): void
+    {
+        $service = new RhinoSpotterSeenMaterialService();
+        $account = $this->account();
+        $pending = $this->set([
+            'body' => 'Later Known Body',
+            'materials' => ['Platinum'],
+            'saved_at' => '2026-12-24T21:02:00+00:00',
+        ]);
+        $service->upload($account, [$pending]);
+        ConnectionManager::get('test')->insert('bodies', [
+            'identity_key' => hash('sha256', 'later-known-body'),
+            'system_address' => self::SYSTEM_ADDRESS,
+            'body_id' => 19,
+            'body' => 'Later Known Body',
+            'radius' => 1_500_000.0,
+            'planet_type' => 'Metal rich body',
+            'location_count' => 10,
+        ]);
+
+        $result = $service->upload($account, [
+            array_replace($pending, [
+                'materials' => ['Gold'],
+                'saved_at' => '2026-12-24T21:01:00+00:00',
+            ]),
+        ]);
+
+        $this->assertSame(0, $result['accepted']);
+        $this->assertSame(1, $result['skipped']);
+        $this->assertSame(
+            1,
+            $this->getTableLocator()->get('PendingLocationMaterials')
+                ->find()
+                ->where(['body_name' => 'Later Known Body'])
+                ->count(),
+        );
+    }
+
     public function testNewerRepopulationDeactivatesEmptyMarker(): void
     {
         $service = new RhinoSpotterSeenMaterialService();
@@ -331,6 +369,13 @@ class RhinoSpotterSeenMaterialServiceTest extends TestCase
                     ['saved_at' => '2026-12-24T22:00:00+01:00'],
                 ),
                 'shall use UTC',
+            ],
+            'invalid calendar date' => [
+                array_replace(
+                    $valid,
+                    ['saved_at' => '2026-02-30T21:00:00+00:00'],
+                ),
+                'valid ISO 8601',
             ],
         ];
     }

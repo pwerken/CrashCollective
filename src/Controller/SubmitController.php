@@ -141,8 +141,8 @@ class SubmitController extends AppController
                 'deposits' => [],
                 'more' => false,
                 'seen_counts' => [
-                    'uploaded' => count($seen),
-                    'skipped' => 0,
+                    'uploaded' => $counts['accepted'] + $counts['pending'],
+                    'skipped' => $counts['skipped'],
                 ],
                 'seen_rev' => $seenService->currentRevision($account),
             ]);
