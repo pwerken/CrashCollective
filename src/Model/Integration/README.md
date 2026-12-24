@@ -182,7 +182,7 @@ The local map uses a flat projection. Longitude offsets are scaled by the cosine
 
 Keep HTTP details, field names, and unit conversion inside this boundary. Services and Tables consume domain entities rather than provider-specific data objects.
 
-An upload with missing system or body identity creates one system job. Resolve an addressless upload through the system-name endpoint before fetching the full dump. Fetch `GET /api/dump/<SystemAddress>` once and extract every resolvable landable body from that response.
+An upload with missing system or body identity creates one job for that pending version. The worker first checks persisted system, body, and radius data. Resolve an addressless upload through the system-name endpoint only when local data are insufficient. Fetch `GET /api/dump/<SystemAddress>` and extract every resolvable landable body from that response.
 
 Read planet type from `subType` and location count from `signals.signals["$PlanetaryMiningLocation_Name;"]`. A present integer count, including zero, is valid only with a valid planet type. Treat the count and planet type as part of the same metadata result.
 

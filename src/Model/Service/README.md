@@ -33,11 +33,13 @@ Pending uploads are operational staging records. They remain outside bookmark br
 
 A newer upload replaces the pending or failed row for the same account and plugin bookmark ID. Complete newer state removes the pending row. A normal account may remove a failed row but cannot create queue work or read job state. Administrator retry is the only website path that requeues a failed row.
 
+When a source deposit already exists, a newer upload fills missing system address, body ID, and radius from that stable source identity. This keeps the update active instead of placing it in pending state. Each accepted pending version creates its own queue job. A worker claims only the pending row ID and version in its payload. A newer replacement clears the old claim and leaves the old job unable to change the latest state.
+
 ## Spansh resolution
 
-Queue one system-level Spansh job when an upload needs missing identity data. Plugin uploads, sharing, and account deletion remain synchronous.
+Queue one Spansh job for each accepted pending version that needs missing identity data. Plugin uploads, sharing, and account deletion remain synchronous.
 
-`SpanshJobQueue` creates or reuses the active system-level task. `SpanshJobWorker` fetches one system dump, stores the canonical system and resolvable landable bodies, then resolves all pending uploads that need the system. One unresolved upload does not prevent another upload from completing.
+`SpanshJobQueue` creates or reuses the job for one pending row ID and version. `SpanshJobWorker` first checks persisted system and body data. It fetches one system dump only when local data cannot resolve the claimed version, then stores canonical data and promotes that version. One unresolved upload does not affect another pending version.
 
 Protocol details remain in [Controller](../../Controller/README.md) and [Integration](../Integration/README.md). Observable behavior remains in [functional requirements](../../../docs/requirements/README.md).
 

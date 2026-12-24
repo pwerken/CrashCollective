@@ -252,14 +252,15 @@ The allowed commodity catalogue is application data keyed by planet type; it doe
 
 ### `pending_source_deposits`
 
-- Fields: `id`, `account_id`, `plugin_deposit_id`, `payload_snapshot`, `status`, `last_error?`, `resolution_attempts`, `updated_at`, `received_at`, `created_at`
+- Fields: `id`, `account_id`, `plugin_deposit_id`, `payload_snapshot`, `status`, `processing_job_id?`, `claimed_at?`, `version`, `last_error?`, `resolution_attempts`, `updated_at`, `received_at`, `created_at`
 - Constraints: unique `(account_id, plugin_deposit_id)`. `status` is `pending` or `failed`. Pending rows are private to `account_id` and are not bookmarks, browsing rows, sharing inputs, or plugin-feed deposits. Repeated uploads replace the latest pending state according to the normal source update-order rules and reset a failed row to `pending` because the new upload is an explicit new state. A failed row is not automatically placed back on the queue. Deleting a failed row removes only the pending upload. No source deposit or feed event exists until successful resolution promotes the row.
+- `version` increments whenever a newer upload replaces the pending state. Every accepted pending version receives one queue job. The claim fields record the job that currently owns that version. A worker may change a row only while the pending ID, version, and job claim match.
 
 ### Queue jobs
 
 - `dereuromark/cakephp-queue` owns the `queued_jobs` and `queue_processes` operational tables.
-- One Spansh system task exists. Its payload stores the requested system name and, when known, its system address. The task fetches one complete system dump, stores the system and every landable body with resolvable identity and radius, writes complete scouting metadata when available, and then resolves every pending upload that needs that system.
-- Queue creation requires a referenced pending row to be `pending`; a `failed` row requires an explicit retry request. Active jobs are unique by system name.
+- One Spansh system task exists. Its payload stores one pending row ID and version plus the requested system identity. The task first checks persisted system and body identity data. It calls Spansh only when local data cannot resolve the claimed version.
+- Queue creation requires the referenced pending version to be `pending`; a `failed` row requires an explicit retry request. Jobs are unique by pending row ID and version.
 - The task uses zero automatic retries. A complete run finishes normally. A run that cannot resolve all matching pending uploads, or receives incomplete scouting metadata, completes with `incomplete` status. A request or malformed system failure is terminal and retains the job failure. Plugin reservation, completion, stale recovery, terminal failure status, and worker process state belong to the plugin.
 
 ## Cross-cutting constraints

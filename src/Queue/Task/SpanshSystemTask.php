@@ -21,7 +21,7 @@ final class SpanshSystemTask extends Task
     public function run(array $data, int $jobId): void
     {
         $complete = $this->getService(SpanshJobWorker::class)
-            ->resolveSystem($data);
+            ->resolveSystem($data, $jobId);
         if (!$complete) {
             $this->QueuedJobs->updateProgress(
                 $jobId,

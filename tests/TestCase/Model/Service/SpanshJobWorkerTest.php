@@ -11,6 +11,7 @@ use App\Model\Integration\SpanshSystemExtractor;
 use App\Model\Service\RhinoSpotterUploadService;
 use App\Model\Service\SpanshJobQueue;
 use App\Model\Service\SpanshJobWorker;
+use Cake\Chronos\Chronos;
 use Cake\Console\ConsoleIo;
 use Cake\Core\Container;
 use Cake\Datasource\ConnectionManager;
@@ -64,7 +65,7 @@ class SpanshJobWorkerTest extends TestCase
         ]);
         $job = $this->queuedJobs()->find()->firstOrFail();
 
-        $this->processOne($this->provider($this->completeDump()));
+        $this->processAll($this->provider($this->completeDump()));
 
         $processed = $this->queuedJobs()->get($job->id);
         $this->assertNotNull($processed->completed);
@@ -126,7 +127,7 @@ class SpanshJobWorkerTest extends TestCase
             [$this->incompleteDeposit(7719, 18, 'Spansh Job Body 2')],
         );
 
-        $this->assertSame(1, $this->rowCount('queued_jobs'));
+        $this->assertSame(2, $this->rowCount('queued_jobs'));
         $job = $this->queuedJobs()->find()->firstOrFail();
         $this->assertSame('SpanshSystem', $job->job_task);
         $this->assertSame(
@@ -169,7 +170,7 @@ class SpanshJobWorkerTest extends TestCase
                 JSON_THROW_ON_ERROR,
             )['material'],
         );
-        $this->assertSame(1, $this->rowCount('queued_jobs'));
+        $this->assertSame(2, $this->rowCount('queued_jobs'));
     }
 
     public function testNewerUploadQueuesChangedSystemForSamePendingId(): void
@@ -177,10 +178,16 @@ class SpanshJobWorkerTest extends TestCase
         $account = $this->account();
         $service = new RhinoSpotterUploadService();
         $service->upload($account, [$this->incompleteDeposit()]);
+        $pendingTable = $this->getTableLocator()
+            ->get('PendingSourceDeposits');
+        $claimed = $pendingTable->find()->firstOrFail();
+        $pendingTable->patchEntity($claimed, [
+            'processing_job_id' => 42,
+            'claimed_at' => Chronos::now(),
+        ]);
+        $pendingTable->saveOrFail($claimed);
         $replacement = $this->incompleteDeposit();
         $replacement['system_address'] = 999999;
-        $replacement['system'] = 'Replacement System';
-        $replacement['body'] = 'Replacement Body';
         $replacement['body_id'] = 99;
         $replacement['updated_at'] = '2026-12-23 20:01:00';
 
@@ -192,7 +199,9 @@ class SpanshJobWorkerTest extends TestCase
             ->find()
             ->firstOrFail();
         $this->assertSame(999999, $stored->system_address);
-        $this->assertSame('Replacement System', $stored->system_name);
+        $this->assertSame('Spansh Job System', $stored->system_name);
+        $this->assertNull($stored->processing_job_id);
+        $this->assertNull($stored->claimed_at);
         $this->assertSame(2, $this->rowCount('queued_jobs'));
     }
 
@@ -249,7 +258,7 @@ class SpanshJobWorkerTest extends TestCase
         $this->assertSame(1, $this->rowCount('queued_jobs'));
     }
 
-    public function testNewerPendingUploadRemovesExistingActiveSource(): void
+    public function testNewerUploadUsesExistingIdentity(): void
     {
         $account = $this->account();
         $service = new RhinoSpotterUploadService();
@@ -259,17 +268,16 @@ class SpanshJobWorkerTest extends TestCase
         $pending = $this->incompleteDeposit();
         unset($pending['system_address']);
         unset($pending['body_id']);
-        $pending['system'] = 'New Pending System';
-        $pending['body'] = 'New Pending Body';
+        unset($pending['planet_radius']);
         $pending['updated_at'] = '2026-12-23 20:01:00';
 
         $service->upload($account, [$pending]);
 
-        $this->assertSame(0, $this->accountRowCount(
+        $this->assertSame(1, $this->accountRowCount(
             'deposits',
             (int)$account->id,
         ));
-        $this->assertSame(1, $this->accountRowCount(
+        $this->assertSame(0, $this->accountRowCount(
             'pending_source_deposits',
             (int)$account->id,
         ));
@@ -279,10 +287,47 @@ class SpanshJobWorkerTest extends TestCase
             ->where(['account_id' => $account->id])
             ->orderByDesc('revision')
             ->firstOrFail();
-        $this->assertSame('deleted', $event->change_type);
+        $this->assertSame('upsert', $event->change_type);
+        $this->assertSame(0, $this->rowCount('queued_jobs'));
     }
 
-    public function testWorkerPromotesLatestReplacementInsteadOfOldSnapshot(): void
+    public function testConflictingIdentityKeepsActiveSourceAndFailsPending(): void
+    {
+        $account = $this->account();
+        $service = new RhinoSpotterUploadService();
+        $complete = $this->incompleteDeposit();
+        $complete['planet_radius'] = 1250000.0;
+        $service->upload($account, [$complete]);
+        $conflict = $complete;
+        $conflict['system_address'] = 999999;
+        $conflict['updated_at'] = '2026-12-23 20:01:00';
+
+        $service->upload($account, [$conflict]);
+
+        $this->assertSame(1, $this->accountRowCount(
+            'deposits',
+            (int)$account->id,
+        ));
+        $pending = $this->getTableLocator()
+            ->get('PendingSourceDeposits')
+            ->find()
+            ->firstOrFail();
+        $this->assertSame('failed', $pending->status);
+        $this->assertStringContainsString(
+            'system address conflicts',
+            (string)$pending->last_error,
+        );
+        $this->assertSame(0, $this->rowCount('queued_jobs'));
+        $latestEvent = $this->getTableLocator()
+            ->get('PluginFeedEvents')
+            ->find()
+            ->where(['account_id' => $account->id])
+            ->orderByDesc('revision')
+            ->firstOrFail();
+        $this->assertSame('upsert', $latestEvent->change_type);
+    }
+
+    public function testOldWorkerLeavesLatestReplacementForNewJob(): void
     {
         $account = $this->account();
         $service = new RhinoSpotterUploadService();
@@ -291,6 +336,11 @@ class SpanshJobWorkerTest extends TestCase
             ->get('PendingSourceDeposits');
         /** @var \App\Model\Entity\PendingSourceDeposit $old */
         $old = $pendingTable->find()->firstOrFail();
+        $pendingTable->patchEntity($old, [
+            'processing_job_id' => 1,
+            'claimed_at' => Chronos::now(),
+        ]);
+        $pendingTable->saveOrFail($old);
         $replacement = $this->incompleteDeposit();
         $replacement['material'] = 'Alexandrite';
         $replacement['updated_at'] = '2026-12-23 20:01:00';
@@ -308,20 +358,16 @@ class SpanshJobWorkerTest extends TestCase
             'processPendingUpload',
         );
 
-        $complete = $method->invoke($worker, $old, $system);
+        $complete = $method->invoke($worker, $old, $system, 1);
 
-        $this->assertTrue($complete);
-        $this->assertSame(0, $pendingTable->find()->count());
-        $source = $this->getTableLocator()->get('Deposits')->find()
-            ->where(['deposit_type' => 'source'])
-            ->firstOrFail();
-        $payload = json_decode(
-            (string)$source->payload_snapshot,
-            true,
-            512,
-            JSON_THROW_ON_ERROR,
-        );
-        $this->assertSame('Alexandrite', $payload['material']);
+        $this->assertFalse($complete);
+        $current = $pendingTable->find()->firstOrFail();
+        $this->assertSame(2, $current->version);
+        $this->assertSame('pending', $current->status);
+        $this->assertSame(0, $this->accountRowCount(
+            'deposits',
+            (int)$account->id,
+        ));
     }
 
     public function testStaleWorkerFailureDoesNotOverwriteReplacement(): void
@@ -335,6 +381,11 @@ class SpanshJobWorkerTest extends TestCase
             ->get('PendingSourceDeposits');
         /** @var \App\Model\Entity\PendingSourceDeposit $old */
         $old = $pendingTable->find()->firstOrFail();
+        $pendingTable->patchEntity($old, [
+            'processing_job_id' => 1,
+            'claimed_at' => Chronos::now(),
+        ]);
+        $pendingTable->saveOrFail($old);
         $replacement = $this->incompleteDeposit();
         $replacement['updated_at'] = '2026-12-23 20:01:00';
         $service->upload($account, [$replacement]);
@@ -351,13 +402,85 @@ class SpanshJobWorkerTest extends TestCase
             'processPendingUpload',
         );
 
-        $complete = $method->invoke($worker, $old, $system);
+        $complete = $method->invoke($worker, $old, $system, 1);
 
         $this->assertFalse($complete);
         $current = $pendingTable->find()->firstOrFail();
+        $this->assertSame(2, $current->version);
         $this->assertSame('pending', $current->status);
-        $this->assertNull($current->last_error);
-        $this->assertSame('Spansh Job Body', $current->body_name);
+    }
+
+    public function testWorkerRecognizesSamePayloadWithNewerReceipt(): void
+    {
+        $account = $this->account();
+        $service = new RhinoSpotterUploadService();
+        $service->upload($account, [$this->incompleteDeposit()]);
+        $pendingTable = $this->getTableLocator()
+            ->get('PendingSourceDeposits');
+        /** @var \App\Model\Entity\PendingSourceDeposit $old */
+        $old = $pendingTable->find()->firstOrFail();
+        $pendingTable->patchEntity($old, [
+            'processing_job_id' => 1,
+            'claimed_at' => Chronos::now(),
+        ]);
+        $pendingTable->saveOrFail($old);
+        $originalNow = Chronos::getTestNow();
+        $replacementTime = Chronos::instance($old->received_at)
+            ->addSeconds(1);
+        $pendingTable->updateAll([
+            'received_at' => $replacementTime,
+        ], [
+            'id' => $old->id,
+        ]);
+        Chronos::setTestNow($replacementTime);
+        $worker = new SpanshJobWorker(
+            $this->provider($this->completeDump()),
+        );
+        $system = (new SpanshSystemExtractor())->extractSystem(
+            $this->completeDump(),
+            self::SYSTEM_ADDRESS,
+            'Spansh Job System',
+        );
+        $method = new ReflectionMethod(
+            $worker,
+            'processPendingUpload',
+        );
+
+        try {
+            $complete = $method->invoke($worker, $old, $system, 1);
+        } finally {
+            Chronos::setTestNow($originalNow);
+        }
+
+        $this->assertTrue($complete);
+        $this->assertSame(0, $pendingTable->find()->count());
+    }
+
+    public function testNewerPendingUploadCreatesNewVersionAndClaim(): void
+    {
+        $account = $this->account();
+        $service = new RhinoSpotterUploadService();
+        $service->upload($account, [$this->incompleteDeposit()]);
+        $pendingTable = $this->getTableLocator()
+            ->get('PendingSourceDeposits');
+        /** @var \App\Model\Entity\PendingSourceDeposit $pending */
+        $pending = $pendingTable->find()->firstOrFail();
+        $pendingTable->patchEntity($pending, [
+            'processing_job_id' => 42,
+            'claimed_at' => Chronos::now(),
+        ]);
+        $pendingTable->saveOrFail($pending);
+        $replacement = $this->incompleteDeposit();
+        $replacement['material'] = 'Grandidierite';
+        $replacement['updated_at'] = '2026-12-23 20:01:00';
+
+        $service->upload($account, [$replacement]);
+
+        $stored = $pendingTable->find()->firstOrFail();
+        $this->assertNull($stored->processing_job_id);
+        $this->assertNull($stored->claimed_at);
+        $this->assertSame(2, $stored->version);
+        $this->assertSame(2, $this->rowCount('queued_jobs'));
     }
 
     public function testOneUnresolvedBodyDoesNotBlockAnotherPendingUpload(): void
@@ -373,7 +496,7 @@ class SpanshJobWorkerTest extends TestCase
         $dump = $this->completeDump();
         $dump['system']['bodies'][1]['radius'] = 0;
 
-        $this->processOne($this->provider($dump));
+        $this->processAll($this->provider($dump));
 
         $pending = $this->getTableLocator()->get('PendingSourceDeposits')->find()
             ->where(['account_id' => $account->id])
@@ -384,12 +507,11 @@ class SpanshJobWorkerTest extends TestCase
             'deposits',
             (int)$account->id,
         ));
-        $this->assertNotNull(
-            $this->queuedJobs()->find()->firstOrFail()->completed,
-        );
         $this->assertSame(
-            'incomplete',
-            $this->queuedJobs()->find()->firstOrFail()->status,
+            1,
+            $this->queuedJobs()->find()
+                ->where(['status' => 'incomplete'])
+                ->count(),
         );
     }
 
@@ -404,7 +526,7 @@ class SpanshJobWorkerTest extends TestCase
         unset($dump['system']['bodies'][0]['subType']);
         unset($dump['system']['bodies'][0]['signals']);
 
-        $this->processOne($this->provider($dump));
+        $this->processAll($this->provider($dump));
 
         $body = $this->getTableLocator()->get('Bodies')->find()
             ->where([
@@ -425,6 +547,46 @@ class SpanshJobWorkerTest extends TestCase
         );
     }
 
+    public function testPendingUploadUsesLocalIdentityWithoutSpanshRequest(): void
+    {
+        $worker = new SpanshJobWorker($this->provider($this->completeDump()));
+        $worker->resolveSystem([
+            'system_address' => self::SYSTEM_ADDRESS,
+            'system_name' => 'Spansh Job System',
+        ]);
+        (new RhinoSpotterUploadService())->upload(
+            $this->account(),
+            [$this->incompleteDeposit()],
+        );
+        $failure = new class implements SpanshProvider {
+            public function isEnabled(): bool
+            {
+                return true;
+            }
+
+            public function systemByAddress(int $systemAddress): ?System
+            {
+                throw new RuntimeException('Spansh should not be called.');
+            }
+
+            public function systemByName(string $systemName): ?System
+            {
+                throw new RuntimeException('Spansh should not be called.');
+            }
+        };
+
+        $this->processAll($failure);
+
+        $this->assertSame(0, $this->getTableLocator()
+            ->get('PendingSourceDeposits')
+            ->find()
+            ->count());
+        $this->assertSame(1, $this->accountRowCount(
+            'deposits',
+            (int)$this->account()->id,
+        ));
+    }
+
     public function testIncompleteResultPreservesCompleteBodyData(): void
     {
         $worker = new SpanshJobWorker($this->provider($this->completeDump()));
@@ -443,10 +605,8 @@ class SpanshJobWorkerTest extends TestCase
         $dump = $this->completeDump();
         unset($dump['system']['bodies'][0]['subType']);
         unset($dump['system']['bodies'][0]['signals']);
-        $this->pendingDeposit($this->account());
-
         $worker = new SpanshJobWorker($this->provider($dump));
-        $this->assertFalse($worker->resolveSystem($payload));
+        $this->assertTrue($worker->resolveSystem($payload));
         $after = $this->getTableLocator()->get('Bodies')->get($before->id);
 
         $this->assertSame('High metal content body', $after->planet_type);
@@ -514,7 +674,7 @@ class SpanshJobWorkerTest extends TestCase
             ],
         );
 
-        $this->processOne($this->provider($this->incompleteSystemDump()));
+        $this->processAll($this->provider($this->incompleteSystemDump()));
 
         $pending = $this->getTableLocator()->get('PendingSourceDeposits')->find()
             ->where(['account_id' => $account->id])
@@ -529,10 +689,45 @@ class SpanshJobWorkerTest extends TestCase
         $job = $this->queuedJobs()->find()->firstOrFail();
         $this->assertSame(QueuedJobsTable::STATUS_ABORTED, $job->status);
         (new SpanshJobQueue())->restorePendingIdentities();
+        $this->assertSame(2, $this->rowCount('queued_jobs'));
+    }
+
+    public function testStartupRecoveryResetsFetchedPendingJob(): void
+    {
+        $account = $this->account();
+        (new RhinoSpotterUploadService())->upload(
+            $account,
+            [$this->incompleteDeposit()],
+        );
+        $job = $this->queuedJobs()->find()->firstOrFail();
+        $this->queuedJobs()->updateAll([
+            'fetched' => Chronos::now(),
+            'attempts' => 1,
+            'workerkey' => 'dead-worker',
+        ], [
+            'id' => $job->id,
+        ]);
+        $this->getTableLocator()->get('PendingSourceDeposits')->updateAll([
+            'processing_job_id' => $job->id,
+            'claimed_at' => Chronos::now(),
+        ], []);
+
+        (new SpanshJobQueue())->restorePendingIdentities();
+
+        $recovered = $this->queuedJobs()->get($job->id);
+        $this->assertNull($recovered->fetched);
+        $this->assertSame(0, $recovered->attempts);
+        $this->assertNull($recovered->workerkey);
+        $pending = $this->getTableLocator()
+            ->get('PendingSourceDeposits')
+            ->find()
+            ->firstOrFail();
+        $this->assertNull($pending->processing_job_id);
+        $this->assertNull($pending->claimed_at);
         $this->assertSame(1, $this->rowCount('queued_jobs'));
     }
 
-    private function processOne(SpanshProvider $provider): void
+    private function processAll(SpanshProvider $provider): void
     {
         $worker = new SpanshJobWorker($provider);
         $container = new Container();
@@ -552,10 +747,10 @@ class SpanshJobWorkerTest extends TestCase
         );
         $taskConfiguration = $getTaskConfiguration->invoke($processor);
         $this->queuedJobs()->key();
-        $job = $this->queuedJobs()->requestJob($taskConfiguration);
-        $this->assertNotNull($job);
         $runJob = new ReflectionMethod($processor, 'runJob');
-        $runJob->invoke($processor, $job, 'spansh-test-worker');
+        while (($job = $this->queuedJobs()->requestJob($taskConfiguration)) !== null) {
+            $runJob->invoke($processor, $job, 'spansh-test-worker');
+        }
     }
 
     /**
@@ -610,6 +805,7 @@ class SpanshJobWorkerTest extends TestCase
                     JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION,
                 ),
                 'status' => 'pending',
+                'version' => 1,
                 'resolution_attempts' => 0,
                 'updated_at' => $deposit['updated_at'],
                 'received_at' => date('Y-m-d H:i:s'),

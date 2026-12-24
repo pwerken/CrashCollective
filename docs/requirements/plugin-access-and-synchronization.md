@@ -26,4 +26,4 @@
 
 ## 1.6 Administration
 
-- **PS-010** The system shall give site administrators a website page for sanitized Spansh job status and pending-upload operations. Only a site administrator shall inspect queue jobs or explicitly retry a failed pending upload. The system shall create or reuse one system-resolution job for that retry.
+- **PS-010** The system shall give site administrators a website page for sanitized Spansh job status and pending-upload operations. Only a site administrator shall inspect queue jobs or explicitly retry a failed pending upload. The system shall create or reuse the job for that pending state version.

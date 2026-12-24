@@ -5,6 +5,7 @@ namespace App\Model\Service;
 
 use App\Model\Entity\PendingSourceDeposit;
 use App\Model\Entity\System;
+use App\Model\Exception\PendingUploadConflictException;
 use App\Model\Integration\SpanshProvider;
 use App\Model\Table\AccountsTable;
 use App\Model\Table\BodiesTable;
@@ -12,6 +13,7 @@ use App\Model\Table\PendingSourceDepositsTable;
 use App\Model\Table\SystemsTable;
 use Cake\Chronos\Chronos;
 use Cake\ORM\TableRegistry;
+use DateTimeInterface;
 use RuntimeException;
 use Throwable;
 use UnexpectedValueException;
@@ -58,9 +60,10 @@ final class SpanshJobWorker
      * Resolve one system and all pending uploads that need it.
      *
      * @param array<string, mixed> $payload System job payload.
+     * @param int $jobId Queue job ID.
      * @return bool True when every matching pending upload has complete Spansh data.
      */
-    public function resolveSystem(array $payload): bool
+    public function resolveSystem(array $payload, int $jobId = 0): bool
     {
         $this->requireEnabled();
         $systemAddress = $this->optionalInteger(
@@ -68,8 +71,16 @@ final class SpanshJobWorker
             'system_address',
         );
         $systemName = $this->string($payload, 'system_name');
-
-        try {
+        $pendingId = $this->optionalInteger($payload, 'pending_id');
+        $version = $this->optionalInteger($payload, 'version');
+        if (
+            ($pendingId === null) !== ($version === null)
+        ) {
+            throw new UnexpectedValueException(
+                'The queue job pending identity is incomplete.',
+            );
+        }
+        if ($pendingId === null) {
             $system = $systemAddress === null
                 ? $this->provider->systemByName($systemName)
                 : $this->provider->systemByAddress($systemAddress);
@@ -80,11 +91,57 @@ final class SpanshJobWorker
             }
             $this->storeSystem($system);
 
-            return $this->processPendingUploads($system);
+            return true;
+        }
+
+        try {
+            $claimed = $this->claimPendingUploads(
+                $pendingId,
+                $version,
+                $jobId,
+            );
+            if ($claimed !== 1) {
+                return true;
+            }
+            $pending = $this->pending->find()
+                ->where([
+                    'id' => $pendingId,
+                    'version' => $version,
+                    'status' => 'pending',
+                    'processing_job_id' => $jobId,
+                ])
+                ->first();
+            if ($pending instanceof PendingSourceDeposit) {
+                $localSystem = $this->localSystem($pending);
+                if ($localSystem !== null) {
+                    return $this->processPendingUpload(
+                        $pending,
+                        $localSystem,
+                        $jobId,
+                    );
+                }
+            }
+            $system = $systemAddress === null
+                ? $this->provider->systemByName($systemName)
+                : $this->provider->systemByAddress($systemAddress);
+            if ($system === null) {
+                throw new UnexpectedValueException(
+                    'Spansh did not return complete system data.',
+                );
+            }
+            $this->storeSystem($system);
+            $this->claimPendingUploads(
+                $pendingId,
+                $version,
+                $jobId,
+            );
+
+            return $this->processPendingUploads($system, $jobId);
         } catch (Throwable $exception) {
             $this->failMatchingPending(
-                $systemAddress,
-                $systemName,
+                $pendingId,
+                $version,
+                $jobId,
                 $this->failureMessage($exception),
             );
 
@@ -128,22 +185,26 @@ final class SpanshJobWorker
      */
     private function processPendingUploads(
         System $system,
+        int $jobId,
     ): bool {
         $complete = true;
         $pendingUploads = $this->pending->find()
             ->where([
                 'status' => 'pending',
-                'OR' => [
-                    ['system_address' => $system->system_address],
-                    [
-                        'system_address IS' => null,
-                        'system_name' => $system->name,
+                'processing_job_id' => $jobId,
+                'AND' => [
+                    'OR' => [
+                        ['system_address' => $system->system_address],
+                        [
+                            'system_address IS' => null,
+                            'system_name' => $system->name,
+                        ],
                     ],
                 ],
             ])
             ->all();
         foreach ($pendingUploads as $pending) {
-            if (!$this->processPendingUpload($pending, $system)) {
+            if (!$this->processPendingUpload($pending, $system, $jobId)) {
                 $complete = false;
             }
         }
@@ -159,8 +220,26 @@ final class SpanshJobWorker
     private function processPendingUpload(
         PendingSourceDeposit $pending,
         System $system,
+        int $jobId,
     ): bool {
         try {
+            /** @var \App\Model\Entity\PendingSourceDeposit|null $current */
+            $current = $this->pending->find()
+                ->where(['id' => $pending->id])
+                ->first();
+            if ($current === null) {
+                return true;
+            }
+            if ((int)$current->processing_job_id !== $jobId) {
+                return false;
+            }
+            if ((int)$current->version !== (int)$pending->version) {
+                return false;
+            }
+            if (!$this->pendingMatchesSystem($current, $system)) {
+                return false;
+            }
+            $pending = $current;
             $body = null;
             foreach ($system->bodies as $candidate) {
                 if (
@@ -195,26 +274,58 @@ final class SpanshJobWorker
             $deposit['planet_radius'] = $body->radius;
             /** @var \App\Model\Entity\Account $account */
             $account = $this->accounts->get((int)$pending->account_id);
-            (new RhinoSpotterUploadService())->upload($account, [$deposit]);
+            (new RhinoSpotterUploadService())->upload(
+                $account,
+                [$deposit],
+                $pending,
+                $jobId,
+            );
             /** @var \App\Model\Entity\PendingSourceDeposit|null $current */
             $current = $this->pending->find()
                 ->where(['id' => $pending->id])
                 ->first();
             if ($current !== null) {
-                if (
-                    $current->payload_snapshot !==
-                    $pending->payload_snapshot
-                ) {
-                    return $this->processPendingUpload($current, $system);
+                if ((int)$current->processing_job_id !== $jobId) {
+                    return false;
+                }
+                if (!$this->pendingMatchesSystem($current, $system)) {
+                    return false;
+                }
+                if (!$this->samePendingVersion($current, $pending)) {
+                    return $this->processPendingUpload(
+                        $current,
+                        $system,
+                        $jobId,
+                    );
                 }
 
                 return false;
             }
 
             return $body->hasCompleteSpanshData();
+        } catch (PendingUploadConflictException) {
+            /** @var \App\Model\Entity\PendingSourceDeposit|null $current */
+            $current = $this->pending->find()
+                ->where(['id' => $pending->id])
+                ->first();
+            if (
+                $current === null
+                || (int)$current->processing_job_id !== $jobId
+                || !$this->pendingMatchesSystem($current, $system)
+            ) {
+                return false;
+            }
+
+            return $this->processPendingUpload(
+                $current,
+                $system,
+                $jobId,
+            );
         } catch (Throwable $exception) {
             $values = [
                 'status' => 'failed',
+                'processing_job_id' => null,
+                'claimed_at' => null,
                 'last_error' => $this->failureMessage($exception),
                 'resolution_attempts' =>
                     (int)$pending->resolution_attempts + 1,
@@ -222,7 +333,8 @@ final class SpanshJobWorker
             $this->pending->updateAll($values, [
                 'id' => $pending->id,
                 'status' => 'pending',
-                'payload_snapshot' => $pending->payload_snapshot,
+                'processing_job_id' => $jobId,
+                'version' => (int)$pending->version,
             ]);
 
             return false;
@@ -230,41 +342,143 @@ final class SpanshJobWorker
     }
 
     /**
+     * Check whether a pending upload belongs to the fetched system.
+     *
+     * @param \App\Model\Entity\PendingSourceDeposit $pending Pending upload.
+     * @param \App\Model\Entity\System $system Fetched system.
+     * @return bool
+     */
+    private function pendingMatchesSystem(
+        PendingSourceDeposit $pending,
+        System $system,
+    ): bool {
+        if ($pending->system_address !== null) {
+            return (int)$pending->system_address ===
+                (int)$system->system_address;
+        }
+
+        return $pending->system_name === $system->name;
+    }
+
+    /**
+     * Claim pending uploads for the current system job.
+     *
+     * @param int|null $systemAddress System address when known.
+     * @param string $systemName System name.
+     * @param int $jobId Queue job ID.
+     * @return void
+     */
+    private function claimPendingUploads(
+        int $pendingId,
+        int $version,
+        int $jobId,
+    ): int {
+        return $this->pending->updateAll([
+            'processing_job_id' => $jobId,
+            'claimed_at' => Chronos::now(),
+        ], [
+            'id' => $pendingId,
+            'version' => $version,
+            'status' => 'pending',
+            'OR' => [
+                ['processing_job_id IS' => null],
+                ['processing_job_id' => $jobId],
+            ],
+        ]);
+    }
+
+    /**
+     * Resolve a pending upload from persisted system and body data.
+     *
+     * @param \App\Model\Entity\PendingSourceDeposit $pending Pending upload.
+     * @return \App\Model\Entity\System|null
+     */
+    private function localSystem(PendingSourceDeposit $pending): ?System
+    {
+        $query = $this->systems->find()->contain(['Bodies']);
+        if ($pending->system_address !== null) {
+            $query->where([
+                'Systems.system_address' => $pending->system_address,
+            ]);
+        } else {
+            $query->where(['Systems.name' => $pending->system_name]);
+        }
+        /** @var \App\Model\Entity\System|null $system */
+        $system = $query->first();
+        if ($system === null) {
+            return null;
+        }
+        foreach ($system->bodies as $body) {
+            if (
+                $body->body === $pending->body_name
+                && (
+                    $pending->body_id === null
+                    || (int)$pending->body_id === (int)$body->body_id
+                )
+                && (float)$body->radius > 0
+            ) {
+                return $system;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Check whether two snapshots represent the same pending upload version.
+     *
+     * @param \App\Model\Entity\PendingSourceDeposit $left First snapshot.
+     * @param \App\Model\Entity\PendingSourceDeposit $right Second snapshot.
+     * @return bool
+     */
+    private function samePendingVersion(
+        PendingSourceDeposit $left,
+        PendingSourceDeposit $right,
+    ): bool {
+        return $left->payload_snapshot === $right->payload_snapshot
+            && $left->updated_at?->format(DateTimeInterface::ATOM)
+                === $right->updated_at?->format(DateTimeInterface::ATOM)
+            && $left->received_at->format(DateTimeInterface::ATOM)
+                === $right->received_at->format(DateTimeInterface::ATOM);
+    }
+
+    /**
      * Mark all pending rows selected by one failed system task.
      *
      * @param int|null $systemAddress Known system address.
      * @param string $systemName Known system name.
+     * @param int $jobId Queue job ID.
      * @param string $message Failure reason.
      * @return void
      */
     private function failMatchingPending(
-        ?int $systemAddress,
-        string $systemName,
+        int $pendingId,
+        int $version,
+        int $jobId,
         string $message,
     ): void {
-        $conditions = ['status' => 'pending'];
-        if ($systemAddress === null) {
-            $conditions['system_name'] = $systemName;
-        } else {
-            $conditions['OR'] = [
-                ['system_address' => $systemAddress],
-                [
-                    'system_address IS' => null,
-                    'system_name' => $systemName,
-                ],
-            ];
-        }
+        $conditions = [
+            'id' => $pendingId,
+            'version' => $version,
+            'status' => 'pending',
+            'processing_job_id' => $jobId,
+        ];
         $pendingUploads = $this->pending->find()
             ->where($conditions)
             ->all();
         foreach ($pendingUploads as $pending) {
-            $this->pending->patchEntity($pending, [
+            $this->pending->updateAll([
                 'status' => 'failed',
+                'processing_job_id' => null,
+                'claimed_at' => null,
                 'last_error' => $message,
                 'resolution_attempts' =>
                     (int)$pending->resolution_attempts + 1,
+            ], [
+                'id' => $pending->id,
+                'status' => 'pending',
+                'processing_job_id' => $jobId,
             ]);
-            $this->pending->saveOrFail($pending);
         }
     }
 

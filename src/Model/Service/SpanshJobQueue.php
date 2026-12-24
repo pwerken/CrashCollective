@@ -38,15 +38,17 @@ final class SpanshJobQueue
             ? null
             : (int)$pending->system_address;
         $systemName = (string)$pending->system_name;
-        $reference = 'spansh-system:name:' .
-            hash('sha256', mb_strtolower($systemName));
+        $reference = $this->pendingReference($pending);
+        $data = array_filter([
+            'pending_id' => (int)$pending->id,
+            'version' => (int)$pending->version,
+            'system_address' => $systemAddress,
+            'system_name' => $systemName,
+        ], static fn(mixed $value): bool => $value !== null);
 
         return $this->jobs->createJob(
             SpanshSystemTask::class,
-            array_filter([
-                'system_address' => $systemAddress,
-                'system_name' => $systemName,
-            ], static fn(mixed $value): bool => $value !== null),
+            $data,
             [
                 'reference' => $reference,
                 'unique' => true,
@@ -71,8 +73,40 @@ final class SpanshJobQueue
             ->where(['status' => 'pending'])
             ->all();
         foreach ($pendingDeposits as $pendingDeposit) {
+            $job = $this->jobs->find()
+                ->where([
+                    'reference' => $this->pendingReference($pendingDeposit),
+                    'completed IS' => null,
+                ])
+                ->first();
+            if ($job instanceof QueuedJob && $job->fetched !== null) {
+                $this->jobs->reset((int)$job->id, true);
+            }
+            $pending->updateAll([
+                'processing_job_id' => null,
+                'claimed_at' => null,
+            ], [
+                'id' => $pendingDeposit->id,
+                'version' => $pendingDeposit->version,
+                'status' => 'pending',
+            ]);
             $this->pendingSystem($pendingDeposit);
         }
+    }
+
+    /**
+     * Build the unique queue reference for one pending version.
+     *
+     * @param \App\Model\Entity\PendingSourceDeposit $pending Pending upload.
+     * @return string
+     */
+    private function pendingReference(PendingSourceDeposit $pending): string
+    {
+        return sprintf(
+            'spansh-pending:%d:%d',
+            $pending->id,
+            $pending->version,
+        );
     }
 
     /**

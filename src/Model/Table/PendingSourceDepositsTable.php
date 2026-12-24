@@ -20,7 +20,7 @@ class PendingSourceDepositsTable extends Table
         $this->setTable('pending_source_deposits');
         $this->setPrimaryKey('id');
         $this->addBehavior('StrictDateTime', [
-            'fields' => ['updated_at', 'received_at'],
+            'fields' => ['updated_at', 'received_at', 'claimed_at'],
         ]);
         $this->addBehavior('Timestamp', [
             'events' => [
@@ -51,6 +51,12 @@ class PendingSourceDepositsTable extends Table
             ->notEmptyString('payload_snapshot')
             ->inList('status', ['pending', 'failed'])
             ->requirePresence('status', 'create')
+            ->integer('processing_job_id')
+            ->allowEmptyString('processing_job_id')
+            ->dateTime('claimed_at')
+            ->allowEmptyDateTime('claimed_at')
+            ->integer('version')
+            ->greaterThan('version', 0)
             ->integer('resolution_attempts')
             ->dateTime('received_at')
             ->requirePresence('received_at', 'create');

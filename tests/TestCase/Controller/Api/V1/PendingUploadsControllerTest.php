@@ -235,7 +235,7 @@ class PendingUploadsControllerTest extends TestCase
             'post',
             202,
         );
-        $this->assertSame(
+        $this->assertNotSame(
             (int)$existing->id,
             $this->responseBody()['data']['job_id'],
         );
@@ -244,13 +244,14 @@ class PendingUploadsControllerTest extends TestCase
             ->get($pending);
         $this->assertSame('pending', $stored->status);
         $this->assertNull($stored->last_error);
-        $this->assertSame(1, $this->queueCount());
+        $this->assertSame(2, $stored->version);
+        $this->assertSame(2, $this->queueCount());
 
         $this->postWithCsrf(
             '/api/v1/admin/pending-uploads/' . $pending . '/retry',
         );
         $this->assertResponseCode(409);
-        $this->assertSame(1, $this->queueCount());
+        $this->assertSame(2, $this->queueCount());
     }
 
     public function testAdminQueueExposesOnlySanitizedJobFields(): void

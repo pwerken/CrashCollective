@@ -111,6 +111,9 @@ final class PendingUploadManager
                 $changed = $this->pending->updateAll([
                     'status' => 'pending',
                     'last_error' => null,
+                    'processing_job_id' => null,
+                    'claimed_at' => null,
+                    'version' => (int)$pending->version + 1,
                 ], [
                     'id' => $pendingId,
                     'status' => 'failed',

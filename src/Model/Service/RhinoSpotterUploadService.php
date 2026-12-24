@@ -10,6 +10,7 @@ use App\Model\Entity\PendingSourceDeposit;
 use App\Model\Entity\System;
 use App\Model\Exception\InvalidDateTimeException;
 use App\Model\Exception\InvalidUploadException;
+use App\Model\Exception\PendingUploadConflictException;
 use App\Model\Table\BodiesTable;
 use App\Model\Table\DepositsTable;
 use App\Model\Table\PendingSourceDepositsTable;
@@ -63,12 +64,23 @@ final class RhinoSpotterUploadService
      *
      * @param \App\Model\Entity\Account $account Authenticated account.
      * @param array<mixed> $deposits Uploaded deposits.
+     * @param \App\Model\Entity\PendingSourceDeposit|null $expectedPending Expected worker source.
+     * @param int|null $processingJobId Claiming queue job.
      * @return array{rev: int, deposits: list<array<string, mixed>>, more: false}
      */
-    public function upload(Account $account, array $deposits): array
-    {
+    public function upload(
+        Account $account,
+        array $deposits,
+        ?PendingSourceDeposit $expectedPending = null,
+        ?int $processingJobId = null,
+    ): array {
         $uploads = $this->depositEntities($account, $deposits);
-        $storedSources = $this->storeUploads($account, $uploads);
+        $storedSources = $this->storeUploads(
+            $account,
+            $uploads,
+            $expectedPending,
+            $processingJobId,
+        );
 
         return [
             'rev' => $this->feedEvents->currentRevision((int)$account->id),
@@ -141,7 +153,18 @@ final class RhinoSpotterUploadService
                     'The system and body fields shall not be empty.',
                 );
             }
+            $bodyValues = $this->resolvePreviousIdentity(
+                $account,
+                (int)$deposit['id'],
+                $bodyValues,
+            );
             $bodyValues = $this->resolveKnownIdentity($bodyValues);
+            $identityConflict = $this->identityConflict(
+                $account,
+                (int)$deposit['id'],
+                $bodyValues,
+                $deposit,
+            );
             $complete = $bodyValues['system_address'] !== null
                 && $bodyValues['body_id'] !== null
                 && $bodyValues['radius'] !== null;
@@ -191,10 +214,18 @@ final class RhinoSpotterUploadService
             $pluginDepositIds[$pluginDepositId] = true;
 
             $entities[] = [
-                'pending' => !$complete,
+                'pending' => !$complete || $identityConflict !== null,
                 'body' => $body,
                 'deposit' => $complete
-                    ? $source
+                    ? ($identityConflict === null
+                        ? $source
+                        : $this->failedPendingDeposit(
+                            $account,
+                            $deposit,
+                            $bodyValues,
+                            $receivedAt,
+                            $identityConflict,
+                        ))
                     : $this->pendingDeposit(
                         $account,
                         $deposit,
@@ -205,6 +236,65 @@ final class RhinoSpotterUploadService
         }
 
         return $entities;
+    }
+
+    /**
+     * Find a conflict with the stable identity of an existing bookmark.
+     *
+     * @param \App\Model\Entity\Account $account Authenticated account.
+     * @param int $pluginDepositId RhinoSpotter local deposit ID.
+     * @param array<string, mixed> $bodyValues Resolved body values.
+     * @param array<string, mixed> $deposit Uploaded deposit.
+     * @return string|null
+     */
+    private function identityConflict(
+        Account $account,
+        int $pluginDepositId,
+        array $bodyValues,
+        array $deposit,
+    ): ?string {
+        $source = $this->deposits->find()
+            ->contain(['Bodies' => ['Systems']])
+            ->where([
+                'Deposits.account_id' => $account->id,
+                'Deposits.plugin_deposit_id' => $pluginDepositId,
+                'Deposits.deposit_type' => 'source',
+            ])
+            ->first();
+        if (!$source instanceof Deposit) {
+            return null;
+        }
+        /** @var \App\Model\Entity\Body $body */
+        $body = $source->get('body');
+        if (
+            array_key_exists('system_address', $deposit)
+            && $deposit['system_address'] !== null
+            && (int)$deposit['system_address'] !== (int)$body->system_address
+        ) {
+            return 'The uploaded system address conflicts with the existing bookmark identity.';
+        }
+        if (
+            array_key_exists('body_id', $deposit)
+            && $deposit['body_id'] !== null
+            && (int)$deposit['body_id'] !== (int)$body->body_id
+        ) {
+            return 'The uploaded body ID conflicts with the existing bookmark identity.';
+        }
+        if (
+            $bodyValues['system_address'] !== null
+            && (int)$bodyValues['system_address'] !==
+                (int)$body->system_address
+        ) {
+            return 'The resolved system conflicts with the existing bookmark identity.';
+        }
+        if (
+            $bodyValues['body_id'] !== null
+            && (int)$bodyValues['body_id'] !== (int)$body->body_id
+        ) {
+            return 'The resolved body conflicts with the existing bookmark identity.';
+        }
+
+        return null;
     }
 
     /**
@@ -246,6 +336,51 @@ final class RhinoSpotterUploadService
     }
 
     /**
+     * Fill missing identity from the previous state of the plugin bookmark.
+     *
+     * @param \App\Model\Entity\Account $account Authenticated account.
+     * @param int $pluginDepositId RhinoSpotter local deposit ID.
+     * @param array<string, mixed> $values Uploaded identity values.
+     * @return array<string, mixed>
+     */
+    private function resolvePreviousIdentity(
+        Account $account,
+        int $pluginDepositId,
+        array $values,
+    ): array {
+        $source = $this->deposits->find()
+            ->contain(['Bodies' => ['Systems']])
+            ->where([
+                'Deposits.account_id' => $account->id,
+                'Deposits.plugin_deposit_id' => $pluginDepositId,
+                'Deposits.deposit_type' => 'source',
+            ])
+            ->first();
+        if ($source instanceof Deposit) {
+            /** @var \App\Model\Entity\Body $body */
+            $body = $source->get('body');
+            $values['system_address'] ??= $body->system_address;
+            $values['body_id'] ??= $body->body_id;
+            $values['radius'] ??= $body->radius;
+
+            return $values;
+        }
+        $pending = $this->pending->find()
+            ->where([
+                'account_id' => $account->id,
+                'plugin_deposit_id' => $pluginDepositId,
+            ])
+            ->first();
+        if ($pending instanceof PendingSourceDeposit) {
+            $values['system_address'] ??= $pending->system_address;
+            $values['body_id'] ??= $pending->body_id;
+            $values['radius'] ??= $pending->radius;
+        }
+
+        return $values;
+    }
+
+    /**
      * @param \App\Model\Entity\Account $account Authenticated account.
      * @param array<string, mixed> $deposit Uploaded deposit.
      * @param array<string, mixed> $bodyValues Body identity.
@@ -272,6 +407,7 @@ final class RhinoSpotterUploadService
                 JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION,
             ),
             'status' => 'pending',
+            'version' => 1,
             'resolution_attempts' => 0,
             'updated_at' => $deposit['updated_at'] ?? null,
             'received_at' => $receivedAt,
@@ -281,18 +417,51 @@ final class RhinoSpotterUploadService
     }
 
     /**
+     * @param \App\Model\Entity\Account $account Authenticated account.
+     * @param array<string, mixed> $deposit Uploaded deposit.
+     * @param array<string, mixed> $bodyValues Body identity.
+     * @param \Cake\Chronos\Chronos $receivedAt Receipt time.
+     * @param string $error Conflict message.
+     * @return \App\Model\Entity\PendingSourceDeposit
+     */
+    private function failedPendingDeposit(
+        Account $account,
+        array $deposit,
+        array $bodyValues,
+        Chronos $receivedAt,
+        string $error,
+    ): PendingSourceDeposit {
+        $pending = $this->pendingDeposit(
+            $account,
+            $deposit,
+            $bodyValues,
+            $receivedAt,
+        );
+        $pending->status = 'failed';
+        $pending->last_error = $error;
+
+        return $pending;
+    }
+
+    /**
      * @param list<array{body: \App\Model\Entity\Body, deposit: \App\Model\Entity\Deposit}> $uploads
+     * @param \App\Model\Entity\PendingSourceDeposit|null $expectedPending Expected worker source.
+     * @param int|null $processingJobId Claiming queue job.
      * @return list<\App\Model\Entity\Deposit>
      */
     private function storeUploads(
         Account $account,
         array $uploads,
+        ?PendingSourceDeposit $expectedPending,
+        ?int $processingJobId,
     ): array {
         $storedSources = [];
         $this->deposits->getConnection()->transactional(
             function () use (
                 $account,
                 $uploads,
+                $expectedPending,
+                $processingJobId,
                 &$storedSources,
             ): void {
                 foreach ($uploads as $upload) {
@@ -336,17 +505,22 @@ final class RhinoSpotterUploadService
                                     'last_error' => null,
                                 ],
                             );
-                            $storedPending->last_error = null;
-                            $storedPending->status = 'pending';
+                            $storedPending->status =
+                                (string)$uploadedDeposit->status;
+                            $storedPending->last_error =
+                                $uploadedDeposit->last_error;
                             $storedPending->resolution_attempts = 0;
+                            $storedPending->version =
+                                (int)$storedPending->version + 1;
+                            $storedPending->processing_job_id = null;
+                            $storedPending->claimed_at = null;
                         }
                         $storedPending = $this->pending->saveOrFail(
                             $storedPending,
                         );
-                        if ($storedSource !== null) {
-                            $this->removeActiveSource($account, $storedSource);
+                        if ($storedPending->status === 'pending') {
+                            $this->spanshJobs->pendingSystem($storedPending);
                         }
-                        $this->spanshJobs->pendingSystem($storedPending);
                         continue;
                     }
                     $storedDeposit = $this->deposits->findSource(
@@ -383,11 +557,33 @@ final class RhinoSpotterUploadService
 
                         continue;
                     }
-                    $this->pending->deleteAll([
+                    $pendingConditions = [
                         'account_id' => $uploadedDeposit->account_id,
                         'plugin_deposit_id' =>
                             $uploadedDeposit->plugin_deposit_id,
-                    ]);
+                    ];
+                    if ($expectedPending !== null) {
+                        $pendingConditions += [
+                            'id' => $expectedPending->id,
+                            'status' => 'pending',
+                            'processing_job_id' => $processingJobId,
+                            'version' => $expectedPending->version,
+                            'payload_snapshot' =>
+                                $expectedPending->payload_snapshot,
+                            'updated_at IS' =>
+                                $expectedPending->updated_at,
+                            'received_at IS' =>
+                                $expectedPending->received_at,
+                        ];
+                    }
+                    $deleted = $this->pending->deleteAll(
+                        $pendingConditions,
+                    );
+                    if ($expectedPending !== null && $deleted !== 1) {
+                        throw new PendingUploadConflictException(
+                            'The pending upload changed before it was promoted.',
+                        );
+                    }
 
                     $storedBody = $this->bodies->storeUploadBody($upload['body']);
                     if ($storedDeposit === null) {
@@ -421,25 +617,6 @@ final class RhinoSpotterUploadService
         );
 
         return array_values($storedSources);
-    }
-
-    /**
-     * Remove the active source state replaced by a pending upload.
-     *
-     * @param \App\Model\Entity\Account $account Authenticated account.
-     * @param \App\Model\Entity\Deposit $source Stored source deposit.
-     * @return void
-     */
-    private function removeActiveSource(Account $account, Deposit $source): void
-    {
-        $this->feedEvents->deleted(
-            (int)$account->id,
-            (int)$source->id,
-        );
-        $this->deposits->deleteOrFail($source);
-        (new CrashBookmarkAccessService())->reconcileAccount(
-            (int)$account->id,
-        );
     }
 
     /**

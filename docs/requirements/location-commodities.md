@@ -2,7 +2,7 @@
 
 ## 1.1 Location counts and scouting
 
-- **LC-001** When an upload needs missing system or body identity, the system shall make one Spansh system lookup for the system coordinates and every landable body's identity and radius. When a body response contains complete scouting fields, the system shall store its planet type, location count, gravity, surface temperature, and volcanism from the same response. It shall process all pending uploads for that system. See the [external integration documentation](../../src/Model/Integration/README.md) for the response fields.
+- **LC-001** When an upload needs missing system or body identity, the system shall use persisted system and body identity data when complete. Otherwise, it shall make one Spansh system lookup for the coordinates and every landable body's identity and radius. When a body response contains complete scouting fields, the system shall store its planet type, location count, gravity, surface temperature, and volcanism from the same response. See the [external integration documentation](../../src/Model/Integration/README.md) for the response fields.
 - **LC-002** After a successful Spansh system lookup, the system shall keep the fetched metadata without refreshing it automatically.
 - **LC-003** If Spansh does not provide the complete body metadata, the system shall show the lookup as incomplete and shall leave both stored values unchanged.
 - **LC-004** If Spansh does not provide a valid count or the lookup fails, the system shall not record zero as a successful result. An explicit integer zero in a complete response shall be valid.

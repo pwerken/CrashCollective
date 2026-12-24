@@ -112,12 +112,12 @@ This milestone delivers a demoable upload and download loop for one test account
 
 1. [x] **Spansh body metadata contract:** Define the supported system coordinates, planet type, location count, gravity, temperature, volcanism, and radius. Persist the lookup result and test extraction from a Spansh system dump. Do not add manual entry.
    **Check:** Contract tests extract complete metadata, reject incomplete data, and accept an explicit zero count.
-2. [x] **Spansh jobs:** Add a database-backed queue worker and one Spansh system task with `dereuromark/cakephp-queue`. Queue the task for pending uploads, store the full system and landable-body data, and process all pending uploads that use that system. Keep the job disabled until the integration is configured.
-   **Check:** A queued substitute-provider job completes and records its status. Failed pending deposits are not retried automatically.
+2. [x] **Spansh jobs:** Add a database-backed queue worker and one Spansh task with `dereuromark/cakephp-queue`. Queue one job for each pending state version, use local system/body data first, and fetch Spansh when local identity data are insufficient. Keep the job disabled until the integration is configured.
+   **Check:** Versioned substitute-provider jobs complete and record status. Failed pending deposits are not retried automatically.
 3. [x] **Lookup rules:** Apply the documented source, incomplete-response, and failure rules for job results.
    **Check:** Tests cover successful, incomplete, and failed cases without changing a previous complete result.
 4. [x] **Job status:** Add an admin-only SPA page for Spansh job and worker status. Show each player their pending-upload count and pending or failed uploads. Let a player remove a failed upload. Let only a site administrator retry a failed upload and create or reuse its system job.
-   **Check:** Queue state is never exposed to a regular player. The player can remove a failed upload. An administrator can observe terminal job state and retry a failed upload with one deduplicated system task.
+   **Check:** Queue state is never exposed to a regular player. The player can remove a failed upload. An administrator can observe terminal job state and retry a failed upload with one job for the new pending version.
 
 - [x] **Exit check:** Spansh system-job results follow the source and failure rules, reuploads replace pending state, regular accounts cannot create queue work, and the worker restarts without losing queued work.
 
