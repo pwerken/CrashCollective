@@ -116,6 +116,8 @@ Show the complete body name. Sort body names naturally so embedded numbers compa
 
 Show numbered entries as `Location N`. Show location key `0` as `Unassigned`. Sort locations by number with the unassigned entry first.
 
+Keep one open system, body, and location. Opening a sibling closes the previous open item at that level. Keep personal bookmarks and each crash collection visually distinct, even when RhinoSpotter may merge matching downloaded rows locally.
+
 Numbered locations shall provide:
 
 - Bookmark count.
@@ -388,7 +390,6 @@ Each increment shall include browser tests for its critical path, permission bou
 
 - [Functional requirements](../requirements/README.md)
 - [REST API design](../../src/Controller/Api/V1/README.md)
-- [Bookmark browsing](bookmark-browsing-design.md)
 - [System architecture](architecture.md)
 - [Account, crash, and bookmark workflows](../../src/Model/Service/README.md)
 - [Frontier PKCE authentication](../../src/Model/Integration/README.md)

@@ -128,15 +128,15 @@ The crash-scoped join-request route accepts `{"method": "public"}` or `{"method"
 | `DELETE /api/v1/bookmarks/{depositId}` | Remove the current player's source bookmark. Do not allow this method on crash bookmarks. |
 | `GET /api/v1/bookmark-facets` | List contextual values for bookmark filter controls. |
 
-`GET /api/v1/bookmarks` supports `scope=all|personal|crash`, `crash_id`, `system_address`, `system_name`, `body_id`, `body_record_id`, `location_key`, `commodity`, `density`, `amount`, and `rigs`. The `body_record_id` filter uses the stable body record ID returned by body summaries. The `density` values are `High`, `Medium`, and `Low`. The `amount` values are `High`, `Medium`, `Low`, and `Depleted`. A `rigs` value from 1 through 6 matches that count and higher counts. Only expose bookmarks the player can access. Combine selected filters with AND. Browsing and maps use the same accessible data; the API does not provide a galaxy-wide map.
+`GET /api/v1/bookmarks` supports `scope=all|personal|crash`, `crash_id`, `system_address`, `system_name`, `body_id`, `body_record_id`, `location_key`, `commodity`, `density`, `amount`, and `rigs`. The `body_record_id` filter uses the stable body record ID returned by body summaries. The `density` values are `High`, `Medium`, and `Low`. The `amount` values are `High`, `Medium`, `Low`, and `Depleted`. A `rigs` value from 1 through 6 matches that count and higher counts. Search only the current player's source bookmarks and crash bookmarks from current memberships. Public crash discovery never grants bookmark access. Combine selected filters with AND.
 
-Bookmark browsing paginates systems with cursor pages. `GET /api/v1/bodies` and `GET /api/v1/bodies/{bodyId}/locations` return complete summaries with bookmark counts when the player opens the parent. Bodies use natural name order. Locations use numeric order with location key `0` first. The client shall close the previous open sibling when the player opens another system or body.
+Bookmark browsing paginates systems with cursor pages. `GET /api/v1/bodies` and `GET /api/v1/bodies/{bodyId}/locations` return complete summaries with bookmark counts when the player opens the parent. Bodies use natural name order. Locations use numeric order with location key `0` first. Keep each location value on its deposit. Do not create separate location-domain records for deposit browsing.
 
 `GET /api/v1/bookmark-facets` returns distinct commodity, density, amount, and rig values that match the current scope and other selected filters. Each facet omits its own current filter so the control can offer another compatible value. Facet responses contain values, not bookmark rows.
 
 Crash membership shares all current and future source bookmarks automatically. Crash member responses include the current number of shared source bookmarks and their latest uploaded update time. When membership ends, retain crash deposits already created and remove contribution links for that member and crash.
 
-Uploaded bookmark fields are read-only through this API. Players can remove only their own source bookmarks. Crash moderators cannot edit bookmark data.
+Uploaded bookmark fields are read-only through this API. Preserve unknown uploaded fields in the source payload and expose the typed fields supported by the bookmark representation. Players can remove only their own source bookmarks. Crash moderators cannot edit bookmark data.
 
 Pending source uploads are separate operational resources:
 

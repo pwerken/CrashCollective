@@ -4,7 +4,7 @@ This index groups the design documents by topic. The requirements remain the sou
 
 ## 1 Open design issues
 
-- The [REST API design](../../src/Controller/Api/V1/README.md) describes system search as limited to bookmarks, but also includes bodies associated with accessible location records. The [bookmark browsing design](bookmark-browsing-design.md) defines the current deposit browsing behavior.
+- The [browser API contract](../../src/Controller/Api/V1/README.md) defines bookmark query and response behavior. The [website design](website-design.md) defines bookmark browsing presentation.
 
 ## 2 Architecture and data
 
@@ -25,4 +25,4 @@ This index groups the design documents by topic. The requirements remain the sou
 
 ## 5 Bookmark browsing
 
-- [Bookmark browsing](bookmark-browsing-design.md)
+The browser API owns query and response behavior. The website design owns presentation and interaction behavior.

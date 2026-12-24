@@ -12,7 +12,7 @@ See the [project overview](../README.md) for the project goal and phases, and th
 - [Bookmarks](bookmarks.md) (OR-001–BR-005)
 - [Location commodities](location-commodities.md) (LC-001–LC-011)
 
-Detailed design constraints are maintained in the [browser API contract](../../src/Controller/Api/V1/README.md), [RhinoSpotter submit contract](../../src/Controller/README.md), [logical data model](../../src/Model/README.md), and [bookmark browsing design](../design/bookmark-browsing-design.md).
+Detailed design constraints are maintained in the [browser API contract](../../src/Controller/Api/V1/README.md), [RhinoSpotter submit contract](../../src/Controller/README.md), [logical data model](../../src/Model/README.md), and [website design](../design/website-design.md).
 
 ## 2 Glossary
 

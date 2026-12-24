@@ -25,7 +25,9 @@ The upload service validates and orders an upload. A complete upload is stored a
 
 The crash synchronizer finds the source owner's current crash memberships and creates or updates independent crash deposits. RhinoSpotter matching belongs to the matcher service. The access service publishes only records the account can currently access.
 
-The bookmark browser composes authorized ORM queries for cursor pages of systems, bodies, locations, facets, and deposits. Pending source rows remain outside those queries until successful resolution promotes them.
+The bookmark browser composes authorized ORM queries for cursor pages of systems, bodies, locations, facets, and deposits. Keep authorization in the query path. Do not load an unfiltered collection and filter it in the UI. Pending source rows remain outside these queries until successful resolution promotes them.
+
+Build filter controls from authorized aggregate queries over the current scope and other selected filters. Do not derive facets by loading complete bookmark pages. Each facet omits its own active filter so it can offer another compatible value.
 
 Pending uploads are operational staging records. They remain outside bookmark browsing, sharing, matching, and plugin-feed publication until identity resolution promotes them to source deposits. A failed pending row requires explicit player action before another job is queued.
 
