@@ -26,7 +26,7 @@ use App\Model\Service\BookmarkBrowser;
 use App\Model\Service\CrashJoinService;
 use App\Model\Service\CrashMembershipManager;
 use App\Model\Service\CrashOwnershipManager;
-use App\Model\Service\FrontierIdentityLinker;
+use App\Model\Service\FrontierAccountService;
 use App\Model\Service\PluginKeyManager;
 use App\Model\Service\RhinoSpotterUploadService;
 use App\Model\Service\SourceBookmarkRemover;
@@ -212,7 +212,7 @@ class Application extends BaseApplication implements
         $container->add(ContainerStartupCoordinator::class);
         $container->add(StartupCommand::class)
             ->addArgument(ContainerStartupCoordinator::class);
-        $container->add(FrontierIdentityLinker::class)
+        $container->add(FrontierAccountService::class)
             ->addArgument(FrontierIdentityProvider::class);
     }
 

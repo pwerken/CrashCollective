@@ -5,7 +5,7 @@ namespace App\Controller;
 
 use App\Model\Integration\FrontierIdentityProvider;
 use App\Model\Integration\FrontierIdentityProviderException;
-use App\Model\Service\FrontierIdentityLinker;
+use App\Model\Service\FrontierAccountService;
 use Cake\Http\Response;
 use Cake\Log\Log;
 use Cake\Utility\Security;
@@ -76,7 +76,7 @@ class FrontierController extends AppController
      */
     public function callback(
         FrontierIdentityProvider $provider,
-        FrontierIdentityLinker $linker,
+        FrontierAccountService $service,
     ): Response {
         $state = $this->request->getQuery('state');
         $code = $this->request->getQuery('code');
@@ -118,7 +118,7 @@ class FrontierController extends AppController
         }
 
         try {
-            $account = $linker->signIn(
+            $account = $service->signIn(
                 $code,
                 $state,
                 $codeVerifier,
