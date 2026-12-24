@@ -11,6 +11,8 @@ This folder contains the CakePHP domain model:
 
 Controllers and queue tasks call model services or Tables. Tables do not coordinate external providers. Entities do not query or persist themselves.
 
+The model owns account identity, crash membership and permissions, plugin access keys, source deposits, crash deposit copies, and system and body records. Observable product behavior is defined in the [functional requirements](../../docs/requirements/README.md).
+
 ## Data model
 
 The logical database schema records table and field names, relationships, and constraints. SQL types, indexes, and database-specific DDL remain in migrations. Unless stated otherwise, `id` is an internal primary key, `?` marks a nullable field, and `*_id` fields reference the named table. Tables with a complete composite key do not need an additional `id`. RhinoSpotter's external `system_address` and `body_id` are values, not foreign keys.

@@ -28,6 +28,8 @@ Do not move domain workflow rules into controllers, entities, middleware, or fro
 
 Table classes own ORM associations, validation, queries, and model events. Entity classes represent records. Services coordinate cross-record workflows. Integration classes isolate external protocols.
 
+The browser API and RhinoSpotter API use the same domain rules. They differ only at the HTTP and protocol boundary. Plugin authentication identifies the account separately from display attribution.
+
 Use the Authentication and Authorization components for browser identity and resource policy checks. Keep ORM access on Tables, validation on Tables, and reusable service injection in the CakePHP container. Do not add repository wrappers around one Table.
 
 Keep code that shares a transaction in one use-case operation. A transaction must not expose a partial lifecycle change. Do not split one lifecycle decision across controllers or model events.
