@@ -64,8 +64,11 @@ final class RhinoSpotterSeenMaterialService
                     $this->lockAccountForMaterialWrite($account);
                     $body = $this->knownBody($set);
                     if ($body === null) {
-                        $this->storePending($account, $set);
-                        $result['pending']++;
+                        if ($this->storePending($account, $set)) {
+                            $result['pending']++;
+                        } else {
+                            $result['skipped']++;
+                        }
                         continue;
                     }
 
@@ -500,9 +503,9 @@ final class RhinoSpotterSeenMaterialService
      *   materials: list<string>,
      *   saved_at: \DateTimeImmutable
      * } $set Pending set.
-     * @return void
+     * @return bool True when the pending state changed.
      */
-    private function storePending(Account $account, array $set): void
+    private function storePending(Account $account, array $set): bool
     {
         $existing = $this->pending->find()
             ->where([
@@ -526,7 +529,7 @@ final class RhinoSpotterSeenMaterialService
                 );
             }
 
-            return;
+            return false;
         }
         $values = [
             'account_id' => $account->id,
@@ -558,6 +561,8 @@ final class RhinoSpotterSeenMaterialService
             );
         }
         $this->pending->saveOrFail($pending);
+
+        return true;
     }
 
     /**
@@ -715,15 +720,10 @@ final class RhinoSpotterSeenMaterialService
     {
         /** @var \App\Model\Table\AccountsTable $accounts */
         $accounts = TableRegistry::getTableLocator()->get('Accounts');
-        $updated = $accounts->updateAll(
+        $accounts->updateAll(
             ['updated_at' => Chronos::now()],
             ['id' => $account->id],
         );
-        if ($updated !== 1) {
-            throw new LogicException(
-                'The location material account does not exist.',
-            );
-        }
     }
 
     /**

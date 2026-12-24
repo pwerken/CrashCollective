@@ -294,6 +294,9 @@ class RhinoSpotterSeenMaterialServiceTest extends TestCase
                 flags: JSON_THROW_ON_ERROR,
             )['materials'],
         );
+        $retry = $service->upload($account, [$first]);
+        $this->assertSame(0, $retry['pending']);
+        $this->assertSame(1, $retry['skipped']);
     }
 
     public function testRepresentativeRhinoSpotterFixtureIsValid(): void
