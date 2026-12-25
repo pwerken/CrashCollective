@@ -257,7 +257,7 @@ class RhinoSpotterSeenMaterialServiceTest extends TestCase
         ]);
     }
 
-    public function testUnknownBodyBecomesPendingAndNewerStateReplacesIt(): void
+    public function testUnknownBodyCreatesOnePendingRowAndJobPerNewState(): void
     {
         $service = new RhinoSpotterSeenMaterialService();
         $account = $this->account();
@@ -283,16 +283,31 @@ class RhinoSpotterSeenMaterialServiceTest extends TestCase
             ->where(['account_id' => $account->id])
             ->all()
             ->toList();
-        $this->assertCount(1, $rows);
-        $this->assertSame(2, (int)$rows[0]->version);
+        $this->assertCount(2, $rows);
+        $this->assertSame([1, 1], array_map(
+            static fn(object $row): int => (int)$row->version,
+            $rows,
+        ));
         $this->assertSame(
-            [],
+            ['Gold'],
             json_decode(
                 (string)$rows[0]->payload_snapshot,
                 true,
                 flags: JSON_THROW_ON_ERROR,
             )['materials'],
         );
+        $this->assertSame(
+            [],
+            json_decode(
+                (string)$rows[1]->payload_snapshot,
+                true,
+                flags: JSON_THROW_ON_ERROR,
+            )['materials'],
+        );
+        $this->assertSame(2, $this->getTableLocator()
+            ->get('Queue.QueuedJobs')
+            ->find()
+            ->count());
         $retry = $service->upload($account, [$first]);
         $this->assertSame(0, $retry['pending']);
         $this->assertSame(1, $retry['skipped']);
@@ -489,6 +504,8 @@ class RhinoSpotterSeenMaterialServiceTest extends TestCase
     private function cleanRows(): void
     {
         $connection = ConnectionManager::get('test');
+        $connection->delete('queue_processes');
+        $connection->delete('queued_jobs');
         $connection->delete('pending_location_materials');
         $connection->delete('location_materials');
         $accounts = $connection->selectQuery()

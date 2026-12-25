@@ -3,12 +3,14 @@ declare(strict_types=1);
 
 namespace App\Model\Service;
 
+use App\Model\Entity\PendingLocationMaterial;
 use App\Model\Entity\PendingSourceDeposit;
 use App\Model\Entity\System;
 use App\Model\Exception\PendingUploadConflictException;
 use App\Model\Integration\SpanshProvider;
 use App\Model\Table\AccountsTable;
 use App\Model\Table\BodiesTable;
+use App\Model\Table\PendingLocationMaterialsTable;
 use App\Model\Table\PendingSourceDepositsTable;
 use App\Model\Table\SystemsTable;
 use Cake\Chronos\Chronos;
@@ -26,6 +28,8 @@ final class SpanshJobWorker
 
     private PendingSourceDepositsTable $pending;
 
+    private PendingLocationMaterialsTable $pendingMaterials;
+
     private SystemsTable $systems;
 
     /**
@@ -38,6 +42,8 @@ final class SpanshJobWorker
         $accounts = $locator->get('Accounts');
         /** @var \App\Model\Table\BodiesTable $bodies */
         $bodies = $locator->get('Bodies');
+        /** @var \App\Model\Table\PendingLocationMaterialsTable $pendingMaterials */
+        $pendingMaterials = $locator->get('PendingLocationMaterials');
         /** @var \App\Model\Table\PendingSourceDepositsTable $pending */
         $pending = $locator->get('PendingSourceDeposits');
         /** @var \App\Model\Table\SystemsTable $systems */
@@ -45,6 +51,7 @@ final class SpanshJobWorker
         $this->accounts = $accounts;
         $this->bodies = $bodies;
         $this->pending = $pending;
+        $this->pendingMaterials = $pendingMaterials;
         $this->systems = $systems;
     }
 
@@ -93,6 +100,27 @@ final class SpanshJobWorker
 
             return true;
         }
+        $pendingKind = $payload['pending_kind'] ?? 'deposit';
+        if (
+            !is_string($pendingKind)
+            || !in_array(
+                $pendingKind,
+                ['deposit', 'seen_material'],
+                true,
+            )
+        ) {
+            throw new UnexpectedValueException(
+                'The queue job pending kind is invalid.',
+            );
+        }
+        if ($pendingKind === 'seen_material') {
+            return $this->resolvePendingMaterial(
+                $pendingId,
+                $version,
+                $systemName,
+                $jobId,
+            );
+        }
 
         try {
             $claimed = $this->claimPendingUploads(
@@ -103,6 +131,7 @@ final class SpanshJobWorker
             if ($claimed !== 1) {
                 return true;
             }
+
             $pending = $this->pending->find()
                 ->where([
                     'id' => $pendingId,
@@ -139,6 +168,68 @@ final class SpanshJobWorker
             return $this->processPendingUploads($system, $jobId);
         } catch (Throwable $exception) {
             $this->failMatchingPending(
+                $pendingId,
+                $version,
+                $jobId,
+                $this->failureMessage($exception),
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     * Resolve one pending seen-material version and matching claimed sets.
+     *
+     * @param int $pendingId Pending set ID.
+     * @param int $version Pending state version.
+     * @param string $systemName System name.
+     * @param int $jobId Queue job ID.
+     * @return bool True when every claimed set resolved completely.
+     */
+    private function resolvePendingMaterial(
+        int $pendingId,
+        int $version,
+        string $systemName,
+        int $jobId,
+    ): bool {
+        try {
+            $claimed = $this->claimPendingMaterial(
+                $pendingId,
+                $version,
+                $jobId,
+            );
+            if ($claimed !== 1) {
+                return true;
+            }
+            $pending = $this->pendingMaterials->find()
+                ->where([
+                    'id' => $pendingId,
+                    'version' => $version,
+                    'status' => 'pending',
+                    'processing_job_id' => $jobId,
+                ])
+                ->firstOrFail();
+            if (!$pending instanceof PendingLocationMaterial) {
+                throw new UnexpectedValueException(
+                    'The pending seen-material set is invalid.',
+                );
+            }
+            $system = $this->localMaterialSystem($pending);
+            if ($system === null) {
+                $system = $this->provider->systemByName($systemName);
+                if ($system === null) {
+                    throw new UnexpectedValueException(
+                        'Spansh did not return complete system data.',
+                    );
+                }
+                $this->storeSystem($system);
+            }
+            $this->claimPendingMaterialsForSystem($system, $jobId);
+
+            return $this->processPendingMaterials($system, $jobId);
+        } catch (Throwable $exception) {
+            $this->failPendingMaterial(
                 $pendingId,
                 $version,
                 $jobId,
@@ -210,6 +301,106 @@ final class SpanshJobWorker
         }
 
         return $complete;
+    }
+
+    /**
+     * @param \App\Model\Entity\System $system Spansh system.
+     * @param int $jobId Queue job ID.
+     * @return bool True when every claimed material set resolved.
+     */
+    private function processPendingMaterials(
+        System $system,
+        int $jobId,
+    ): bool {
+        $complete = true;
+        $pendingSets = $this->pendingMaterials->find()
+            ->where([
+                'system_name' => $system->name,
+                'status' => 'pending',
+                'processing_job_id' => $jobId,
+            ])
+            ->orderBy([
+                'saved_at' => 'DESC',
+                'id' => 'DESC',
+            ])
+            ->all();
+        foreach ($pendingSets as $pending) {
+            if (!$this->processPendingMaterial($pending, $system, $jobId)) {
+                $complete = false;
+            }
+        }
+
+        return $complete;
+    }
+
+    /**
+     * @param \App\Model\Entity\PendingLocationMaterial $pending Pending set.
+     * @param \App\Model\Entity\System $system Resolved system.
+     * @param int $jobId Queue job ID.
+     * @return bool True when this set resolved or is superseded.
+     */
+    private function processPendingMaterial(
+        PendingLocationMaterial $pending,
+        System $system,
+        int $jobId,
+    ): bool {
+        try {
+            /** @var \App\Model\Entity\PendingLocationMaterial|null $current */
+            $current = $this->pendingMaterials->find()
+                ->where(['id' => $pending->id])
+                ->first();
+            if ($current === null) {
+                return true;
+            }
+            if (
+                (int)$current->processing_job_id !== $jobId
+                || (int)$current->version !== (int)$pending->version
+                || $current->system_name !== $system->name
+            ) {
+                return true;
+            }
+            $resolvedBody = false;
+            foreach ($system->bodies as $body) {
+                if ($body->body === $current->body_name) {
+                    $resolvedBody = true;
+                    break;
+                }
+            }
+            if (!$resolvedBody) {
+                throw new UnexpectedValueException(
+                    'Spansh did not resolve the pending seen-material body.',
+                );
+            }
+            $resolved = (new RhinoSpotterSeenMaterialService())
+                ->promotePending($current, $jobId);
+            if ($resolved) {
+                return true;
+            }
+
+            return $this->pendingMaterials->find()
+                ->where([
+                    'id' => $current->id,
+                    'version' => $current->version,
+                    'processing_job_id' => $jobId,
+                ])
+                ->count() === 0;
+        } catch (Throwable $exception) {
+            $this->pendingMaterials->updateAll([
+                'status' => 'failed',
+                'processing_job_id' => null,
+                'claimed_at' => null,
+                'last_error' => $this->failureMessage($exception),
+                'resolution_attempts' =>
+                    (int)$pending->resolution_attempts + 1,
+            ], [
+                'id' => $pending->id,
+                'version' => $pending->version,
+                'status' => 'pending',
+                'processing_job_id' => $jobId,
+            ]);
+
+            return false;
+        }
     }
 
     /**
@@ -388,6 +579,52 @@ final class SpanshJobWorker
     }
 
     /**
+     * @param int $pendingId Pending set ID.
+     * @param int $version Pending version.
+     * @param int $jobId Queue job ID.
+     * @return int Number of claimed rows.
+     */
+    private function claimPendingMaterial(
+        int $pendingId,
+        int $version,
+        int $jobId,
+    ): int {
+        return $this->pendingMaterials->updateAll([
+            'processing_job_id' => $jobId,
+            'claimed_at' => Chronos::now(),
+        ], [
+            'id' => $pendingId,
+            'version' => $version,
+            'status' => 'pending',
+            'OR' => [
+                ['processing_job_id IS' => null],
+                ['processing_job_id' => $jobId],
+            ],
+        ]);
+    }
+
+    /**
+     * Claim every available pending set for one resolved system.
+     *
+     * @param \App\Model\Entity\System $system Resolved system.
+     * @param int $jobId Queue job ID.
+     * @return void
+     */
+    private function claimPendingMaterialsForSystem(
+        System $system,
+        int $jobId,
+    ): void {
+        $this->pendingMaterials->updateAll([
+            'processing_job_id' => $jobId,
+            'claimed_at' => Chronos::now(),
+        ], [
+            'system_name' => $system->name,
+            'status' => 'pending',
+            'processing_job_id IS' => null,
+        ]);
+    }
+
+    /**
      * Resolve a pending upload from persisted system and body data.
      *
      * @param \App\Model\Entity\PendingSourceDeposit $pending Pending upload.
@@ -408,6 +645,7 @@ final class SpanshJobWorker
         if ($system === null) {
             return null;
         }
+
         foreach ($system->bodies as $body) {
             if (
                 $body->body === $pending->body_name
@@ -417,6 +655,30 @@ final class SpanshJobWorker
                 )
                 && (float)$body->radius > 0
             ) {
+                return $system;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param \App\Model\Entity\PendingLocationMaterial $pending Pending set.
+     * @return \App\Model\Entity\System|null
+     */
+    private function localMaterialSystem(
+        PendingLocationMaterial $pending,
+    ): ?System {
+        /** @var \App\Model\Entity\System|null $system */
+        $system = $this->systems->find()
+            ->contain(['Bodies'])
+            ->where(['Systems.name' => $pending->system_name])
+            ->first();
+        if ($system === null) {
+            return null;
+        }
+        foreach ($system->bodies as $body) {
+            if ($body->body === $pending->body_name) {
                 return $system;
             }
         }
@@ -480,6 +742,47 @@ final class SpanshJobWorker
                 'processing_job_id' => $jobId,
             ]);
         }
+    }
+
+    /**
+     * Fail the source seen-material version claimed by one system job.
+     *
+     * @param int $pendingId Pending set ID.
+     * @param int $version Pending version.
+     * @param int $jobId Queue job ID.
+     * @param string $message Failure reason.
+     * @return void
+     */
+    private function failPendingMaterial(
+        int $pendingId,
+        int $version,
+        int $jobId,
+        string $message,
+    ): void {
+        $pending = $this->pendingMaterials->find()
+            ->where([
+                'id' => $pendingId,
+                'version' => $version,
+                'status' => 'pending',
+                'processing_job_id' => $jobId,
+            ])
+            ->first();
+        if (!$pending instanceof PendingLocationMaterial) {
+            return;
+        }
+        $this->pendingMaterials->updateAll([
+            'status' => 'failed',
+            'processing_job_id' => null,
+            'claimed_at' => null,
+            'last_error' => $message,
+            'resolution_attempts' =>
+                (int)$pending->resolution_attempts + 1,
+        ], [
+            'id' => $pending->id,
+            'version' => $pending->version,
+            'status' => 'pending',
+            'processing_job_id' => $jobId,
+        ]);
     }
 
     /**

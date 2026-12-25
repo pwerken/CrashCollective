@@ -33,6 +33,8 @@ final class RhinoSpotterSeenMaterialService
 
     private MaterialsTable $catalogue;
 
+    private SpanshJobQueue $spanshJobs;
+
     /**
      * Resolve material tables for upload validation and storage.
      */
@@ -48,6 +50,7 @@ final class RhinoSpotterSeenMaterialService
         $this->materials = $materials;
         $this->pending = $pending;
         $this->catalogue = $catalogue;
+        $this->spanshJobs = new SpanshJobQueue();
     }
 
     /**
@@ -86,7 +89,28 @@ final class RhinoSpotterSeenMaterialService
                             'The location exceeds the body location count.',
                         );
                     }
-                    if ($this->replaceKnown($account, $body, $set)) {
+                    $latestPending = $this->latestPending($account, $set);
+                    if (
+                        $latestPending !== null
+                        && $set['saved_at'] < $latestPending->saved_at
+                    ) {
+                        $result['skipped']++;
+                        continue;
+                    }
+                    if (
+                        $latestPending !== null
+                        && $set['saved_at'] == $latestPending->saved_at
+                        && $set['materials']
+                            !== $this->pendingMaterials($latestPending)
+                    ) {
+                        throw new InvalidUploadException(
+                            $set['index'],
+                            'A different seen set has the same saved_at value.',
+                        );
+                    }
+                    $changed = $this->replaceKnown($account, $body, $set);
+                    $this->deletePendingThrough($account, $set);
+                    if ($changed) {
                         $result['accepted']++;
                     } else {
                         $result['skipped']++;
@@ -193,6 +217,90 @@ final class RhinoSpotterSeenMaterialService
             ->firstOrFail();
 
         return (int)$stored->plugin_seen_revision;
+    }
+
+    /**
+     * Apply one pending version still owned by a Spansh job.
+     *
+     * @param \App\Model\Entity\PendingLocationMaterial $expected Claimed state.
+     * @param int $processingJobId Claiming queue job.
+     * @return bool True when the pending state was resolved.
+     */
+    public function promotePending(
+        PendingLocationMaterial $expected,
+        int $processingJobId,
+    ): bool {
+        /** @var \App\Model\Table\AccountsTable $accounts */
+        $accounts = TableRegistry::getTableLocator()->get('Accounts');
+
+        return $this->materials->getConnection()->transactional(
+            function () use ($accounts, $expected, $processingJobId): bool {
+                /** @var \App\Model\Entity\Account $account */
+                $account = $accounts->get((int)$expected->account_id);
+                $this->lockAccountForMaterialWrite($account);
+                /** @var \App\Model\Entity\PendingLocationMaterial|null $pending */
+                $pending = $this->pending->find()
+                    ->where([
+                        'id' => $expected->id,
+                        'version' => $expected->version,
+                        'status' => 'pending',
+                        'processing_job_id' => $processingJobId,
+                        'payload_snapshot' => $expected->payload_snapshot,
+                        'saved_at IS' => $expected->saved_at,
+                        'received_at IS' => $expected->received_at,
+                        'claimed_at IS' => $expected->claimed_at,
+                    ])
+                    ->first();
+                if ($pending === null) {
+                    return false;
+                }
+                $newer = $this->latestPending($account, [
+                    'system' => (string)$pending->system_name,
+                    'body' => (string)$pending->body_name,
+                    'location' => (int)$pending->location_key,
+                ]);
+                if (
+                    $newer instanceof PendingLocationMaterial
+                    && $newer->saved_at > $pending->saved_at
+                ) {
+                    $this->deletePendingVersion($pending, $processingJobId);
+
+                    return true;
+                }
+                $body = $this->knownBody([
+                    'system' => (string)$pending->system_name,
+                    'body' => (string)$pending->body_name,
+                    'location' => (int)$pending->location_key,
+                ]);
+                if ($body === null) {
+                    throw new LogicException(
+                        'The pending seen-material body was not stored.',
+                    );
+                }
+                if (
+                    $body->location_count !== null
+                    && (int)$pending->location_key
+                        > (int)$body->location_count
+                ) {
+                    throw new InvalidUploadException(
+                        -1,
+                        'The location exceeds the body location count.',
+                    );
+                }
+                $set = [
+                    'index' => -1,
+                    'system' => (string)$pending->system_name,
+                    'body' => (string)$pending->body_name,
+                    'location' => (int)$pending->location_key,
+                    'materials' => $this->pendingMaterials($pending),
+                    'saved_at' => $pending->saved_at,
+                ];
+                $this->replaceKnown($account, $body, $set);
+                $this->deletePendingVersion($pending, $processingJobId);
+
+                return true;
+            },
+        );
     }
 
     /**
@@ -360,30 +468,6 @@ final class RhinoSpotterSeenMaterialService
         Body $body,
         array $set,
     ): bool {
-        $pending = $this->pending->find()
-            ->where([
-                'account_id' => $account->id,
-                'system_name' => $set['system'],
-                'body_name' => $set['body'],
-                'location_key' => $set['location'],
-            ])
-            ->first();
-        if (
-            $pending instanceof PendingLocationMaterial
-            && $set['saved_at'] < $pending->saved_at
-        ) {
-            return false;
-        }
-        if (
-            $pending instanceof PendingLocationMaterial
-            && $set['saved_at'] == $pending->saved_at
-            && $set['materials'] !== $this->pendingMaterials($pending)
-        ) {
-            throw new InvalidUploadException(
-                $set['index'],
-                'A different seen set has the same saved_at value.',
-            );
-        }
         $rows = $this->materials->find()
             ->where([
                 'account_id' => $account->id,
@@ -451,12 +535,6 @@ final class RhinoSpotterSeenMaterialService
             ]);
             $this->materials->saveOrFail($row);
         }
-        $this->pending->deleteAll([
-            'account_id' => $account->id,
-            'system_name' => $set['system'],
-            'body_name' => $set['body'],
-            'location_key' => $set['location'],
-        ]);
 
         return true;
     }
@@ -518,14 +596,7 @@ final class RhinoSpotterSeenMaterialService
      */
     private function storePending(Account $account, array $set): bool
     {
-        $existing = $this->pending->find()
-            ->where([
-                'account_id' => $account->id,
-                'system_name' => $set['system'],
-                'body_name' => $set['body'],
-                'location_key' => $set['location'],
-            ])
-            ->first();
+        $existing = $this->latestPending($account, $set);
         if (
             $existing instanceof PendingLocationMaterial
             && $set['saved_at'] <= $existing->saved_at
@@ -555,23 +626,14 @@ final class RhinoSpotterSeenMaterialService
             'status' => 'pending',
             'processing_job_id' => null,
             'claimed_at' => null,
-            'version' => $existing === null
-                ? 1
-                : (int)$existing->version + 1,
+            'version' => 1,
             'last_error' => null,
             'resolution_attempts' => 0,
             'received_at' => Chronos::now(),
         ];
-        if ($existing === null) {
-            $pending = $this->pending->newEntity($values);
-        } else {
-            $pending = $this->pending->patchEntity(
-                $existing,
-                $values,
-                ['fields' => array_keys($values)],
-            );
-        }
-        $this->pending->saveOrFail($pending);
+        $pending = $this->pending->newEntity($values);
+        $pending = $this->pending->saveOrFail($pending);
+        $this->spanshJobs->pendingSystem($pending);
 
         return true;
     }
@@ -603,6 +665,85 @@ final class RhinoSpotterSeenMaterialService
 
         /** @var list<string> $materials */
         return $materials;
+    }
+
+    /**
+     * @param \App\Model\Entity\Account $account Account.
+     * @param array{
+     *   system: string,
+     *   body: string,
+     *   location: int
+     * } $set Set identity.
+     * @return \App\Model\Entity\PendingLocationMaterial|null
+     */
+    private function latestPending(
+        Account $account,
+        array $set,
+    ): ?PendingLocationMaterial {
+        /** @var \App\Model\Entity\PendingLocationMaterial|null $pending */
+        $pending = $this->pending->find()
+            ->where([
+                'account_id' => $account->id,
+                'system_name' => $set['system'],
+                'body_name' => $set['body'],
+                'location_key' => $set['location'],
+            ])
+            ->orderBy([
+                'saved_at' => 'DESC',
+                'id' => 'DESC',
+            ])
+            ->first();
+
+        return $pending;
+    }
+
+    /**
+     * @param \App\Model\Entity\Account $account Account.
+     * @param array{
+     *   system: string,
+     *   body: string,
+     *   location: int,
+     *   saved_at: \DateTimeImmutable
+     * } $set Set identity and state time.
+     * @return void
+     */
+    private function deletePendingThrough(
+        Account $account,
+        array $set,
+    ): void {
+        $this->pending->deleteAll([
+            'account_id' => $account->id,
+            'system_name' => $set['system'],
+            'body_name' => $set['body'],
+            'location_key' => $set['location'],
+            'saved_at <=' => $set['saved_at'],
+        ]);
+    }
+
+    /**
+     * @param \App\Model\Entity\PendingLocationMaterial $pending Pending set.
+     * @param int $processingJobId Claiming queue job.
+     * @return void
+     */
+    private function deletePendingVersion(
+        PendingLocationMaterial $pending,
+        int $processingJobId,
+    ): void {
+        $deleted = $this->pending->deleteAll([
+            'id' => $pending->id,
+            'version' => $pending->version,
+            'status' => 'pending',
+            'processing_job_id' => $processingJobId,
+            'payload_snapshot' => $pending->payload_snapshot,
+            'saved_at IS' => $pending->saved_at,
+            'received_at IS' => $pending->received_at,
+            'claimed_at IS' => $pending->claimed_at,
+        ]);
+        if ($deleted !== 1) {
+            throw new LogicException(
+                'The pending seen-material set changed before promotion.',
+            );
+        }
     }
 
     /**

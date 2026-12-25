@@ -182,7 +182,9 @@ The service orders complete sets with `saved_at`. A newer set replaces the store
 
 `materials` stores the RhinoSpotter material name, display abbreviation, and direct category label. `MaterialsTable` returns alphabetical catalogue order and validates complete selections. The catalogue has no planet-type relation.
 
-Step 8.2 stores known private sets in `location_materials`, presents them read-only in the website, and stages unknown system or body names in `pending_location_materials`. The `seen_owner` response feature remains disabled until step 8.3 adds Spansh queue jobs and promotes pending sets.
+Step 8.3 stores each unresolved `saved_at` state in its own `pending_location_materials` row and queues one Spansh job for it. A newer unresolved upload never replaces an older pending row. A job can process matching rows for the same system in descending `saved_at` order. A direct upload whose identity is already known goes to `location_materials` and clears only older or equal pending state.
+
+Promotion and direct uploads compare `saved_at` against active private state. An older pending row cannot replace a newer set. Empty sets promote as the active null marker. Missing bodies, invalid locations, and failed Spansh requests leave the pending row failed without changing active private data.
 
 The local map uses a flat projection. Longitude offsets are scaled by the cosine of the center latitude. Latitude offsets remain vertical. Planet radius converts angular offsets to metres.
 
@@ -192,7 +194,7 @@ The local map uses a flat projection. Longitude offsets are scaled by the cosine
 
 Keep HTTP details, field names, and unit conversion inside this boundary. Services and Tables consume domain entities rather than provider-specific data objects.
 
-An upload with missing system or body identity creates one job for that pending version. The worker first checks persisted system, body, and radius data. Resolve an addressless upload through the system-name endpoint only when local data are insufficient. Fetch `GET /api/dump/<SystemAddress>` and extract every resolvable landable body from that response.
+An upload with missing system or body identity creates one job for that pending version. Seen-material jobs use the system-name endpoint because their RhinoSpotter contract has no system address. Deposit jobs keep their existing address behavior. The worker first checks persisted system and body data. Resolve an addressless upload through the system-name endpoint only when local data are insufficient. Fetch `GET /api/dump/<SystemAddress>` and extract every resolvable landable body from that response.
 
 Read planet type from `subType` and location count from `signals.signals["$PlanetaryMiningLocation_Name;"]`. A present integer count, including zero, is valid only with a valid planet type. Treat the count and planet type as part of the same metadata result.
 

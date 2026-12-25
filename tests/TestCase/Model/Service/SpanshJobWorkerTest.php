@@ -8,6 +8,7 @@ use App\Model\Entity\System;
 use App\Model\Integration\DisabledSpanshProvider;
 use App\Model\Integration\SpanshProvider;
 use App\Model\Integration\SpanshSystemExtractor;
+use App\Model\Service\RhinoSpotterSeenMaterialService;
 use App\Model\Service\RhinoSpotterUploadService;
 use App\Model\Service\SpanshJobQueue;
 use App\Model\Service\SpanshJobWorker;
@@ -113,6 +114,123 @@ class SpanshJobWorkerTest extends TestCase
         $stored = $this->queuedJobs()->get($job->id);
         $this->assertNull($stored->completed);
         $this->assertSame(0, $stored->attempts);
+    }
+
+    public function testWorkerAppliesLatestPendingSeenMaterialSet(): void
+    {
+        $account = $this->account();
+        $service = new RhinoSpotterSeenMaterialService();
+        $service->upload($account, [
+            $this->seenSet(['materials' => ['Gold']]),
+        ]);
+        $service->upload($account, [
+            $this->seenSet([
+                'materials' => [],
+                'saved_at' => '2026-12-23T20:01:00+00:00',
+            ]),
+        ]);
+
+        $this->assertSame(2, $this->queuedJobs()->find()->count());
+        $this->assertSame(2, $this->getTableLocator()
+            ->get('PendingLocationMaterials')
+            ->find()
+            ->count());
+
+        $this->processAll($this->provider($this->completeDump()));
+
+        $this->assertSame(0, $this->getTableLocator()
+            ->get('PendingLocationMaterials')
+            ->find()
+            ->count());
+        $active = $this->getTableLocator()->get('LocationMaterials')->find()
+            ->where([
+                'account_id' => $account->id,
+                'deleted' => false,
+            ])
+            ->all()
+            ->toList();
+        $this->assertCount(1, $active);
+        $this->assertNull($active[0]->material);
+        $this->assertSame(1, $this->getTableLocator()
+            ->get('Accounts')
+            ->get($account->id)
+            ->plugin_seen_revision);
+    }
+
+    public function testKnownNewerSeenSetRemovesOlderPendingSet(): void
+    {
+        $account = $this->account();
+        $service = new RhinoSpotterSeenMaterialService();
+        $service->upload($account, [
+            $this->seenSet(['materials' => ['Gold']]),
+        ]);
+        (new SpanshJobWorker(
+            $this->provider($this->completeDump()),
+        ))->resolveSystem([
+            'system_address' => self::SYSTEM_ADDRESS,
+            'system_name' => 'Spansh Job System',
+        ]);
+
+        $service->upload($account, [
+            $this->seenSet([
+                'materials' => ['Platinum'],
+                'saved_at' => '2026-12-23T20:01:00+00:00',
+            ]),
+        ]);
+
+        $this->assertSame(0, $this->getTableLocator()
+            ->get('PendingLocationMaterials')
+            ->find()
+            ->count());
+        $this->processAll($this->provider($this->completeDump()));
+        $active = $this->getTableLocator()->get('LocationMaterials')->find()
+            ->where([
+                'account_id' => $account->id,
+                'deleted' => false,
+            ])
+            ->all()
+            ->toList();
+        $this->assertCount(1, $active);
+        $this->assertSame('Platinum', $active[0]->material);
+    }
+
+    public function testFailedSeenIdentityRemainsPendingAndNewJobCanResolve(): void
+    {
+        $account = $this->account();
+        $service = new RhinoSpotterSeenMaterialService();
+        $service->upload($account, [
+            $this->seenSet(['materials' => ['Gold']]),
+        ]);
+
+        $this->processAll($this->provider($this->incompleteSystemDump()));
+
+        $pendingTable = $this->getTableLocator()
+            ->get('PendingLocationMaterials');
+        $failed = $pendingTable->find()->firstOrFail();
+        $this->assertSame('failed', $failed->status);
+        $this->assertSame(1, $failed->resolution_attempts);
+        $service->upload($account, [
+            $this->seenSet([
+                'materials' => ['Platinum'],
+                'saved_at' => '2026-12-23T20:01:00+00:00',
+            ]),
+        ]);
+
+        $this->processAll($this->provider($this->completeDump()));
+
+        $pending = $pendingTable->find()->orderByAsc('id')->all()->toList();
+        $this->assertCount(1, $pending);
+        $this->assertSame('failed', $pending[0]->status);
+        $active = $this->getTableLocator()->get('LocationMaterials')->find()
+            ->where([
+                'account_id' => $account->id,
+                'deleted' => false,
+                'material IS NOT' => null,
+            ])
+            ->all()
+            ->toList();
+        $this->assertCount(1, $active);
+        $this->assertSame('Platinum', $active[0]->material);
     }
 
     public function testOneJobHandlesAllPendingUploadsForTheSameSystem(): void
@@ -788,6 +906,21 @@ class SpanshJobWorkerTest extends TestCase
         ];
     }
 
+    /**
+     * @param array<string, mixed> $changes Field changes.
+     * @return array<string, mixed>
+     */
+    private function seenSet(array $changes = []): array
+    {
+        return array_replace([
+            'system' => 'Spansh Job System',
+            'body' => 'Spansh Job Body 2',
+            'location' => 1,
+            'materials' => ['Gold'],
+            'saved_at' => '2026-12-23T20:00:00+00:00',
+        ], $changes);
+    }
+
     private function pendingDeposit(Account $account): void
     {
         $deposit = $this->incompleteDeposit();
@@ -954,6 +1087,12 @@ class SpanshJobWorkerTest extends TestCase
             ->execute()
             ->fetch('assoc');
         if (is_array($account)) {
+            $connection->delete('pending_location_materials', [
+                'account_id' => $account['id'],
+            ]);
+            $connection->delete('location_materials', [
+                'account_id' => $account['id'],
+            ]);
             $connection->delete('pending_source_deposits', [
                 'account_id' => $account['id'],
             ]);

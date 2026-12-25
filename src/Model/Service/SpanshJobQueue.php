@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Model\Service;
 
+use App\Model\Entity\PendingLocationMaterial;
 use App\Model\Entity\PendingSourceDeposit;
 use App\Model\Exception\InvalidQueueCursorException;
 use App\Queue\Task\SpanshSystemTask;
@@ -29,17 +30,22 @@ final class SpanshJobQueue
     /**
      * Queue one system-resolution job for a pending upload.
      *
-     * @param \App\Model\Entity\PendingSourceDeposit $pending Pending upload.
+     * @param \App\Model\Entity\PendingLocationMaterial|\App\Model\Entity\PendingSourceDeposit $pending Pending upload.
      * @return \Queue\Model\Entity\QueuedJob
      */
-    public function pendingSystem(PendingSourceDeposit $pending): QueuedJob
-    {
-        $systemAddress = $pending->system_address === null
-            ? null
-            : (int)$pending->system_address;
+    public function pendingSystem(
+        PendingLocationMaterial|PendingSourceDeposit $pending,
+    ): QueuedJob {
+        $systemAddress = $pending instanceof PendingSourceDeposit
+            && $pending->system_address !== null
+            ? (int)$pending->system_address
+            : null;
         $systemName = (string)$pending->system_name;
         $reference = $this->pendingReference($pending);
         $data = array_filter([
+            'pending_kind' => $pending instanceof PendingLocationMaterial
+                ? 'seen_material'
+                : 'deposit',
             'pending_id' => (int)$pending->id,
             'version' => (int)$pending->version,
             'system_address' => $systemAddress,
@@ -73,40 +79,93 @@ final class SpanshJobQueue
             ->where(['status' => 'pending'])
             ->all();
         foreach ($pendingDeposits as $pendingDeposit) {
-            $job = $this->jobs->find()
-                ->where([
-                    'reference' => $this->pendingReference($pendingDeposit),
-                    'completed IS' => null,
-                ])
-                ->first();
-            if ($job instanceof QueuedJob && $job->fetched !== null) {
-                $this->jobs->reset((int)$job->id, true);
-            }
-            $pending->updateAll([
-                'processing_job_id' => null,
-                'claimed_at' => null,
-            ], [
-                'id' => $pendingDeposit->id,
-                'version' => $pendingDeposit->version,
-                'status' => 'pending',
-            ]);
-            $this->pendingSystem($pendingDeposit);
+            $this->restorePendingDeposit($pendingDeposit);
+        }
+        /** @var \App\Model\Table\PendingLocationMaterialsTable $pendingMaterials */
+        $pendingMaterials = TableRegistry::getTableLocator()
+            ->get('PendingLocationMaterials');
+        $pendingSets = $pendingMaterials->find()
+            ->where(['status' => 'pending'])
+            ->all();
+        foreach ($pendingSets as $pendingSet) {
+            $this->restorePendingMaterial($pendingSet);
         }
     }
 
     /**
      * Build the unique queue reference for one pending version.
      *
-     * @param \App\Model\Entity\PendingSourceDeposit $pending Pending upload.
+     * @param \App\Model\Entity\PendingLocationMaterial|\App\Model\Entity\PendingSourceDeposit $pending Pending upload.
      * @return string
      */
-    private function pendingReference(PendingSourceDeposit $pending): string
-    {
+    private function pendingReference(
+        PendingLocationMaterial|PendingSourceDeposit $pending,
+    ): string {
         return sprintf(
-            'spansh-pending:%d:%d',
+            'spansh-%s:%d:%d',
+            $pending instanceof PendingLocationMaterial
+                ? 'seen-material'
+                : 'pending',
             $pending->id,
             $pending->version,
         );
+    }
+
+    /**
+     * @param \App\Model\Entity\PendingSourceDeposit $pending Pending deposit.
+     * @return void
+     */
+    private function restorePendingDeposit(PendingSourceDeposit $pending): void
+    {
+        $this->resetFetchedJob($pending);
+        TableRegistry::getTableLocator()->get('PendingSourceDeposits')->updateAll([
+            'processing_job_id' => null,
+            'claimed_at' => null,
+        ], [
+            'id' => $pending->id,
+            'version' => $pending->version,
+            'status' => 'pending',
+        ]);
+        $this->pendingSystem($pending);
+    }
+
+    /**
+     * @param \App\Model\Entity\PendingLocationMaterial $pending Pending set.
+     * @return void
+     */
+    private function restorePendingMaterial(
+        PendingLocationMaterial $pending,
+    ): void {
+        $this->resetFetchedJob($pending);
+        TableRegistry::getTableLocator()
+            ->get('PendingLocationMaterials')
+            ->updateAll([
+                'processing_job_id' => null,
+                'claimed_at' => null,
+            ], [
+                'id' => $pending->id,
+                'version' => $pending->version,
+                'status' => 'pending',
+            ]);
+        $this->pendingSystem($pending);
+    }
+
+    /**
+     * @param \App\Model\Entity\PendingLocationMaterial|\App\Model\Entity\PendingSourceDeposit $pending Pending upload.
+     * @return void
+     */
+    private function resetFetchedJob(
+        PendingLocationMaterial|PendingSourceDeposit $pending,
+    ): void {
+        $job = $this->jobs->find()
+            ->where([
+                'reference' => $this->pendingReference($pending),
+                'completed IS' => null,
+            ])
+            ->first();
+        if ($job instanceof QueuedJob && $job->fetched !== null) {
+            $this->jobs->reset((int)$job->id, true);
+        }
     }
 
     /**

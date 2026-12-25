@@ -74,7 +74,6 @@ class CreateLocationMaterials extends BaseMigration
                 'location_key',
             ], [
                 'name' => 'pending_location_materials_identity_unique',
-                'unique' => true,
             ])
             ->addForeignKey('account_id', 'accounts', 'id', [
                 'delete' => 'CASCADE',

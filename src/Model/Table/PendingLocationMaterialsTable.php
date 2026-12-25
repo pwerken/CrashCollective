@@ -74,15 +74,6 @@ class PendingLocationMaterialsTable extends Table
             $rules->existsIn(['account_id'], 'Accounts'),
             'account_exists',
         );
-        $rules->add(
-            $rules->isUnique([
-                'account_id',
-                'system_name',
-                'body_name',
-                'location_key',
-            ], 'This pending location material set already exists.'),
-            'unique_pending_location_material',
-        );
 
         return $rules;
     }

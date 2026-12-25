@@ -228,8 +228,9 @@ Return each accessible source or crash row as its own downloaded deposit; do not
 ### `pending_location_materials`
 
 - Fields: `id`, `account_id`, `system_name`, `body_name`, `location_key`, `payload_snapshot`, `saved_at`, `status`, `processing_job_id?`, `claimed_at?`, `version`, `last_error?`, `resolution_attempts`, `received_at`, `created_at`, `updated_at`
-- Constraints: unique `(account_id, system_name, body_name, location_key)`.
-- These rows hold complete unresolved RhinoSpotter sets. They remain outside current browsing and downloads. Step 8.3 owns queue creation and promotion after Spansh resolution.
+- An index covers `(account_id, system_name, body_name, location_key, saved_at)`. The primary key remains unique because each unresolved `saved_at` state has its own row.
+- These rows hold complete unresolved RhinoSpotter sets. Every accepted row receives one queue job. Newer uploads append instead of replacing an older pending version.
+- They remain outside current browsing and downloads. Spansh resolution processes matching rows in descending `saved_at` order. Active state comparison prevents an older pending row from replacing a newer resolved state.
 
 `MaterialsTable` provides alphabetical catalogue order and validates complete RhinoSpotter selections. `RhinoSpotterSeenMaterialService` owns wire parsing, ordering, persistence, and private seen-feed pagination. The website has read-only access to synchronized private records.
 
@@ -244,8 +245,9 @@ Return each accessible source or crash row as its own downloaded deposit; do not
 ### Queue jobs
 
 - `dereuromark/cakephp-queue` owns the `queued_jobs` and `queue_processes` operational tables.
-- One Spansh system task exists. Its payload stores one pending row ID and version plus the requested system identity. The task first checks persisted system and body identity data. It calls Spansh only when local data cannot resolve the claimed version.
-- Queue creation requires the referenced pending version to be `pending`; a `failed` row requires an explicit retry request. Jobs are unique by pending row ID and version.
+- One Spansh system task exists. Its payload stores the pending kind, row ID, version, and requested system identity. The kind separates deposit rows from seen-material rows that use overlapping primary-key values.
+- The task first checks persisted system and body identity data. It calls Spansh only when local data cannot resolve the claimed version. A worker may claim matching unclaimed seen-material rows for the resolved system.
+- Queue creation requires the referenced pending version to be `pending`; a `failed` row requires a newer upload or an explicit retry request. Jobs are unique by pending kind, row ID, and version.
 - The task uses zero automatic retries. A complete run finishes normally. A run that cannot resolve all matching pending uploads, or receives incomplete scouting metadata, completes with `incomplete` status. A request or malformed system failure is terminal and retains the job failure. Plugin reservation, completion, stale recovery, terminal failure status, and worker process state belong to the plugin.
 
 ## Cross-cutting constraints
