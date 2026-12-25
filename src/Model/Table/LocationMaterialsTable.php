@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace App\Model\Table;
 
-use App\Model\Entity\LocationMaterial;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
@@ -24,7 +23,6 @@ class LocationMaterialsTable extends Table
         $this->addBehavior('Timestamp', [
             'events' => [
                 'Model.beforeSave' => [
-                    'created_at' => 'new',
                     'updated_at' => 'always',
                 ],
             ],
@@ -54,10 +52,8 @@ class LocationMaterialsTable extends Table
             ->range('location_key', [1, 50])
             ->requirePresence('location_key', 'create')
             ->notEmptyString('material_key')
+            ->maxLength('material_key', 255)
             ->requirePresence('material_key', 'create')
-            ->maxLength('material', 255)
-            ->notEmptyString('material')
-            ->requirePresence('material', 'create')
             ->dateTime('saved_at')
             ->requirePresence('saved_at', 'create')
             ->integer('revision')
@@ -89,19 +85,6 @@ class LocationMaterialsTable extends Table
                 'material_key',
             ], 'This location material state already exists.'),
             'unique_location_material',
-        );
-        $rules->add(
-            function (LocationMaterial $material): bool {
-                if ($material->material_key === $material->material) {
-                    return true;
-                }
-                $material->setError('material_key', [
-                    'match' => 'The material key shall match the material.',
-                ]);
-
-                return false;
-            },
-            'material_key_matches_material',
         );
 
         return $rules;

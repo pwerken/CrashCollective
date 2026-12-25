@@ -663,15 +663,15 @@ class SubmitControllerTest extends TestCase
         $this->assertSame(1, $response['seen_counts']['uploaded']);
         $this->assertSame(1, $response['seen_rev']);
         $rows = ConnectionManager::get('test')->selectQuery()
-            ->select(['material', 'deleted'])
+            ->select(['material_key', 'deleted'])
             ->from('location_materials')
             ->where(['account_id' => $this->accountId()])
-            ->orderByAsc('material')
+            ->orderByAsc('material_key')
             ->execute()
             ->fetchAll('assoc');
         $this->assertSame(['Gold', 'Platinum'], array_column(
             $rows,
-            'material',
+            'material_key',
         ));
         $this->assertSame([false, false], array_map(
             static fn(array $row): bool => (bool)$row['deleted'],

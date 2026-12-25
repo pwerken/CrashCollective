@@ -386,11 +386,9 @@ class BookmarksControllerTest extends TestCase
                 'body_record_id' => $bodyId,
                 'location_key' => 4,
                 'material_key' => $material,
-                'material' => $material,
                 'saved_at' => date('Y-m-d H:i:s'),
                 'revision' => 1,
                 'deleted' => 0,
-                'created_at' => date('Y-m-d H:i:s'),
                 'updated_at' => date('Y-m-d H:i:s'),
             ]);
         }
@@ -467,11 +465,9 @@ class BookmarksControllerTest extends TestCase
             'body_record_id' => $bodyId,
             'location_key' => 1,
             'material_key' => 'Gold',
-            'material' => 'Gold',
             'saved_at' => date('Y-m-d H:i:s'),
             'revision' => 1,
             'deleted' => 0,
-            'created_at' => date('Y-m-d H:i:s'),
             'updated_at' => date('Y-m-d H:i:s'),
         ]);
 

@@ -424,12 +424,12 @@ final class BookmarkBrowser
             : $materialQuery
                 ->select([
                     'LocationMaterials.location_key',
-                    'LocationMaterials.material',
+                    'LocationMaterials.material_key',
                     'LocationMaterials.deleted',
                 ])
                 ->orderBy([
                     'LocationMaterials.location_key' => 'ASC',
-                    'LocationMaterials.material' => 'ASC',
+                    'LocationMaterials.material_key' => 'ASC',
                 ])
                 ->disableHydration()
                 ->all()
@@ -457,9 +457,9 @@ final class BookmarkBrowser
             $rows[$location]['has_commodity_record'] = true;
             if (
                 !$row['deleted']
-                && is_string($row['material'])
+                && is_string($row['material_key'])
             ) {
-                $rows[$location]['materials'][] = $row['material'];
+                $rows[$location]['materials'][] = $row['material_key'];
             }
         }
         ksort($rows, SORT_NUMERIC);
@@ -553,7 +553,7 @@ final class BookmarkBrowser
         }
         if (isset($filters['commodity'])) {
             $query->where([
-                'LocationMaterials.material' => $filters['commodity'],
+                'LocationMaterials.material_key' => $filters['commodity'],
             ]);
         }
 

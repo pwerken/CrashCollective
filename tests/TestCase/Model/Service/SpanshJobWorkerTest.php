@@ -195,7 +195,7 @@ class SpanshJobWorkerTest extends TestCase
             ->all()
             ->toList();
         $this->assertCount(1, $active);
-        $this->assertSame('Platinum', $active[0]->material);
+        $this->assertSame('Platinum', $active[0]->material_key);
     }
 
     public function testNewJobResolvesFailedSeenIdentityAndClearsOldState(): void
@@ -232,7 +232,7 @@ class SpanshJobWorkerTest extends TestCase
             ->all()
             ->toList();
         $this->assertCount(1, $active);
-        $this->assertSame('Platinum', $active[0]->material);
+        $this->assertSame('Platinum', $active[0]->material_key);
     }
 
     public function testOneJobHandlesAllPendingUploadsForTheSameSystem(): void

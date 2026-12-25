@@ -219,9 +219,9 @@ Return each accessible source or crash row as its own downloaded deposit; do not
 
 ### `location_materials`
 
-- Fields: `id`, `account_id`, `body_record_id`, `location_key`, `material_key`, `material`, `saved_at`, `revision`, `deleted`, `created_at`, `updated_at`
+- Fields: `id`, `account_id`, `body_record_id`, `location_key`, `material_key`, `saved_at`, `revision`, `deleted`, `updated_at`
 - Constraints: unique `(account_id, body_record_id, location_key, material_key)`.
-- One row exists for each material that the player has synchronized. `material` and `material_key` always contain the material name. An empty set marks existing rows as deleted and creates no new row when no material state exists.
+- One row exists for each material that the player has synchronized. `material_key` contains the material name. An empty set marks existing rows as deleted and creates no new row when no material state exists.
 - A later upload that contains a deleted material reactivates its row. The upload updates `saved_at`, `revision`, and `deleted` on that row.
 - `deleted` rows retain the latest compact tombstone for RhinoSpotter's retry-safe seen cursor. Current browsing includes only rows where `deleted` is false.
 - The service replaces one complete set in one transaction. It updates `saved_at` and allocates one account `plugin_seen_revision` for each accepted location change.

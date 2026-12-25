@@ -184,7 +184,7 @@ final class RhinoSpotterSeenMaterialService
                 'system' => (string)$body->system_record->name,
                 'body' => (string)$body->body,
                 'location' => (int)$row->location_key,
-                'material' => (string)$row->material,
+                'material' => (string)$row->material_key,
                 'seen_by' => $this->seenBy($account),
                 'saved_at' => $row->saved_at->format(DateTimeInterface::ATOM),
                 'deleted' => (bool)$row->deleted,
@@ -515,7 +515,7 @@ final class RhinoSpotterSeenMaterialService
             ]);
             $this->materials->saveOrFail($row);
         }
-        foreach ($desired as $key => $material) {
+        foreach (array_keys($desired) as $key) {
             if (isset($byKey[$key])) {
                 continue;
             }
@@ -524,7 +524,6 @@ final class RhinoSpotterSeenMaterialService
                 'body_record_id' => $body->id,
                 'location_key' => $set['location'],
                 'material_key' => $key,
-                'material' => $material,
                 'saved_at' => $set['saved_at'],
                 'revision' => $revision,
                 'deleted' => false,
@@ -564,7 +563,7 @@ final class RhinoSpotterSeenMaterialService
             static fn(LocationMaterial $row): bool => !(bool)$row->deleted,
         ));
         $current = array_values(array_map(
-            static fn(LocationMaterial $row): string => (string)$row->material,
+            static fn(LocationMaterial $row): string => (string)$row->material_key,
             $active,
         ));
         sort($current, SORT_STRING);

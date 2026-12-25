@@ -210,7 +210,7 @@ class RhinoSpotterSeenMaterialServiceTest extends TestCase
         $this->assertSame(['Gold'], $this->activeMaterials());
         $rows = $this->getTableLocator()->get('LocationMaterials')->find()
             ->where(['account_id' => $account->id])
-            ->orderByAsc('material')
+            ->orderByAsc('material_key')
             ->all()
             ->toList();
         $this->assertCount(2, $rows);
@@ -225,7 +225,7 @@ class RhinoSpotterSeenMaterialServiceTest extends TestCase
             ->selectQuery()
             ->select(['id'])
             ->from('location_materials')
-            ->where(['material IS' => null])
+            ->where(['material_key' => ''])
             ->execute()
             ->fetchAll('assoc'));
     }
@@ -485,12 +485,12 @@ class RhinoSpotterSeenMaterialServiceTest extends TestCase
                 'location_key' => 1,
                 'deleted' => false,
             ])
-            ->orderByAsc('material')
+            ->orderByAsc('material_key')
             ->all()
             ->toList();
 
         return array_map(
-            static fn(LocationMaterial $row): string => (string)$row->material,
+            static fn(LocationMaterial $row): string => (string)$row->material_key,
             $rows,
         );
     }
@@ -508,7 +508,7 @@ class RhinoSpotterSeenMaterialServiceTest extends TestCase
             ->toList();
         $states = [];
         foreach ($rows as $row) {
-            $states[(string)$row->material] = (bool)$row->deleted;
+            $states[(string)$row->material_key] = (bool)$row->deleted;
         }
 
         return $states;

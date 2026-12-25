@@ -13,11 +13,9 @@ class LocationMaterial extends Entity
         'body_record_id' => true,
         'location_key' => true,
         'material_key' => true,
-        'material' => true,
         'saved_at' => true,
         'revision' => true,
         'deleted' => true,
-        'created_at' => true,
         'updated_at' => true,
     ];
 }
