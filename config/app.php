@@ -68,6 +68,12 @@ return [
         ],
     ],
 
+    /*
+     * CrashCollective application configuration.
+     *
+     * - frontier - Frontier OAuth client and endpoint configuration.
+     * - spansh - Spansh endpoint templates used for system identity and body metadata.
+     */
     'CrashCollective' => [
         'frontier' => [
             'clientId' => env('FRONTIER_CLIENT_ID'),
@@ -97,6 +103,15 @@ return [
         ],
     ],
 
+    /*
+     * Queue worker configuration.
+     *
+     * - defaultJobRetries - Number of automatic retries for queue jobs.
+     * - workerLifetime - Maximum worker runtime in seconds.
+     * - sleeptime - Wait time in seconds when no job is available.
+     * - cleanuptimeout - Seconds to retain completed queue data.
+     * - exitwhennothingtodo - Keep the worker running when the queue is empty.
+     */
     'Queue' => [
         'defaultJobRetries' => 0,
         'workerLifetime' => 120,
@@ -105,6 +120,12 @@ return [
         'exitwhennothingtodo' => false,
     ],
 
+    /*
+     * Startup migration configuration.
+     *
+     * - connection - Datasource migrated during application startup.
+     * - source - Application migration source passed to Migrations.
+     */
     'Migrations' => [
         'startup' => [
             'connection' => env('MIGRATIONS_CONNECTION', 'default'),
