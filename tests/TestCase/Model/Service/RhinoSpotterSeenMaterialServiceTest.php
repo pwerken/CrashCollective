@@ -68,8 +68,6 @@ class RhinoSpotterSeenMaterialServiceTest extends TestCase
             ['Gold', 'Platinum'],
             $this->activeMaterials(),
         );
-        $this->assertSame(0, $this->activeEmptyMarkerCount());
-
         $second = $service->upload($account, [
             $this->set([
                 'materials' => ['Platinum'],
@@ -97,7 +95,7 @@ class RhinoSpotterSeenMaterialServiceTest extends TestCase
         ));
     }
 
-    public function testEmptySetUsesNullMarkerAndClearsAllMaterials(): void
+    public function testEmptySetMarksEveryStoredMaterialDeleted(): void
     {
         $service = new RhinoSpotterSeenMaterialService();
         $account = $this->account();
@@ -113,7 +111,6 @@ class RhinoSpotterSeenMaterialServiceTest extends TestCase
         ]);
 
         $this->assertSame([], $this->activeMaterials());
-        $this->assertSame(1, $this->activeEmptyMarkerCount());
         $states = $this->materialStates();
         $this->assertTrue($states['Gold']);
         $this->assertTrue($states['Platinum']);
@@ -123,6 +120,33 @@ class RhinoSpotterSeenMaterialServiceTest extends TestCase
             [true, true],
             array_column($page['seen'], 'deleted'),
         );
+        $repeat = $service->upload($account, [
+            $this->set([
+                'materials' => [],
+                'saved_at' => '2026-12-24T21:02:00+00:00',
+            ]),
+        ]);
+        $this->assertSame(0, $repeat['accepted']);
+        $this->assertSame(1, $repeat['skipped']);
+        $this->assertSame(2, $service->currentRevision($account));
+    }
+
+    public function testInitialEmptySetCreatesNoMaterialState(): void
+    {
+        $service = new RhinoSpotterSeenMaterialService();
+
+        $result = $service->upload($this->account(), [
+            $this->set(['materials' => []]),
+        ]);
+
+        $this->assertSame(0, $result['accepted']);
+        $this->assertSame(1, $result['skipped']);
+        $this->assertSame(0, $this->getTableLocator()
+            ->get('LocationMaterials')
+            ->find()
+            ->count());
+        $this->assertSame(0, $service->currentRevision($this->account()));
+        $this->assertSame(0, $service->page($this->account(), 0)['seen_rev']);
     }
 
     public function testOlderKnownRetryCannotReplaceNewerPendingSet(): void
@@ -163,39 +187,47 @@ class RhinoSpotterSeenMaterialServiceTest extends TestCase
         );
     }
 
-    public function testNewerRepopulationDeactivatesEmptyMarker(): void
+    public function testNewerUploadReactivatesDeletedMaterial(): void
     {
         $service = new RhinoSpotterSeenMaterialService();
         $account = $this->account();
         $service->upload($account, [
-            $this->set(['materials' => []]),
+            $this->set(['materials' => ['Gold', 'Platinum']]),
+        ]);
+        $service->upload($account, [
             $this->set([
-                'body' => 'Seen Material Body',
-                'location' => 2,
                 'materials' => [],
+                'saved_at' => '2026-12-24T21:01:00+00:00',
             ]),
         ]);
         $service->upload($account, [
             $this->set([
                 'materials' => ['Gold'],
-                'saved_at' => '2026-12-24T21:01:00+00:00',
+                'saved_at' => '2026-12-24T21:02:00+00:00',
             ]),
         ]);
 
         $this->assertSame(['Gold'], $this->activeMaterials());
-        $this->assertSame(1, $this->activeEmptyMarkerCount());
-        $connection = ConnectionManager::get('test');
-        $marker = $connection->selectQuery()
-            ->select(['deleted'])
+        $rows = $this->getTableLocator()->get('LocationMaterials')->find()
+            ->where(['account_id' => $account->id])
+            ->orderByAsc('material')
+            ->all()
+            ->toList();
+        $this->assertCount(2, $rows);
+        $this->assertFalse((bool)$rows[0]->deleted);
+        $this->assertTrue((bool)$rows[1]->deleted);
+        $this->assertSame(
+            '2026-12-24T21:02:00+00:00',
+            $rows[0]->saved_at->format('Y-m-d\TH:i:sP'),
+        );
+        $this->assertSame(3, (int)$rows[0]->revision);
+        $this->assertSame([], ConnectionManager::get('test')
+            ->selectQuery()
+            ->select(['id'])
             ->from('location_materials')
-            ->where([
-                'location_key' => 1,
-                'material IS' => null,
-            ])
+            ->where(['material IS' => null])
             ->execute()
-            ->fetch('assoc');
-        $this->assertIsArray($marker);
-        $this->assertTrue((bool)$marker['deleted']);
+            ->fetchAll('assoc'));
     }
 
     public function testDownloadPagesDoNotSplitOneSeenRevision(): void
@@ -452,7 +484,6 @@ class RhinoSpotterSeenMaterialServiceTest extends TestCase
                 'account_id' => $this->account()->id,
                 'location_key' => 1,
                 'deleted' => false,
-                'material IS NOT' => null,
             ])
             ->orderByAsc('material')
             ->all()
@@ -465,20 +496,6 @@ class RhinoSpotterSeenMaterialServiceTest extends TestCase
     }
 
     /**
-     * @return int
-     */
-    private function activeEmptyMarkerCount(): int
-    {
-        return $this->getTableLocator()->get('LocationMaterials')->find()
-            ->where([
-                'account_id' => $this->account()->id,
-                'material IS' => null,
-                'deleted' => false,
-            ])
-            ->count();
-    }
-
-    /**
      * @return array<string, bool>
      */
     private function materialStates(): array
@@ -486,7 +503,6 @@ class RhinoSpotterSeenMaterialServiceTest extends TestCase
         $rows = $this->getTableLocator()->get('LocationMaterials')->find()
             ->where([
                 'account_id' => $this->account()->id,
-                'material IS NOT' => null,
             ])
             ->all()
             ->toList();

@@ -10,8 +10,6 @@ use Cake\Validation\Validator;
 
 class LocationMaterialsTable extends Table
 {
-    public const EMPTY_MATERIAL_KEY = '__empty__';
-
     /**
      * @param array<string, mixed> $config Table configuration.
      * @return void
@@ -58,7 +56,8 @@ class LocationMaterialsTable extends Table
             ->notEmptyString('material_key')
             ->requirePresence('material_key', 'create')
             ->maxLength('material', 255)
-            ->allowEmptyString('material')
+            ->notEmptyString('material')
+            ->requirePresence('material', 'create')
             ->dateTime('saved_at')
             ->requirePresence('saved_at', 'create')
             ->integer('revision')
@@ -93,8 +92,7 @@ class LocationMaterialsTable extends Table
         );
         $rules->add(
             function (LocationMaterial $material): bool {
-                $expected = $material->material ?? self::EMPTY_MATERIAL_KEY;
-                if ($material->material_key === $expected) {
+                if ($material->material_key === $material->material) {
                     return true;
                 }
                 $material->setError('material_key', [

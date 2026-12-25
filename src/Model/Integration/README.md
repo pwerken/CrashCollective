@@ -184,7 +184,7 @@ The service orders complete sets with `saved_at`. A newer set replaces the store
 
 Step 8.3 stores each unresolved `saved_at` state in its own `pending_location_materials` row and queues one Spansh job for it. A newer unresolved upload never replaces an older pending row. A job can process matching rows for the same system in descending `saved_at` order. A direct upload whose identity is already known goes to `location_materials` and clears only older or equal pending state.
 
-Promotion and direct uploads compare `saved_at` against active private state. An older pending row cannot replace a newer set. Empty sets promote as the active null marker. Missing bodies, invalid locations, and failed Spansh requests leave the pending row failed without changing active private data.
+Promotion and direct uploads compare `saved_at` against stored private state. An older pending row cannot replace a newer set. An empty set marks existing material rows as deleted. If no material rows exist, the upload stores nothing. A later set reactivates matching deleted rows and updates their state fields. Missing bodies, invalid locations, and failed Spansh requests leave the pending row failed without changing active private data.
 
 The local map uses a flat projection. Longitude offsets are scaled by the cosine of the center latitude. Latitude offsets remain vertical. Planet radius converts angular offsets to metres.
 

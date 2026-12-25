@@ -221,7 +221,8 @@ Return each accessible source or crash row as its own downloaded deposit; do not
 
 - Fields: `id`, `account_id`, `body_record_id`, `location_key`, `material_key`, `material`, `saved_at`, `revision`, `deleted`, `created_at`, `updated_at`
 - Constraints: unique `(account_id, body_record_id, location_key, material_key)`.
-- One row exists per material in the compact private state. `material` is `NULL` only for the explicit active empty-set marker. `material_key` uses an internal marker for that row so the database uniqueness constraint remains portable.
+- One row exists for each material that the player has synchronized. `material` and `material_key` always contain the material name. An empty set marks existing rows as deleted and creates no new row when no material state exists.
+- A later upload that contains a deleted material reactivates its row. The upload updates `saved_at`, `revision`, and `deleted` on that row.
 - `deleted` rows retain the latest compact tombstone for RhinoSpotter's retry-safe seen cursor. Current browsing includes only rows where `deleted` is false.
 - The service replaces one complete set in one transaction. It updates `saved_at` and allocates one account `plugin_seen_revision` for each accepted location change.
 
@@ -230,7 +231,7 @@ Return each accessible source or crash row as its own downloaded deposit; do not
 - Fields: `id`, `account_id`, `system_name`, `body_name`, `location_key`, `payload_snapshot`, `saved_at`, `status`, `processing_job_id?`, `claimed_at?`, `version`, `last_error?`, `resolution_attempts`, `received_at`, `created_at`, `updated_at`
 - An index covers `(account_id, system_name, body_name, location_key, saved_at)`. The primary key remains unique because each unresolved `saved_at` state has its own row.
 - These rows hold complete unresolved RhinoSpotter sets. Every accepted row receives one queue job. Newer uploads append instead of replacing an older pending version.
-- They remain outside current browsing and downloads. Spansh resolution processes matching rows in descending `saved_at` order. Active state comparison prevents an older pending row from replacing a newer resolved state.
+- They remain outside current browsing and downloads. Spansh resolution applies `saved_at` ordering across matching pending rows. Active state comparison prevents an older pending row from replacing a newer resolved state.
 
 `MaterialsTable` provides alphabetical catalogue order and validates complete RhinoSpotter selections. `RhinoSpotterSeenMaterialService` owns wire parsing, ordering, persistence, and private seen-feed pagination. The website has read-only access to synchronized private records.
 

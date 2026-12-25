@@ -174,9 +174,6 @@ final class RhinoSpotterSeenMaterialService
             : $after;
         $seen = [];
         foreach ($rows as $row) {
-            if ($row->material === null) {
-                continue;
-            }
             $body = $row->body;
             if (!$body instanceof Body || $body->system_record === null) {
                 throw new LogicException(
@@ -263,7 +260,12 @@ final class RhinoSpotterSeenMaterialService
                     $newer instanceof PendingLocationMaterial
                     && $newer->saved_at > $pending->saved_at
                 ) {
-                    $this->deletePendingVersion($pending, $processingJobId);
+                    $this->deletePendingThrough($account, [
+                        'system' => (string)$pending->system_name,
+                        'body' => (string)$pending->body_name,
+                        'location' => (int)$pending->location_key,
+                        'saved_at' => $pending->saved_at,
+                    ]);
 
                     return true;
                 }
@@ -296,7 +298,7 @@ final class RhinoSpotterSeenMaterialService
                     'saved_at' => $pending->saved_at,
                 ];
                 $this->replaceKnown($account, $body, $set);
-                $this->deletePendingVersion($pending, $processingJobId);
+                $this->deletePendingThrough($account, $set);
 
                 return true;
             },
@@ -476,11 +478,7 @@ final class RhinoSpotterSeenMaterialService
             ])
             ->all()
             ->toList();
-        $active = array_values(array_filter(
-            $rows,
-            static fn(LocationMaterial $row): bool => !(bool)$row->deleted,
-        ));
-        $comparison = $this->compareActiveState($active, $set);
+        $comparison = $this->compareState($rows, $set);
         if ($comparison !== true) {
             if ($comparison === false) {
                 return false;
@@ -492,12 +490,10 @@ final class RhinoSpotterSeenMaterialService
             );
         }
         $revision = $this->nextRevision($account);
-        $desired = $set['materials'] === []
-            ? [LocationMaterialsTable::EMPTY_MATERIAL_KEY => null]
-            : array_combine(
-                $set['materials'],
-                $set['materials'],
-            );
+        $desired = array_combine(
+            $set['materials'],
+            $set['materials'],
+        );
         if ($desired === false) {
             throw new LogicException('The material set could not be indexed.');
         }
@@ -540,22 +536,22 @@ final class RhinoSpotterSeenMaterialService
     }
 
     /**
-     * Compare an incoming set with the active rows.
+     * Compare an incoming set with all stored material rows.
      *
-     * @param list<\App\Model\Entity\LocationMaterial> $active Active rows.
+     * @param list<\App\Model\Entity\LocationMaterial> $rows Stored material rows.
      * @param array{
      *   materials: list<string>,
      *   saved_at: \DateTimeImmutable
      * } $set Incoming set.
      * @return bool|null True for a newer state, false for stale/idempotent state, null for conflict.
      */
-    private function compareActiveState(array $active, array $set): ?bool
+    private function compareState(array $rows, array $set): ?bool
     {
-        if ($active === []) {
-            return true;
+        if ($rows === []) {
+            return $set['materials'] === [] ? false : true;
         }
-        $latest = $active[0]->saved_at;
-        foreach ($active as $row) {
+        $latest = $rows[0]->saved_at;
+        foreach ($rows as $row) {
             if ($row->saved_at > $latest) {
                 $latest = $row->saved_at;
             }
@@ -563,15 +559,18 @@ final class RhinoSpotterSeenMaterialService
         if ($set['saved_at'] < $latest) {
             return false;
         }
+        $active = array_values(array_filter(
+            $rows,
+            static fn(LocationMaterial $row): bool => !(bool)$row->deleted,
+        ));
         $current = array_values(array_map(
-            static fn(LocationMaterial $row): ?string => $row->material,
+            static fn(LocationMaterial $row): string => (string)$row->material,
             $active,
         ));
-        $current = array_values(array_filter(
-            $current,
-            static fn(?string $value): bool => $value !== null,
-        ));
         sort($current, SORT_STRING);
+        if ($current === [] && $set['materials'] === []) {
+            return false;
+        }
         if ($set['saved_at'] > $latest) {
             return true;
         }
@@ -718,32 +717,6 @@ final class RhinoSpotterSeenMaterialService
             'location_key' => $set['location'],
             'saved_at <=' => $set['saved_at'],
         ]);
-    }
-
-    /**
-     * @param \App\Model\Entity\PendingLocationMaterial $pending Pending set.
-     * @param int $processingJobId Claiming queue job.
-     * @return void
-     */
-    private function deletePendingVersion(
-        PendingLocationMaterial $pending,
-        int $processingJobId,
-    ): void {
-        $deleted = $this->pending->deleteAll([
-            'id' => $pending->id,
-            'version' => $pending->version,
-            'status' => 'pending',
-            'processing_job_id' => $processingJobId,
-            'payload_snapshot' => $pending->payload_snapshot,
-            'saved_at IS' => $pending->saved_at,
-            'received_at IS' => $pending->received_at,
-            'claimed_at IS' => $pending->claimed_at,
-        ]);
-        if ($deleted !== 1) {
-            throw new LogicException(
-                'The pending seen-material set changed before promotion.',
-            );
-        }
     }
 
     /**

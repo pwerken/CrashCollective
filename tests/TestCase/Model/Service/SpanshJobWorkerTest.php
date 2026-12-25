@@ -149,9 +149,13 @@ class SpanshJobWorkerTest extends TestCase
             ])
             ->all()
             ->toList();
-        $this->assertCount(1, $active);
-        $this->assertNull($active[0]->material);
-        $this->assertSame(1, $this->getTableLocator()
+        $this->assertCount(0, $active);
+        $materials = $this->getTableLocator()->get('LocationMaterials')->find()
+            ->where(['account_id' => $account->id])
+            ->all()
+            ->toList();
+        $this->assertCount(0, $materials);
+        $this->assertSame(0, $this->getTableLocator()
             ->get('Accounts')
             ->get($account->id)
             ->plugin_seen_revision);
@@ -194,7 +198,7 @@ class SpanshJobWorkerTest extends TestCase
         $this->assertSame('Platinum', $active[0]->material);
     }
 
-    public function testFailedSeenIdentityRemainsPendingAndNewJobCanResolve(): void
+    public function testNewJobResolvesFailedSeenIdentityAndClearsOldState(): void
     {
         $account = $this->account();
         $service = new RhinoSpotterSeenMaterialService();
@@ -219,13 +223,11 @@ class SpanshJobWorkerTest extends TestCase
         $this->processAll($this->provider($this->completeDump()));
 
         $pending = $pendingTable->find()->orderByAsc('id')->all()->toList();
-        $this->assertCount(1, $pending);
-        $this->assertSame('failed', $pending[0]->status);
+        $this->assertCount(0, $pending);
         $active = $this->getTableLocator()->get('LocationMaterials')->find()
             ->where([
                 'account_id' => $account->id,
                 'deleted' => false,
-                'material IS NOT' => null,
             ])
             ->all()
             ->toList();
