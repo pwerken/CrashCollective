@@ -12,6 +12,5 @@ class Material extends Entity
         'name' => true,
         'abbreviation' => true,
         'category' => true,
-        'sort_order' => true,
     ];
 }

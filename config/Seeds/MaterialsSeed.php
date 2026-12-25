@@ -52,14 +52,12 @@ class MaterialsSeed extends BaseSeed
             ['Water', 'H2O', 'chemical'],
         ];
         $rows = array_values(array_map(
-            static fn(array $value, int $index): array => [
+            static fn(array $value): array => [
                 'name' => $value[0],
                 'abbreviation' => $value[1],
                 'category' => $value[2],
-                'sort_order' => $index + 1,
             ],
             $values,
-            array_keys($values),
         ));
         $this->table('materials')->insert($rows)->save();
     }

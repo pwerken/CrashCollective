@@ -6,7 +6,7 @@
 - **Bookmark** - The player-facing record for a deposit in a player's or crash's collection.
 - **Commander** - A player's in-game identity in Elite Dangerous, represented in CrashCollective by the player's account.
 - **Commodity** - A resource that can be mined.
-- **Commodity catalogue** - The database list of commodities accepted in location-presence reports, with each full name, abbreviation, category, and display order.
+- **Commodity catalogue** - The database list of commodities accepted in location-presence reports, with each full name, abbreviation, and category.
 - **Crash** - A group that players create to manage membership and share bookmarks and location commodity records.
 - **Crash collection** - The bookmarks that players have shared with one crash.
 - **Crash deposit** - A deposit record in a crash's bookmark collection.

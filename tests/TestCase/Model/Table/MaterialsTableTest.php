@@ -45,7 +45,7 @@ class MaterialsTableTest extends TestCase
         );
     }
 
-    public function testSelectionUsesStableCatalogueOrder(): void
+    public function testSelectionUsesAlphabeticalCatalogueOrder(): void
     {
         $table = $this->table();
 
@@ -56,6 +56,15 @@ class MaterialsTableTest extends TestCase
         $this->assertNull($table->validSelection(['Gold', 'Gold']));
         $this->assertNull($table->validSelection(['Unknown']));
         $this->assertSame([], $table->validSelection([]));
+    }
+
+    public function testNamesUseAlphabeticalOrder(): void
+    {
+        $names = $this->table()->names();
+        $sorted = $names;
+        sort($sorted, SORT_STRING);
+
+        $this->assertSame($sorted, $names);
     }
 
     /**

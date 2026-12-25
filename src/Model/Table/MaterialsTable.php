@@ -38,10 +38,7 @@ class MaterialsTable extends Table
             ->requirePresence('abbreviation', 'create')
             ->notEmptyString('category')
             ->maxLength('category', 32)
-            ->requirePresence('category', 'create')
-            ->integer('sort_order')
-            ->greaterThan('sort_order', 0)
-            ->requirePresence('sort_order', 'create');
+            ->requirePresence('category', 'create');
     }
 
     /**
@@ -57,13 +54,6 @@ class MaterialsTable extends Table
             ),
             'unique_name',
         );
-        $rules->add(
-            $rules->isUnique(
-                ['sort_order'],
-                'This material sort order already exists.',
-            ),
-            'unique_sort_order',
-        );
 
         return $rules;
     }
@@ -76,14 +66,14 @@ class MaterialsTable extends Table
         return array_map(
             static fn(Material $material): string => (string)$material->name,
             $this->find()
-                ->orderByAsc('sort_order')
+                ->orderByAsc('name')
                 ->all()
                 ->toList(),
         );
     }
 
     /**
-     * Return a complete selection in stable catalogue order.
+     * Return a complete selection in alphabetical catalogue order.
      *
      * @param list<mixed> $names Submitted material names.
      * @return list<string>|null Null when values are invalid or duplicated.

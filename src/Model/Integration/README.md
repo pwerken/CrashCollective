@@ -180,7 +180,7 @@ RhinoSpotter 8.7.3 and later can synchronize seen materials through `seen_owner`
 
 The service orders complete sets with `saved_at`. A newer set replaces the stored state. An older set is stale. An identical set is idempotent. A different set with the same timestamp is rejected because its order is ambiguous.
 
-`materials` stores the RhinoSpotter material name, stable abbreviation, direct category label, and display order. `MaterialsTable` returns stable catalogue order and validates complete selections. The catalogue has no planet-type relation.
+`materials` stores the RhinoSpotter material name, display abbreviation, and direct category label. `MaterialsTable` returns alphabetical catalogue order and validates complete selections. The catalogue has no planet-type relation.
 
 Step 8.2 stores known private sets in `location_materials`, presents them read-only in the website, and stages unknown system or body names in `pending_location_materials`. The `seen_owner` response feature remains disabled until step 8.3 adds Spansh queue jobs and promotes pending sets.
 
