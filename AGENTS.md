@@ -18,6 +18,7 @@
 ## Decision checks
 
 - If a requested change appears to conflict with established best practices, default behavior, or framework guidance, pause and ask the user to confirm before proceeding. Briefly explain the conflict and the standard alternative.
+- If implementation exposes a race condition, pause and discuss the race condition and resolution options with the user before continuing.
 - Check the installed CakePHP version and plugins before choosing a framework extension point.
 - Keep authorization enforcement enabled. Every action shall authorize a resource or explicitly skip authorization for an intentional public or account-self-scoped operation.
 - Let Table validation own persisted field rules. Let controllers own request envelopes, HTTP translation, and field-specific error responses.
